@@ -76,7 +76,8 @@ jobs:
         id: lab
         run: |
           set -o pipefail
-          python3 ci/lab.py "build/Ather-OS-${VERSION}-amd64.iso" ci-out 2>&1 | tee ci-out/lab.log
+          mkdir -p ci-out
+          python3 ci/lab.py "build/Ather-OS-${VERSION}-amd64.iso" ci-out 2>&1 | tee ci-out/lab-console.log
           cat ci-out/report.md >> "$GITHUB_STEP_SUMMARY" || true
 
       - name: Checklist gate
@@ -119,6 +120,9 @@ jobs:
             ci-out/qemu-lab.log
             ci-out/qemu-visual.log
             ci-out/lab.log
+            ci-out/lab-errors.log
+            ci-out/lab-console.log
+            ci-out/serial-attempt*.log
           if-no-files-found: ignore
           retention-days: 14
 

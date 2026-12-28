@@ -1,0 +1,14 @@
+[Unit]
+Description=Ather OS: take the session type from the kernel command line
+Documentation=file:///usr/bin/ather-session-mode
+# lab-only switch: with ather.session=x11 or =wayland on the command line, gdm
+# starts that kind of session. Nothing happens without the argument.
+Before=gdm.service display-manager.service
+After=local-fs.target
+ConditionKernelCommandLine=ather.session
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/ather-session-mode
+RemainAfterExit=yes
+[Install]
+WantedBy=multi-user.target
