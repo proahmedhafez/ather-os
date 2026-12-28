@@ -36,13 +36,16 @@ jobs:
             fedora:45 \
             bash -euxo pipefail -c '
               dnf -y install livecd-tools
+              # livecd-creator writes the ISO into the current directory and has
+              # no --targetdir option; the build died on that flag, not on the
+              # image
+              mkdir -p /work/out && cd /work/out
               livecd-creator \
                 --config=/work/fedora/ather.ks \
                 --fslabel=Ather-OS-'"${VERSION}"'-x86_64 \
                 --releasever=45 \
                 --cache=/work/cache \
-                --tmpdir=/work/tmp \
-                --targetdir=/work/out
+                --tmpdir=/work/tmp
             '
           ls -lh out/
 
