@@ -36,9 +36,9 @@ jobs:
             fedora:45 \
             bash -euxo pipefail -c '
               dnf -y install livecd-tools
-              # the container has the release keys but has not imported them, and
-              # livecd-creator refuses any package whose signature it cannot check
-              for k in /etc/pki/rpm-gpg/RPM-GPG-KEY-fedora-*; do rpm --import "$k" || true; done
+              # the release key is named in the kickstart's repo line: livecd-creator
+              # imports it into the new install root, which is the rpmdb the
+              # signature check actually uses
               # livecd-creator writes the ISO into the current directory and has
               # no --targetdir option; the build died on that flag, not on the
               # image

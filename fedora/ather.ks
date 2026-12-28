@@ -5,7 +5,9 @@
 # does our own Fedora build paint a desktop in the lab.
 
 # livecd-creator insists on at least one repository of its own
-repo --name=fedora --baseurl=https://mirrors.kernel.org/fedora/releases/45/Everything/x86_64/os/
+# the key has to be named here: livecd-creator imports it into the new install
+# root's rpmdb, and importing it on the host does nothing for that transaction
+repo --name=fedora --baseurl=https://mirrors.kernel.org/fedora/releases/45/Everything/x86_64/os/ --gpgkey=https://fedoraproject.org/fedora.gpg
 
 lang ar_EG.UTF-8
 keyboard --vckeymap=ara --xlayouts='ara'
