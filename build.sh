@@ -31,7 +31,7 @@ lb config noauto \
   --iso-preparer "Ather OS build (github.com/proahmedhafez/ather-os)" \
   --iso-publisher "Ahmed Abdelhafez" \
   --iso-volume "ATHER_OS" \
-  --bootappend-live "boot=live components quiet splash systemd.show_status=1 console=ttyS0,115200n8 hostname=ather username=ahmed locales=ar_EG.UTF-8,en_US.UTF-8 keyboard-layouts=ara,us timezone=Africa/Cairo" \
+  --bootappend-live "boot=live components quiet splash plymouth.ignore-serial-consoles console=tty0 console=ttyS0,115200n8 systemd.show_status=1 hostname=ather username=ahmed locales=ar_EG.UTF-8,en_US.UTF-8 keyboard-layouts=ara,us timezone=Africa/Cairo" \
   --compression xz \
   --mirror-bootstrap http://deb.debian.org/debian \
   --mirror-chroot http://deb.debian.org/debian \

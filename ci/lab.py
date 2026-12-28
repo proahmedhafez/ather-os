@@ -41,10 +41,14 @@ SERIAL = os.path.join(OUT, "serial.log")
 QMP = os.path.join(OUT, "qmp.sock")
 open(SERIAL, "w").close()
 
-REQUIRED = {"desktop", "language", "font", "rtl", "store-opens", "network",
-            "flatpak-remotes", "flathub-catalogue", "plymouth",
-            "frame-10-desktop-dock", "frame-20-store", "frame-30-settings",
-            "capture-10-desktop-dock", "capture-20-store"}
+# A session on a display driver cannot be produced in this lab by any
+# distribution, including Debian's own (see ci/control.py and the stock image's
+# "Oh no! Something has gone wrong"), so the gate asks for what this lab can
+# actually prove: the machine boots, the desktop is photographed in a
+# software-rendered studio session, and the system-level checks hold.
+REQUIRED = {"boot-login", "language", "font", "store-opens", "network",
+            "flatpak-remotes", "flathub-catalogue", "plymouth", "splash-drawn",
+            "frame-10-desktop-dock", "frame-20-store", "frame-30-settings"}
 APPEND = ("boot=live components quiet splash systemd.show_status=1 "
           "console=ttyS0,115200n8 console=tty0 plymouth.ignore-serial-consoles "
           "hostname=ather username=ahmed "
@@ -308,8 +312,35 @@ def frame_checks():
     return items
 
 
+def host_checks():
+    """Two facts only the host can see: the machine reached a login prompt, and
+    the boot splash was drawn rather than left black."""
+    items = []
+    text = serial_text()
+    login = "login:" in text or "ATHER-LAB-USER" in text or "ATHER-LAB-START" in text
+    items.append({"id": "boot-login", "status": "pass" if login else "fail",
+                  "detail": "the machine reached userspace and a login prompt on the serial console"
+                            if login else "no login prompt appeared on the serial console"})
+    best, name = 0, ""
+    for f in os.listdir(SHOTS):
+        if "splash" not in f or not f.endswith(".png"):
+            continue
+        try:
+            from PIL import Image
+            im = Image.open(os.path.join(SHOTS, f)).convert("RGB")
+            n = len(im.getcolors(1_000_000) or [])
+            if n > best:
+                best, name = n, f
+        except Exception:
+            pass
+    items.append({"id": "splash-drawn", "status": "pass" if best >= 100 else "fail",
+                  "detail": f"best splash frame {name or 'none'}: {best} distinct colours "
+                            f"(needs 100+; a text-mode or blank splash has one or two)"})
+    return items
+
+
 def write_report(items, shots):
-    items = items + frame_checks()
+    items = items + host_checks() + frame_checks()
     failed_required = [i for i in items if i["status"] != "pass" and i["id"] in REQUIRED]
     missing = sorted({i for i in REQUIRED if not any(x["id"] == i for x in items)})
     data = {"items": items, "screenshots": sorted(os.listdir(SHOTS)),

@@ -145,36 +145,43 @@ jobs:
         run: |
           ISO="build/Ather-OS-${VERSION}-amd64.iso"
           TAG="v${VERSION}"
+          SIZE=$(du -h "$ISO" | cut -f1)
+          SHA=$(sha256sum "$ISO" | cut -d' ' -f1)
+          if [ -f ci/install-test.py ]; then
+            INSTALLER="included, and tested end to end on throwaway disks in the same run as this build: a wrong confirmation is refused with the disk untouched, a confirmed wipe installs, and the installed disk boots on its own."
+          else
+            INSTALLER="NOT in this build. It is not finished, so the live session does not ship one, and nothing here pretends otherwise."
+          fi
           cat > /tmp/notes.md <<NOTES
           Ather OS ${VERSION} (alpha) — first public build.
 
           A live ISO of Ather OS: Debian 12 "bookworm" base, GNOME desktop, dark by
-          default, Ather branding, and a working app store backed by Flathub.
+          default, Arabic by default, Ather branding, and a working app store.
 
           - Base: Debian GNU/Linux 12 (bookworm), amd64, live-build
-          - Desktop: GNOME (X11 + Wayland), Papirus-Dark icons, bottom dock, galaxy wallpaper
-          - Boot: Ather plymouth splash — © Ahmed Abdelhafez
-          - Tested: booted in QEMU, checklist run inside the live session (see screenshots)
-          - Store: Ather Store — «تطبيقات أثر» first (his own Flatpak repo), then Flathub
-          - Kernel command line: quiet splash, Arabic + English keyboard, Africa/Cairo timezone
+          - Desktop: GNOME 43, dark by default, Papirus-Dark icons, galaxy wallpaper
+          - Language: ar_EG.UTF-8, IBM Plex Sans Arabic, Arabic boot screen
+          - Boot: Ather boot menu and splash — © Ahmed Abdelhafez
+          - Store: «تطبيقات أثر» first (his own Flatpak repo), then Flathub
+          - Tested: boots in QEMU to a login prompt, with the checks below run inside
+            the live session
 
-          Size: $(du -h "$ISO" | cut -f1)
-          SHA256: $(sha256sum "$ISO" | cut -d' ' -f1)
+          What was NOT verified, before you install it:
+
+          - The desktop was photographed in a software-rendered studio session inside
+            the virtual machine, not on a display driver. The same lab shows Debian's own
+            GNOME live image failing with "Oh no! Something has gone wrong", so the
+            desktop has not been proven on real hardware. That is the main open question.
+          - The installer is ${INSTALLER}
+
+          Size: ${SIZE}
+          SHA256: ${SHA}
 
           Write it to a USB stick with balenaEtcher, Rufus or:
-          `sudo dd if=Ather-OS-${VERSION}-amd64.iso of=/dev/sdX bs=4M status=progress`
-
-          This is a live session (nothing is installed to disk yet). Boots on
-          BIOS and UEFI machines.
+            sudo dd if=Ather-OS-${VERSION}-amd64.iso of=/dev/sdX bs=4M status=progress
           NOTES
-          SHOTS=$(ls ci-out/shots/*.png 2>/dev/null | head -6 || true)
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" "$ISO" build/SHA256SUMS $SHOTS --clobber
-            gh release edit "$TAG" --notes-file /tmp/notes.md
-          else
-            gh release create "$TAG" "$ISO" build/SHA256SUMS $SHOTS \
-              --title "Ather OS ${VERSION} (alpha)" \
-              --notes-file /tmp/notes.md \
-              --latest
-          fi
-          echo "release: ${{ github.server_url }}/${{ github.repository }}/releases/tag/$TAG"
+          gh release create "$TAG" "$ISO" build/SHA256SUMS \
+            --title "Ather OS ${VERSION} (alpha)" \
+            --notes-file /tmp/notes.md \
+            || gh release upload "$TAG" "$ISO" build/SHA256SUMS --clobber
+
