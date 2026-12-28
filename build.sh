@@ -51,5 +51,5 @@ chmod +x config/hooks/normal/*.hook.chroot
 
 lb build
 
-mv -v live-image-amd64.hybrid.iso "$ROOT/$ISO_NAME"
-echo "built: $ROOT/$ISO_NAME ($(du -h "$ROOT/$ISO_NAME" | cut -f1))"
+mv -v live-image-amd64.hybrid.iso "$WORK/$ISO_NAME"
+echo "built: $WORK/$ISO_NAME ($(du -h "$WORK/$ISO_NAME" | cut -f1))"
