@@ -81,13 +81,24 @@ SHARE = None
 VIDEO_USED = []
 
 
-def qemu(args, log):
-    """Start qemu; if a video device is rejected, fall back to the next one."""
+# The display device decides whether the desktop can run at all: on
+# virtio-vga with 8 MB of video memory gnome-shell reaches ready and then dies
+# by signal, which is a limit of the virtual GPU, not of the image. Try the
+# devices in order until one keeps the session up.
+VIDEO_CANDIDATES = [
+    ["-device", "VGA,edid=on,xres=1280,yres=800,vgamem_mb=64"],
+    ["-device", "virtio-vga,vgamem_mb=256"],
+    ["-vga", "std"],
+]
+
+
+def qemu(args, log, videos=None):
+    """Start qemu with the first display device that is accepted."""
     global BASE
     for p in (QMP,):
         if os.path.exists(p):
             os.unlink(p)
-    for video in (["-device", "virtio-vga"], ["-device", "VGA,edid=on,xres=1920,yres=1200"], ["-vga", "std"]):
+    for video in (videos or VIDEO_CANDIDATES):
         open(SERIAL, "w").close()
         proc = subprocess.Popen(["qemu-system-x86_64"] + BASE + video
                                 + (["-virtfs", f"local,path={SHARE},security_model=none,mount_tag=athershots"]
@@ -120,9 +131,11 @@ def visual_pass():
     proc = qemu(["-cdrom", ISO, "-boot", "d"], os.path.join(OUT, "qemu-visual.log"))
     try:
         q = Qmp(QMP)
-        for at, name in ((2, "01-boot-menu.png"), (12, "03-splash.png"),
-                         (22, "04-splash-later.png"), (35, "05-splash-final.png"),
-                         (50, "06-splash-late.png")):
+        # the splash is short and starts as soon as the menu counts down, so
+        # sample it early and often instead of guessing one moment
+        for at, name in ((2, "01-boot-menu.png"), (7, "03-splash.png"),
+                         (10, "04-splash-later.png"), (14, "05-splash-final.png"),
+                         (18, "06-splash-late.png"), (30, "07-boot-later.png")):
             while time.time() - t0 < at:
                 time.sleep(1)
             q.shot(name)
@@ -136,8 +149,12 @@ def visual_pass():
 
 
 # ------------------------------------------------------------------- lab pass
-def lab_pass():
-    print("== lab pass: kernel boot with ather.lab=1", flush=True)
+def lab_pass(videos=None):
+    print(f"== lab pass: kernel boot with ather.lab=1 (display {videos or VIDEO_CANDIDATES})", flush=True)
+    # a retry must not leave the failed attempt's frames in the report
+    for name in os.listdir(SHOTS):
+        if name.endswith(".png") and not name.startswith("0"):
+            os.unlink(os.path.join(SHOTS, name))
     kdir = os.path.join(OUT, "kernel")
     os.makedirs(kdir, exist_ok=True)
     subprocess.run(["xorriso", "-osirrox", "on", "-indev", ISO,
@@ -148,7 +165,8 @@ def lab_pass():
     SHARE = SHOTS
     proc = qemu(["-kernel", os.path.join(kdir, "vmlinuz"),
                  "-initrd", os.path.join(kdir, "initrd.img"),
-                 "-append", APPEND, "-cdrom", ISO], os.path.join(OUT, "qemu-lab.log"))
+                 "-append", APPEND, "-cdrom", ISO], os.path.join(OUT, "qemu-lab.log"),
+                videos=videos)
     shots = {"dock-shown": "10-desktop-dock.png", "dock-hidden": "11-desktop-autohide.png",
              "store": "20-store.png",
              "settings": "30-settings.png", "files": "40-files.png",
@@ -262,10 +280,16 @@ if __name__ == "__main__":
         visual_pass()
     except Exception as exc:            # a failed photo pass must not stop the checklist
         print(f"visual pass failed: {exc}", flush=True)
-    try:
-        items, shots = lab_pass()
-    except Exception as exc:
-        print(f"lab pass failed: {exc}", flush=True)
-        items, shots = [], set()
+    items, shots = [], set()
+    for video in VIDEO_CANDIDATES:
+        try:
+            items, shots = lab_pass([video])
+        except Exception as exc:
+            print(f"lab pass failed on {video}: {exc}", flush=True)
+            items, shots = [], set()
+        up = any(i["id"] == "desktop" and i["status"] == "pass" for i in items)
+        if up:
+            break
+        print(f"  the session did not stay up on {video}: trying the next display device", flush=True)
     data = write_report(items, shots)
     sys.exit(0 if data["ok"] else 1)
