@@ -1,0 +1,75 @@
+name: Build Fedora ISO
+
+# The base moved to Fedora. This builds a minimal GNOME live ISO from
+# fedora/ather.ks in a Fedora container and then boots it in the same lab, to
+# answer one question before any polish: does our own Fedora build paint?
+on:
+  push:
+    branches: [main, "fedora/**"]
+  workflow_dispatch:
+
+concurrency:
+  group: build-fedora-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  VERSION: "0.5.0"
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
+                      /opt/hostedtoolcache/CodeQL /usr/local/share/boost || true
+          df -h /
+
+      - name: Build the live ISO in a Fedora container
+        run: |
+          mkdir -p out cache tmp
+          docker run --privileged --rm \
+            -v "$PWD:/work" -w /work \
+            fedora:45 \
+            bash -euxo pipefail -c '
+              dnf -y install livecd-tools
+              livecd-creator \
+                --config=/work/fedora/ather.ks \
+                --fslabel=Ather-OS-'"${VERSION}"'-x86_64 \
+                --releasever=45 \
+                --cache=/work/cache \
+                --tmpdir=/work/tmp \
+                --targetdir=/work/out
+            '
+          ls -lh out/
+
+      - name: Upload the ISO
+        uses: actions/upload-artifact@v4
+        with:
+          name: fedora-iso
+          path: out/*.iso
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Boot it in the lab and photograph it
+        run: |
+          sudo apt-get update
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            qemu-system-x86 qemu-utils python3 python3-pil
+          mkdir -p ci-out
+          python3 ci/control-fedora.py "$(ls out/*.iso | head -1)" ci-out/fedora 2>&1 | tee ci-out/fedora.log
+
+      - name: Upload the frames
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fedora-frames
+          path: |
+            ci-out/fedora/shots/*.png
+            ci-out/fedora.log
+            ci-out/fedora/serial.log
+          if-no-files-found: ignore
+          retention-days: 30
