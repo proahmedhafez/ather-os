@@ -1,0 +1,190 @@
+#!/usr/bin/env python3
+"""Ather OS test lab.
+
+Boots the built ISO in QEMU twice: once from the CD to photograph the boot
+menu and the plymouth splash, then again from the ISO's own kernel with
+ather.lab=1 so the in-image checklist (/usr/bin/ather-lab) runs. Every
+screenshot is a real screendump of the running machine.
+"""
+import json
+import os
+import re
+import socket
+import subprocess
+import sys
+import time
+
+ISO = os.path.abspath(sys.argv[1])
+OUT = os.path.abspath(sys.argv[2] if len(sys.argv) > 2 else "ci-out")
+SHOTS = os.path.join(OUT, "shots")
+os.makedirs(SHOTS, exist_ok=True)
+SERIAL = os.path.join(OUT, "serial.log")
+QMP = os.path.join(OUT, "qmp.sock")
+open(SERIAL, "w").close()
+
+REQUIRED = {"desktop", "language", "font", "rtl", "store-opens", "network",
+            "flatpak-remotes", "flathub-catalogue", "plymouth"}
+APPEND = ("boot=live components quiet splash systemd.show_status=1 "
+          "console=ttyS0,115200n8 hostname=ather username=ahmed "
+          "locales=ar_EG.UTF-8,en_US.UTF-8 keyboard-layouts=ara,us "
+          "timezone=Africa/Cairo ather.lab=1")
+
+
+class Qmp:
+    def __init__(self, path, wait=60):
+        end = time.time() + wait
+        while time.time() < end:
+            try:
+                self.s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+                self.s.connect(path)
+                break
+            except OSError:
+                time.sleep(0.5)
+        else:
+            raise RuntimeError("qmp socket never appeared")
+        self.f = self.s.makefile("rw", encoding="utf-8")
+        self.f.readline()
+        self.cmd({"execute": "qmp_capabilities"})
+
+    def cmd(self, obj):
+        self.f.write(json.dumps(obj) + "\n")
+        self.f.flush()
+        while True:
+            line = self.f.readline()
+            if not line:
+                return None
+            msg = json.loads(line)
+            if "return" in msg or "error" in msg:
+                return msg
+
+    def shot(self, name):
+        path = os.path.join(SHOTS, name)
+        r = self.cmd({"execute": "screendump",
+                      "arguments": {"filename": path, "format": "png"}})
+        ok = os.path.exists(path) and os.path.getsize(path) > 5000
+        print(f"  screenshot {name}: {'ok' if ok else 'FAILED'} ({r})", flush=True)
+        return ok
+
+
+def qemu(args, log):
+    for p in (QMP,):
+        if os.path.exists(p):
+            os.unlink(p)
+    open(SERIAL, "w").close()
+    proc = subprocess.Popen(["qemu-system-x86_64", "-machine", "q35", "-cpu", "max",
+                             "-m", "4096", "-smp", "4", "-display", "none",
+                             "-vga", "std", "-serial", f"file:{SERIAL}",
+                             "-qmp", f"unix:{QMP},server=on,wait=off",
+                             "-no-reboot", "-device", "ich9-intel-hda",
+                             "-device", "hda-duplex"] + args,
+                            stdout=open(log, "w"), stderr=subprocess.STDOUT)
+    return proc
+
+
+def serial_text():
+    try:
+        with open(SERIAL, "r", errors="replace") as f:
+            return f.read()
+    except OSError:
+        return ""
+
+
+# ---------------------------------------------------------------- visual pass
+def visual_pass():
+    print("== visual pass: CD boot, boot menu + splash", flush=True)
+    proc = qemu(["-cdrom", ISO, "-boot", "d"], os.path.join(OUT, "qemu-visual.log"))
+    try:
+        q = Qmp(QMP)
+        for at, name in ((6, "01-boot-menu.png"), (14, "02-boot-menu-later.png"),
+                         (25, "03-splash.png"), (40, "04-splash-later.png"),
+                         (60, "05-splash-final.png")):
+            while time.time() - t0 < at:
+                time.sleep(1)
+            q.shot(name)
+    finally:
+        proc.terminate()
+        try:
+            proc.wait(timeout=20)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+    time.sleep(3)
+
+
+# ------------------------------------------------------------------- lab pass
+def lab_pass():
+    print("== lab pass: kernel boot with ather.lab=1", flush=True)
+    kdir = os.path.join(OUT, "kernel")
+    os.makedirs(kdir, exist_ok=True)
+    subprocess.run(["xorriso", "-osirrox", "on", "-indev", ISO,
+                    "-extract", "/live/vmlinuz", os.path.join(kdir, "vmlinuz"),
+                    "-extract", "/live/initrd.img", os.path.join(kdir, "initrd.img")],
+                   check=True, capture_output=True)
+    proc = qemu(["-kernel", os.path.join(kdir, "vmlinuz"),
+                 "-initrd", os.path.join(kdir, "initrd.img"),
+                 "-append", APPEND, "-cdrom", ISO], os.path.join(OUT, "qemu-lab.log"))
+    shots = {"desktop": "10-desktop.png", "store": "20-store.png",
+             "settings": "30-settings.png", "files": "40-files.png",
+             "install": "50-install.png", "done": "60-final.png"}
+    done = set()
+    deadline = time.time() + 60 * 45
+    q = None
+    while time.time() < deadline:
+        if q is None:
+            try:
+                q = Qmp(QMP, wait=2)
+            except RuntimeError:
+                pass
+        txt = serial_text()
+        for m in re.findall(r"ATHER-LAB-MARK (\w+)", txt):
+            if m in done:
+                continue
+            done.add(m)
+            print(f"  marker: {m}", flush=True)
+            time.sleep(10 if m in ("desktop", "store", "settings", "files") else 3)
+            if q:
+                q.shot(shots.get(m, f"mark-{m}.png"))
+        if proc.poll() is not None:
+            print("  guest powered off", flush=True)
+            break
+        time.sleep(2)
+    if proc.poll() is None:
+        print("  timeout — killing qemu", flush=True)
+        proc.kill()
+    items = []
+    for line in serial_text().splitlines():
+        if line.startswith("ATHER-LAB-ITEM|"):
+            _, ident, status, detail = (line.split("|", 3) + ["", ""])[:4]
+            items.append({"id": ident, "status": status, "detail": detail})
+    return items, done
+
+
+def write_report(items, shots):
+    failed_required = [i for i in items if i["status"] != "pass" and i["id"] in REQUIRED]
+    missing = sorted({i for i in REQUIRED if not any(x["id"] == i for x in items)})
+    data = {"items": items, "screenshots": sorted(os.listdir(SHOTS)),
+            "required_failed": [i["id"] for i in failed_required],
+            "required_missing": missing, "ok": not failed_required and not missing}
+    with open(os.path.join(OUT, "results.json"), "w") as f:
+        json.dump(data, f, indent=2, ensure_ascii=False)
+    lines = ["# Ather OS test lab", "",
+             f"ISO: `{os.path.basename(ISO)}`", "",
+             "| check | result | detail |", "|---|---|---|"]
+    for i in items:
+        mark = "✅ pass" if i["status"] == "pass" else "❌ fail"
+        lines.append(f"| {i['id']} | {mark} | {i['detail']} |")
+    lines += ["", "## Screenshots", ""]
+    for s in sorted(os.listdir(SHOTS)):
+        lines.append(f"- `{s}`")
+    with open(os.path.join(OUT, "report.md"), "w") as f:
+        f.write("\n".join(lines) + "\n")
+    print("\n".join(lines), flush=True)
+    print(f"\nrequired failures: {data['required_failed']}  missing: {missing}", flush=True)
+    return data
+
+
+if __name__ == "__main__":
+    t0 = time.time()
+    visual_pass()
+    items, shots = lab_pass()
+    data = write_report(items, shots)
+    sys.exit(0 if data["ok"] else 1)

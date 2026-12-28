@@ -151,6 +151,9 @@ color-scheme='prefer-dark'
 gtk-theme='Adwaita-dark'
 GREETER
 
+# ---------- test lab unit (no-ops unless ather.lab=1) ----------
+systemctl enable ather-lab.service >/dev/null 2>&1 || true
+
 # ---------- no first-run setup wizard ----------
 rm -f /usr/share/applications/gnome-initial-setup.desktop \
       /etc/xdg/autostart/gnome-initial-setup-first-login.desktop 2>/dev/null || true

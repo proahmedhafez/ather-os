@@ -16,7 +16,7 @@ permissions:
   contents: write
 
 env:
-  VERSION: 0.3.0
+  VERSION: 0.4.0
 
 jobs:
   build:
@@ -65,8 +65,21 @@ jobs:
           xorriso -indev "$ISO" -report_el_torito as_mkisofs 2>/dev/null | head -10
           sha256sum "$ISO" | tee build/SHA256SUMS
 
-      - name: Boot test in QEMU
-        run: ./ci/boot-test.sh "build/Ather-OS-${VERSION}-amd64.iso" ci-out
+      - name: Test lab — boot, screenshot, run the checklist
+        id: lab
+        continue-on-error: true
+        run: |
+          python3 ci/lab.py "build/Ather-OS-${VERSION}-amd64.iso" ci-out || echo "lab reported failures"
+          cat ci-out/report.md >> "$GITHUB_STEP_SUMMARY" || true
+
+      - name: Checklist gate
+        run: |
+          test -f ci-out/results.json || { echo "::error::the test lab produced no results"; exit 1; }
+          if [ "$(jq -r '.ok' ci-out/results.json)" != "true" ]; then
+            echo "::error::required checks failed: $(jq -r '.required_failed, .required_missing' ci-out/results.json | tr '\n' ' ')"
+            exit 1
+          fi
+          echo "all required checks passed"
 
       - name: Upload build log
         if: always()
@@ -76,19 +89,21 @@ jobs:
           path: |
             build.log
             ci-out/serial.log
+            ci-out/qemu-lab.log
           if-no-files-found: ignore
           retention-days: 14
 
-      - name: Upload desktop screenshot
+      - name: Upload test-lab screenshots and report
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: desktop-screenshot
+          name: test-lab
           path: |
-            ci-out/screen.png
-            ci-out/store.png
+            ci-out/shots/*.png
+            ci-out/report.md
+            ci-out/results.json
           if-no-files-found: ignore
-          retention-days: 14
+          retention-days: 30
 
       - name: Publish release
         if: github.ref == 'refs/heads/main'
@@ -106,6 +121,7 @@ jobs:
           - Base: Debian GNU/Linux 12 (bookworm), amd64, live-build
           - Desktop: GNOME (X11 + Wayland), Papirus-Dark icons, bottom dock, galaxy wallpaper
           - Boot: Ather plymouth splash — © Ahmed Abdelhafez
+          - Tested: booted in QEMU, checklist run inside the live session (see screenshots)
           - Store: Ather Store — «تطبيقات أثر» first (his own Flatpak repo), then Flathub
           - Kernel command line: quiet splash, Arabic + English keyboard, Africa/Cairo timezone
 
@@ -118,11 +134,12 @@ jobs:
           This is a live session (nothing is installed to disk yet). Boots on
           BIOS and UEFI machines.
           NOTES
+          SHOTS=$(ls ci-out/shots/*.png 2>/dev/null | head -6 || true)
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" "$ISO" build/SHA256SUMS --clobber
+            gh release upload "$TAG" "$ISO" build/SHA256SUMS $SHOTS --clobber
             gh release edit "$TAG" --notes-file /tmp/notes.md
           else
-            gh release create "$TAG" "$ISO" build/SHA256SUMS \
+            gh release create "$TAG" "$ISO" build/SHA256SUMS $SHOTS \
               --title "Ather OS ${VERSION} (alpha)" \
               --notes-file /tmp/notes.md \
               --latest
