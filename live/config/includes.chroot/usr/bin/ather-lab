@@ -75,6 +75,9 @@ crashed=$(su -s /bin/bash - "$U" -c "$ENVV journalctl --user -b -o cat --no-page
 item desktop "$ok" "shell UI ready after ${ready_s}s, still answering 25s later=$stable, shell restarts by signal=$crashed, gnome-shell processes=$shells xorg=$xs graphical.target=$(systemctl is-active graphical.target)"
 log "ATHER-LAB-DIAG memory $(free -m 2>/dev/null | awk '/Mem:/{print "total="$2"MB used="$3"MB free="$4"MB available="$7"MB"}')"
 log "ATHER-LAB-DIAG dmesg $(dmesg 2>/dev/null | grep -i -E 'segfault|oom|killed process|gnome-shell|mutter' | tail -6 | tr '\n' '|' | cut -c1-700)"
+# why the session ends: gnome-session says so in its own words
+log "ATHER-LAB-DIAG session-log $(uj '' | grep -i -E 'gnome-session|lost name|session ended|Failed to start|Stopped|will not be started|Unable' | tail -10 | tr '\n' '|' | cut -c1-800)"
+log "ATHER-LAB-DIAG gdm-log $(journalctl -b -u gdm -o cat --no-pager 2>/dev/null | tail -8 | tr '\n' '|' | cut -c1-600)"
 log "ATHER-LAB-DIAG session-type $(loginctl show-session $(loginctl list-sessions --no-legend 2>/dev/null | awk -v u="$U" '$3==u{print $1; exit}') -p Type 2>/dev/null)"
 if [ "$ok" != pass ]; then
   item desktop-abort info "the shell never stayed up on this display device, so there is nothing to photograph"

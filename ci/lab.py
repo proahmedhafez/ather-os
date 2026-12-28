@@ -110,7 +110,7 @@ VIDEO_USED = []
 # a software renderer, X11 is the way to still get real frames.
 ATTEMPTS = [
     (["-device", "VGA,edid=on,xres=1280,yres=800,vgamem_mb=64"], ""),
-    (["-device", "virtio-vga,vgamem_mb=256"], ""),
+    (["-device", "virtio-vga,max_outputs=1,vgamem_mb=256"], ""),
     (["-device", "VGA,edid=on,xres=1280,yres=800,vgamem_mb=64"], " ather.session=x11"),
 ]
 VIDEO_CANDIDATES = [a[0] for a in ATTEMPTS]
@@ -198,25 +198,29 @@ def lab_pass(videos=None, extra=""):
     done = set()
     deadline = time.time() + 60 * 45
     q = None
-    while time.time() < deadline:
-        if q is None:
-            try:
-                q = Qmp(QMP, wait=2)
-            except RuntimeError:
-                pass
-        txt = serial_text()
-        for m in re.findall(r"ATHER-LAB-MARK (\w+)", txt):
-            if m in done:
-                continue
-            done.add(m)
-            print(f"  marker: {m}", flush=True)
-            time.sleep(10 if m in ("dock-shown", "store", "settings", "files") else 4)
-            if q:
-                q.shot(shots.get(m, f"mark-{m}.png"))
-        if proc.poll() is not None:
-            print("  guest powered off", flush=True)
-            break
-        time.sleep(2)
+    try:
+        while time.time() < deadline:
+            if q is None:
+                try:
+                    q = Qmp(QMP, wait=2)
+                except RuntimeError:
+                    pass
+            txt = serial_text()
+            for m in re.findall(r"ATHER-LAB-MARK (\w+)", txt):
+                if m in done:
+                    continue
+                done.add(m)
+                print(f"  marker: {m}", flush=True)
+                time.sleep(10 if m in ("dock-shown", "store", "settings", "files") else 4)
+                if q:
+                    q.shot(shots.get(m, f"mark-{m}.png"))
+            if proc.poll() is not None:
+                print("  guest powered off", flush=True)
+                break
+            time.sleep(2)
+    except Exception as exc:
+        # a screenshot that breaks must not throw away the attempt's evidence
+        print(f"  the display loop stopped early: {exc}", flush=True)
     if proc.poll() is None:
         print("  timeout — killing qemu", flush=True)
         proc.kill()
