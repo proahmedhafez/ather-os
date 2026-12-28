@@ -54,11 +54,14 @@ if grep -q 'ather.lab=studio' /proc/cmdline; then
   dbus-daemon --session --address="$SESSBUS" --nofork --print-address >/tmp/bus.log 2>&1 &
   sleep 2
   SENV="XDG_SESSION_TYPE=wayland XDG_CURRENT_DESKTOP=GNOME XDG_RUNTIME_DIR=/run/user/$UIDN DBUS_SESSION_BUS_ADDRESS=$SESSBUS"
+  # long-lived processes must not die with the su shell that started them:
+  # setsid puts them in their own session, nohup ignores the hangup
   as_user() { su -s /bin/bash - "$U" -c "$SENV $1" >/dev/null 2>&1; }
+  as_daemon() { su -s /bin/bash - "$U" -c "$SENV setsid nohup $1 >/tmp/studio-$$.log 2>&1 </dev/null &" >/dev/null 2>&1; }
   shell_bus() {
     su -s /bin/bash - "$U" -c "$SENV gdbus call --address $SESSBUS --dest org.gnome.Shell --object-path /org/gnome/Shell --method org.freedesktop.DBus.Properties.Get org.gnome.Shell ShellVersion" >/dev/null 2>&1
   }
-  as_user "gnome-shell --headless --virtual-monitor 1280x800 >/tmp/studio-shell.log 2>&1 &"
+  su -s /bin/bash - "$U" -c "$SENV setsid nohup gnome-shell --headless --virtual-monitor 1280x800 >/tmp/studio-shell.log 2>&1 </dev/null &" >/dev/null 2>&1
   ready=fail
   for i in $(seq 1 60); do
     if shell_bus; then ready=pass; break; fi
@@ -66,7 +69,8 @@ if grep -q 'ather.lab=studio' /proc/cmdline; then
   done
   log "ATHER-LAB-STUDIO shell ready=$ready after $((i*3))s"
   if [ "$ready" != pass ]; then
-    log "ATHER-LAB-STUDIO shell log $(tail -6 /tmp/studio-shell.log 2>/dev/null | tr '\n' '|' | cut -c1-600)"
+    log "ATHER-LAB-STUDIO shell log $(tail -12 /tmp/studio-shell.log 2>/dev/null | tr '\n' '|' | cut -c1-900)"
+    log "ATHER-LAB-STUDIO shell alive=$(pgrep -c -f 'gnome-shell' 2>/dev/null || echo 0)"
   fi
   sleep 20
   # the dock is an X client: with the headless backend mutter still brings up
@@ -78,7 +82,7 @@ if grep -q 'ather.lab=studio' /proc/cmdline; then
   done
   log "ATHER-LAB-STUDIO xwayland display=${XD:-none}"
   if [ -n "$XD" ]; then
-    su -s /bin/bash - "$U" -c "DISPLAY=$XD XDG_RUNTIME_DIR=/run/user/$UIDN DBUS_SESSION_BUS_ADDRESS=$SESSBUS plank >/tmp/studio-plank.log 2>&1 &" >/dev/null 2>&1
+    su -s /bin/bash - "$U" -c "DISPLAY=$XD XDG_RUNTIME_DIR=/run/user/$UIDN DBUS_SESSION_BUS_ADDRESS=$SESSBUS setsid nohup plank >/tmp/studio-plank.log 2>&1 </dev/null &" >/dev/null 2>&1
   fi
   sleep 10
   cap() {  # $1 = frame name
@@ -90,13 +94,13 @@ if grep -q 'ather.lab=studio' /proc/cmdline; then
     fi
   }
   cap 10-desktop-dock
-  as_user "nautilus >/tmp/studio-files.log 2>&1 &"
+  as_daemon "nautilus"
   sleep 15
   cap 40-files
-  as_user "gnome-control-center >/tmp/studio-settings.log 2>&1 &"
+  as_daemon "gnome-control-center"
   sleep 20
   cap 30-settings
-  as_user "ather-store >/tmp/studio-store.log 2>&1 &"
+  as_daemon "ather-store"
   sleep 15
   cap 20-store
   log "ATHER-LAB-STUDIO done"

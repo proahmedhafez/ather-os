@@ -162,9 +162,11 @@ def visual_pass():
         q = Qmp(QMP)
         # the splash is short and starts as soon as the menu counts down, so
         # sample it early and often instead of guessing one moment
-        for at, name in ((2, "01-boot-menu.png"), (7, "03-splash.png"),
-                         (10, "04-splash-later.png"), (14, "05-splash-final.png"),
-                         (18, "06-splash-late.png"), (30, "07-boot-later.png")):
+        # the splash arrives late on this machine (the kernel, initramfs and
+        # plymouth take ~20-40s), so sample well past it as well as early
+        for at, name in ((2, "01-boot-menu.png"), (8, "03-splash.png"),
+                         (16, "04-splash-later.png"), (26, "05-splash-final.png"),
+                         (40, "06-splash-late.png"), (55, "07-boot-later.png")):
             while time.time() - t0 < at:
                 time.sleep(1)
             q.shot(name)
