@@ -18,6 +18,17 @@ BUS="unix:path=/run/user/$UIDN/bus"
 WAY=$(ls /run/user/$UIDN/wayland-* 2>/dev/null | head -1 | xargs -r basename)
 ENVV="DISPLAY=:0 WAYLAND_DISPLAY=${WAY:-wayland-0} XAUTHORITY=$XA DBUS_SESSION_BUS_ADDRESS=$BUS XDG_RUNTIME_DIR=/run/user/$UIDN"
 run_user() { su -s /bin/bash - "$U" -c "$ENVV $1" >/dev/null 2>&1 & }
+# screenshots come from inside the session (grim on the Wayland socket) and
+# land in a 9p share the host reads, so what we judge is what the user sees
+SHARE=/mnt/athershots
+mkdir -p "$SHARE"
+mount -t 9p -o trans=virtio,version=9p2000.L athershots "$SHARE" 2>/dev/null || true
+shot() {
+  su -s /bin/bash - "$U" -c "$ENVV grim -t png '$SHARE/$1.png'" 2>/dev/null
+  if [ -s "$SHARE/$1.png" ]; then log "ATHER-LAB-SHOT|$1|ok|$(stat -c%s "$SHARE/$1.png")"
+  else log "ATHER-LAB-SHOT|$1|fail|grim produced nothing (WAYLAND_DISPLAY=$WAY XDG_RUNTIME_DIR=/run/user/$UIDN)"; fi
+  mark "$1"
+}
 
 log "ATHER-LAB-START"
 
@@ -47,12 +58,12 @@ gset() { su -s /bin/bash - "$U" -c "$ENVV gsettings set org.gnome.shell.extensio
 gset autohide false
 gset intellihide false
 sleep 5
-mark dock-shown
+shot 10-desktop-dock
 sleep 10
 gset autohide true
 gset intellihide true
 sleep 5
-mark dock-hidden
+shot 11-desktop-autohide
 sleep 8
 
 # 2. language, RTL, font
@@ -73,7 +84,7 @@ item arabic-boot-footer "$(cmp -s /usr/share/plymouth/themes/ather/footer.png /u
 run_user "nohup ather-store >/tmp/store.log 2>&1 &"
 sleep 6
 if pgrep -u "$U" -f 'ather-store' >/dev/null; then item store-opens pass "ather-store running"; else item store-opens fail "$(tail -3 /tmp/store.log 2>/dev/null | tr '\n' ' ')"; fi
-mark store
+shot 20-store
 sleep 10
 pkill -f ather-store 2>/dev/null
 sleep 2
@@ -82,7 +93,7 @@ sleep 2
 run_user "nohup gnome-control-center >/dev/null 2>&1 &"
 sleep 5
 pgrep -u "$U" -f gnome-control-center >/dev/null && item settings pass "gnome-control-center running" || item settings fail "did not start"
-mark settings
+shot 30-settings
 sleep 10
 pkill -f gnome-control-center 2>/dev/null
 sleep 2
@@ -91,7 +102,7 @@ sleep 2
 run_user "nohup nautilus >/dev/null 2>&1 &"
 sleep 6
 pgrep -u "$U" -f nautilus >/dev/null && item files pass "nautilus running" || item files fail "did not start"
-mark files
+shot 40-files
 sleep 8
 pkill -f nautilus 2>/dev/null
 sleep 2

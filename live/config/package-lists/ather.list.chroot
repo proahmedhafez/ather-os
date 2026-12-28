@@ -59,6 +59,7 @@ keyboard-configuration
 dconf-cli
 dconf-gsettings-backend
 xdg-user-dirs
+grim
 xdg-user-dirs-gtk
 ca-certificates
 gnupg
