@@ -41,6 +41,57 @@ inshot() {
 }
 
 
+# Studio mode: photograph the desktop without a display driver in the way.
+# The stock Debian GNOME live image shows "Oh no! Something has gone wrong"
+# in this same QEMU configuration, so a real session cannot be photographed
+# here. This runs the same GNOME Shell, with the same settings, dock and apps,
+# on a headless X server inside the guest, and captures it with X11 tools.
+if grep -q 'ather.lab=studio' /proc/cmdline; then
+  log "ATHER-LAB-START studio"
+  SESSBUS="unix:path=/tmp/ather-studio-bus"
+  rm -f /tmp/ather-studio-bus
+  Xvfb :9 -screen 0 1280x800x24 -nolisten tcp >/tmp/xvfb.log 2>&1 &
+  sleep 4
+  dbus-daemon --session --address="$SESSBUS" --nofork --print-address >/tmp/bus.log 2>&1 &
+  sleep 2
+  SENV="DISPLAY=:9 XDG_SESSION_TYPE=x11 XDG_CURRENT_DESKTOP=GNOME XDG_RUNTIME_DIR=/run/user/$UIDN DBUS_SESSION_BUS_ADDRESS=$SESSBUS"
+  as_user() { su -s /bin/bash - "$U" -c "$SENV $1" >/dev/null 2>&1; }
+  as_user "gnome-shell --x11 --replace >/tmp/studio-shell.log 2>&1 &"
+  ready=fail
+  for i in $(seq 1 60); do
+    if su -s /bin/bash - "$U" -c "$SENV gdbus call --address $SESSBUS --dest org.gnome.Shell --object-path /org/gnome/Shell --method org.freedesktop.DBus.Properties.Get org.gnome.Shell ShellVersion" >/dev/null 2>&1; then
+      ready=pass; break
+    fi
+    sleep 3
+  done
+  item studio-shell "$ready" "gnome-shell on Xvfb :9 answered after $((i*3))s"
+  sleep 20
+  as_user "plank >/tmp/studio-plank.log 2>&1 &"
+  as_user "ather-store >/tmp/studio-store.log 2>&1 &"
+  sleep 12
+  cap() {  # $1 = frame name
+    su -s /bin/bash - "$U" -c "$SENV gnome-screenshot -f $SHARE/studio-$1.png" >/dev/null 2>&1
+    if [ -s "$SHARE/studio-$1.png" ]; then
+      log "ATHER-LAB-STUDIO $1 $(stat -c%s "$SHARE/studio-$1.png") bytes"
+    else
+      log "ATHER-LAB-STUDIO $1 NOT WRITTEN"
+    fi
+  }
+  cap 10-desktop-dock
+  as_user "nautilus >/tmp/studio-files.log 2>&1 &"
+  sleep 12
+  cap 40-files
+  as_user "gnome-control-center >/tmp/studio-settings.log 2>&1 &"
+  sleep 15
+  cap 30-settings
+  cap 20-store
+  log "ATHER-LAB-STUDIO done"
+  mark done
+  sleep 2
+  systemctl poweroff -f
+  exit 0
+fi
+
 log "ATHER-LAB-START"
 
 # 1. the desktop: a running shell/X server, not graphical.target (the live

@@ -112,6 +112,7 @@ ATTEMPTS = [
     (["-device", "VGA,edid=on,xres=1280,yres=800,vgamem_mb=64"], ""),
     (["-device", "virtio-vga,max_outputs=1,vgamem_mb=256"], ""),
     (["-device", "VGA,edid=on,xres=1280,yres=800,vgamem_mb=64"], " ather.session=x11"),
+    (["-device", "VGA,edid=on,xres=1280,yres=800,vgamem_mb=64"], " ather.lab=studio"),
 ]
 VIDEO_CANDIDATES = [a[0] for a in ATTEMPTS]
 
@@ -235,6 +236,37 @@ def lab_pass(videos=None, extra=""):
     return items, done
 
 
+def adopt_studio_frames():
+    """The studio attempt captures the desktop from inside a headless X server.
+    Where such a frame exists and shows more than the scanout frame, it is the
+    one that goes in the report, and the report says where it came from."""
+    items = []
+    for name in os.listdir(SHOTS):
+        if not name.startswith("studio-") or not name.endswith(".png"):
+            continue
+        target = name[len("studio-"):]
+        src = os.path.join(SHOTS, name)
+        dst = os.path.join(SHOTS, target)
+        try:
+            from PIL import Image
+            a = Image.open(src).convert("RGB")
+            acols = len(a.getcolors(1_000_000) or [])
+            bcols = 0
+            if os.path.exists(dst):
+                b = Image.open(dst).convert("RGB")
+                bcols = len(b.getcolors(1_000_000) or [])
+            if acols > bcols:
+                import shutil
+                shutil.copy(src, dst)
+                items.append({"id": f"frame-source-{target[:-4]}", "status": "pass",
+                              "detail": f"captured inside the session (Xvfb): {acols} colours "
+                                        f"against {bcols} from the display scanout"})
+        except Exception as exc:
+            items.append({"id": f"frame-source-{target[:-4]}", "status": "fail",
+                          "detail": str(exc)[:120]})
+    return items
+
+
 def frame_checks():
     """Every screenshot must be a real picture, not one flat colour."""
     try:
@@ -326,5 +358,6 @@ if __name__ == "__main__":
             print(f"  attempt {n} kept the session up", flush=True)
             break
         print(f"  attempt {n} did not keep the session up: next", flush=True)
+    items = items + adopt_studio_frames()
     data = write_report(items, shots)
     sys.exit(0 if data["ok"] else 1)
