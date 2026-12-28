@@ -598,7 +598,7 @@ class Installer(Adw.Application):
         s = Gtk.Label(label="شيل الفلاشة الأول، وبعدها اعمل restart.")
         s.add_css_class("ather-sub")
         box.append(s)
-        c = Gtk.Label(label="أثر © أحمد عبد الحافظ")
+        c = Gtk.Label(label="أثر © Ahmed Abdelhafez")
         c.add_css_class("ather-note")
         box.append(c)
         self.card.append(box)
