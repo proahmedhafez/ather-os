@@ -114,7 +114,7 @@ picture-uri-dark='file:///usr/share/backgrounds/ather/galaxy.png'
 color-shading-type='solid'
 
 [org/gnome/shell]
-enabled-extensions=['dash-to-dock@micxgx.gmail.com']
+enabled-extensions=@as []
 favorite-apps=['ather-store.desktop', 'ather-installer.desktop', 'org.mozilla.firefox.desktop', 'firefox-esr.desktop', 'org.gnome.Nautilus.desktop', 'org.gnome.Terminal.desktop', 'org.gnome.TextEditor.desktop', 'org.gnome.Calculator.desktop']
 welcome-dialog-last-shown-version='99.0'
 
@@ -144,6 +144,33 @@ if ! id ahmed >/dev/null 2>&1; then
 fi
 echo 'ahmed:live' | chpasswd
 install -d -o ahmed -g ahmed -m 755 /home/ahmed
+
+# ---------- dock (plank: an app, not a shell extension, so it cannot take the shell down) ----------
+install -d /etc/xdg/plank/dock1/launchers /etc/xdg/autostart
+cat > /etc/xdg/plank/dock1/settings <<'PLANK'
+[Dock1]
+Position=3
+Alignment=3
+HideMode=0
+IconSize=48
+ZoomEnabled=true
+ZoomPercent=140
+Theme=Default
+ShowDockItem=false
+PLANK
+cat > /etc/xdg/plank/dock1/launchers/dock1.dockitem <<'ITEM'
+[PlankDockItemPreferences]
+Launcher=file:///usr/share/applications/ather-store.desktop
+ITEM
+cat > /etc/xdg/autostart/plank.desktop <<'AUTO'
+[Desktop Entry]
+Type=Application
+Name=Plank
+Exec=plank
+OnlyShowIn=GNOME;X-GNOME-Autostart-enabled=true
+NoDisplay=true
+AUTO
+chmod 644 /etc/xdg/plank/dock1/settings /etc/xdg/plank/dock1/launchers/dock1.dockitem /etc/xdg/autostart/plank.desktop
 
 # ---------- login screen ----------
 install -d /etc/gdm3

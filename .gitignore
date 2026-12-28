@@ -2,3 +2,4 @@ build/
 ci-out/
 *.iso
 *.log
+__pycache__/
