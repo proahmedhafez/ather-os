@@ -20,6 +20,7 @@ W, H = 1280, 800
 
 ENTRIES = ["التشغيل العادي", "التشغيل الآمن", "أدوات إضافية"]
 HINT = "اختار بالأسهم واضغط Enter للتشغيل"
+AUTO = "بيبدأ التشغيل تلقائيًا"
 COPYRIGHT = "© Ahmed Abdelhafez"
 
 # Composition, measured rather than eyeballed. The lockup is part of the
@@ -28,13 +29,17 @@ COPYRIGHT = "© Ahmed Abdelhafez"
 # (178 above, 167 below). Each block's numbers are printed when this runs.
 LOCKUP_BOTTOM = 261
 GAP_AFTER_LOCKUP = 90      # the one deliberate breath on the screen
-ENTRY_TOP = LOCKUP_BOTTOM + GAP_AFTER_LOCKUP   # 351
-ENTRY_PITCH = 68
-GAP_AFTER_ENTRIES = 56
-GAP_AFTER_HINT = 26
+GAP_AFTER_LOCKUP = 64
+ENTRY_TOP = LOCKUP_BOTTOM + GAP_AFTER_LOCKUP
+ENTRY_PITCH = 62
+GAP_AFTER_ENTRIES = 48
+GAP_AFTER_HINT = 20
+GAP_AFTER_AUTO = 22
+TOP_MARGIN = 178
 
 ENTRY_SIZE = 34          # quiet, not shouty: smaller than the first attempt
 HINT_SIZE = 17
+AUTO_SIZE = 15
 COPYRIGHT_SIZE = 17
 ENTRY_FONT = f"{FONTS}/IBMPlexSansArabic-Medium.ttf"
 HINT_FONT = f"{FONTS}/IBMPlexSansArabic-Regular.ttf"
@@ -110,6 +115,7 @@ def compose(selected=None):
     """Draw the menu. selected=None draws no highlight; 1..3 highlights that row."""
     entry_font = ImageFont.truetype(ENTRY_FONT, ENTRY_SIZE)
     hint_font = ImageFont.truetype(HINT_FONT, HINT_SIZE)
+    auto_font = ImageFont.truetype(HINT_FONT, AUTO_SIZE)
     copy_font = ImageFont.truetype(COPYRIGHT_FONT, COPYRIGHT_SIZE)
 
     im = Image.open(BASE).convert("RGB")
@@ -145,8 +151,14 @@ def compose(selected=None):
            font=hint_font, fill=HINT_COLOUR)
     hint_bottom = hint_top + (b[3] - b[1])
 
+    b = d.textbbox((0, 0), AUTO, font=auto_font)
+    auto_top = hint_bottom + GAP_AFTER_HINT
+    d.text(((W - (b[2] - b[0])) // 2 - b[0], auto_top - b[1]), AUTO,
+           font=auto_font, fill=HINT_COLOUR)
+    auto_bottom = auto_top + (b[3] - b[1])
+
     b = d.textbbox((0, 0), COPYRIGHT, font=copy_font)
-    copy_top = hint_bottom + GAP_AFTER_HINT
+    copy_top = auto_bottom + GAP_AFTER_AUTO
     d.text(((W - (b[2] - b[0])) // 2 - b[0], copy_top - b[1]), COPYRIGHT,
            font=copy_font, fill=COPYRIGHT_COLOUR)
     copy_bottom = copy_top + (b[3] - b[1])
@@ -154,7 +166,7 @@ def compose(selected=None):
     if selected is None:
         print(f"bootmenu: lockup ink 178-{LOCKUP_BOTTOM}, first entry ink top {boxes[0][2]}, "
               f"entry pitch {ENTRY_PITCH}, entries end {entry_bottom}, hint {hint_top}-{hint_bottom}, "
-              f"copyright {copy_top}-{copy_bottom}")
+              f"auto line {auto_top}-{auto_bottom}, copyright {copy_top}-{copy_bottom}")
         print(f"bootmenu: margins — above lockup 178, below copyright {H - copy_bottom}, "
               f"gap lockup->entries {boxes[0][2] - LOCKUP_BOTTOM}")
         for text, w, t, b_ in boxes:
