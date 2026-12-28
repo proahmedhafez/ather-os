@@ -62,9 +62,24 @@ for i in $(seq 1 180); do
   sleep 4
 done
 ready_s=$(( $(date +%s) - t0 ))
+# being ready once is not being up: this shell has been seen to reach ready and
+# then die by signal. Ask again after a pause, and say which one happened.
+stable=no
+if [ "$ok" = pass ]; then
+  sleep 25
+  if shell_ready; then stable=yes; else ok=fail; fi
+fi
 shells=$(pgrep -c -x gnome-shell 2>/dev/null || echo 0)
 xs=$(pgrep -c -x Xorg 2>/dev/null || echo 0)
-item desktop "$ok" "shell UI ready=${ok} after ${ready_s}s (asked /org/gnome/Shell for its version) gnome-shell processes=$shells xorg=$xs graphical.target=$(systemctl is-active graphical.target)"
+crashed=$(su -s /bin/bash - "$U" -c "$ENVV journalctl --user -b -o cat --no-pager" 2>/dev/null | grep -c "Shell@wayland.service: Failed with result 'signal'")
+item desktop "$ok" "shell UI ready after ${ready_s}s, still answering 25s later=$stable, shell restarts by signal=$crashed, gnome-shell processes=$shells xorg=$xs graphical.target=$(systemctl is-active graphical.target)"
+if [ "$ok" != pass ]; then
+  item desktop-abort info "the shell never stayed up on this display device, so there is nothing to photograph"
+  mark done
+  sleep 2
+  systemctl poweroff -f
+  exit 0
+fi
 # the panel and the wallpaper are painted in the seconds after the shell
 # reports ready, so give them a moment before the camera opens
 sleep 25

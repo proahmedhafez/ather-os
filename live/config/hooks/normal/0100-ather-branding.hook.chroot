@@ -76,6 +76,15 @@ install -d /usr/share/plymouth/themes/ather
 cp "$KIT"/plymouth/ather/* /usr/share/plymouth/themes/ather/
 cp /usr/share/plymouth/themes/ather/footer-ar.png /usr/share/plymouth/themes/ather/footer.png
 chmod 644 /usr/share/plymouth/themes/ather/*
+# plymouth draws on the DRM device: if that driver is not in the initramfs the
+# splash falls back to text on the VGA console and the boot screen is lost
+if [ -d /etc/initramfs-tools ]; then
+  for m in virtio_pci virtio_gpu bochs; do
+    grep -qx "$m" /etc/initramfs-tools/modules 2>/dev/null || echo "$m" >> /etc/initramfs-tools/modules
+  done
+fi
+install -d /etc/plymouth
+printf '[Daemon]\nTheme=ather\nShowDelay=0\nDeviceTimeout=8\n' > /etc/plymouth/plymouthd.conf
 if command -v plymouth-set-default-theme >/dev/null 2>&1; then
   plymouth-set-default-theme -R ather
 else
