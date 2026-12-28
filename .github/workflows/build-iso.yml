@@ -3,7 +3,9 @@ name: Build ISO
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    # `installer` is here only while the installer is being proven on its own
+    # branch; the merge into main drops it back to [main]
+    branches: [main, installer]
     paths-ignore:
       - "**.md"
       - "docs/**"
