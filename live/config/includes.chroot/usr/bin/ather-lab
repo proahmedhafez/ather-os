@@ -59,6 +59,10 @@ fm=$(su -s /bin/bash - "$U" -c "DISPLAY=:0 XAUTHORITY=$XA fc-match -f '%{family}
 item font "$(echo "$fm" | grep -qi 'IBM Plex Sans Arabic' && echo pass || echo fail)" "fc-match sans = $fm"
 item plex-installed "$(fc-list 2>/dev/null | grep -qi 'IBM Plex Sans Arabic' && echo pass || echo fail)" "$(fc-list 2>/dev/null | grep -ci 'IBM Plex Sans Arabic') files"
 
+# 2b. bidi: numbers must not be reversed under RTL
+bd=$(su -s /bin/bash - "$U" -c "DISPLAY=:0 XAUTHORITY=$XA python3 /usr/bin/ather-bidi-check" 2>/dev/null | tail -1)
+item bidi-numbers "$(echo "$bd" | grep -q '^PASS' && echo pass || echo fail)" "$(echo "$bd" | cut -c1-120)"
+
 # 3. branding
 item plymouth "$([ -f /usr/share/plymouth/themes/ather/ather.plymouth ] && echo pass || echo fail)" "theme=$(plymouth-set-default-theme 2>/dev/null || echo unknown)"
 item wallpaper "$([ -f /usr/share/backgrounds/ather/galaxy.png ] && echo pass || echo fail)" "$(du -h /usr/share/backgrounds/ather/galaxy.png 2>/dev/null | cut -f1)"

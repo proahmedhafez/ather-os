@@ -44,8 +44,16 @@ progressbar progress { min-height: 6px; border-radius: 3px; background-color: #f
 """
 
 
+LRI, PDI = "\u2066", "\u2069"
+
+
+def iso(text):
+    """Wrap a number in LTR isolation so bidi cannot reorder its digits."""
+    return f"{LRI}{text}{PDI}"
+
+
 def ar(n):
-    return str(n).translate(AR_DIGITS)
+    return iso(str(n).translate(AR_DIGITS))
 
 
 def sh(cmd, check=True, timeout=3600):
@@ -485,7 +493,7 @@ class Installer(Adw.Application):
 
     def step_3(self):
         self.head("راجع قبل ما نبدأ")
-        rows = [("النظام", "أثر ٠٫٤ — ٦٤ بت"),
+        rows = [("النظام", f"أثر {iso('٠٫٤')} — {iso('٦٤')} بت"),
                 ("القرص", f"{self.cfg.get('disk', '—')} — {self.mode_label()}"),
                 ("اللغة", "العربية (مصر)" if self.cfg.get("lang") == "ar" else "English (US)"),
                 ("المستخدم", f"{self.cfg.get('fullname') or '—'} — {self.cfg.get('username') or '—'}"),
