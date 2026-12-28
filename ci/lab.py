@@ -14,10 +14,29 @@ import subprocess
 import sys
 import time
 
+class _Tee:
+    """Print to the console and to a file, so the lab's own log survives a
+    shell pipeline that never managed to open its file."""
+
+    def __init__(self, stream, path):
+        self.stream = stream
+        self.file = open(path, "w", buffering=1)
+
+    def write(self, text):
+        self.stream.write(text)
+        self.file.write(text)
+
+    def flush(self):
+        self.stream.flush()
+        self.file.flush()
+
+
 ISO = os.path.abspath(sys.argv[1])
 OUT = os.path.abspath(sys.argv[2] if len(sys.argv) > 2 else "ci-out")
 SHOTS = os.path.join(OUT, "shots")
 os.makedirs(SHOTS, exist_ok=True)
+sys.stdout = _Tee(sys.stdout, os.path.join(OUT, "lab.log"))
+sys.stderr = _Tee(sys.stderr, os.path.join(OUT, "lab-errors.log"))
 SERIAL = os.path.join(OUT, "serial.log")
 QMP = os.path.join(OUT, "qmp.sock")
 open(SERIAL, "w").close()
@@ -85,11 +104,16 @@ VIDEO_USED = []
 # virtio-vga with 8 MB of video memory gnome-shell reaches ready and then dies
 # by signal, which is a limit of the virtual GPU, not of the image. Try the
 # devices in order until one keeps the session up.
-VIDEO_CANDIDATES = [
-    ["-device", "VGA,edid=on,xres=1280,yres=800,vgamem_mb=64"],
-    ["-device", "virtio-vga,vgamem_mb=256"],
-    ["-vga", "std"],
+# (display device, extra kernel arguments). The shell has been seen to reach
+# ready and then die by signal on both virtio-vga and VGA, so the third attempt
+# asks for an X11 session instead: if the crash is mutter's Wayland/EGL path on
+# a software renderer, X11 is the way to still get real frames.
+ATTEMPTS = [
+    (["-device", "VGA,edid=on,xres=1280,yres=800,vgamem_mb=64"], ""),
+    (["-device", "virtio-vga,vgamem_mb=256"], ""),
+    (["-device", "VGA,edid=on,xres=1280,yres=800,vgamem_mb=64"], " ather.session=x11"),
 ]
+VIDEO_CANDIDATES = [a[0] for a in ATTEMPTS]
 
 
 def qemu(args, log, videos=None):
@@ -149,8 +173,8 @@ def visual_pass():
 
 
 # ------------------------------------------------------------------- lab pass
-def lab_pass(videos=None):
-    print(f"== lab pass: kernel boot with ather.lab=1 (display {videos or VIDEO_CANDIDATES})", flush=True)
+def lab_pass(videos=None, extra=""):
+    print(f"== lab pass: kernel boot with ather.lab=1 (display {videos or VIDEO_CANDIDATES}, extra args '{extra}')", flush=True)
     # a retry must not leave the failed attempt's frames in the report
     for name in os.listdir(SHOTS):
         if name.endswith(".png") and not name.startswith("0"):
@@ -165,7 +189,7 @@ def lab_pass(videos=None):
     SHARE = SHOTS
     proc = qemu(["-kernel", os.path.join(kdir, "vmlinuz"),
                  "-initrd", os.path.join(kdir, "initrd.img"),
-                 "-append", APPEND, "-cdrom", ISO], os.path.join(OUT, "qemu-lab.log"),
+                 "-append", APPEND + extra, "-cdrom", ISO], os.path.join(OUT, "qemu-lab.log"),
                 videos=videos)
     shots = {"dock-shown": "10-desktop-dock.png", "dock-hidden": "11-desktop-autohide.png",
              "store": "20-store.png",
@@ -281,15 +305,22 @@ if __name__ == "__main__":
     except Exception as exc:            # a failed photo pass must not stop the checklist
         print(f"visual pass failed: {exc}", flush=True)
     items, shots = [], set()
-    for video in VIDEO_CANDIDATES:
+    for n, (video, extra) in enumerate(ATTEMPTS, 1):
         try:
-            items, shots = lab_pass([video])
+            items, shots = lab_pass([video], extra)
         except Exception as exc:
-            print(f"lab pass failed on {video}: {exc}", flush=True)
+            print(f"lab pass failed on attempt {n} ({video}, '{extra}'): {exc}", flush=True)
             items, shots = [], set()
+        # keep this attempt's serial and report even when the next one replaces them
+        try:
+            import shutil
+            shutil.copy(SERIAL, os.path.join(OUT, f"serial-attempt{n}.log"))
+        except OSError:
+            pass
         up = any(i["id"] == "desktop" and i["status"] == "pass" for i in items)
         if up:
+            print(f"  attempt {n} kept the session up", flush=True)
             break
-        print(f"  the session did not stay up on {video}: trying the next display device", flush=True)
+        print(f"  attempt {n} did not keep the session up: next", flush=True)
     data = write_report(items, shots)
     sys.exit(0 if data["ok"] else 1)

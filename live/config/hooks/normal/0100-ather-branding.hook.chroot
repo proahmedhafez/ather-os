@@ -208,6 +208,7 @@ GREETER
 
 # ---------- test lab unit (no-ops unless ather.lab=1) ----------
 systemctl enable ather-lab.service >/dev/null 2>&1 || true
+systemctl enable ather-session-mode.service >/dev/null 2>&1 || true
 
 # ---------- no first-run setup wizard ----------
 rm -f /usr/share/applications/gnome-initial-setup.desktop \

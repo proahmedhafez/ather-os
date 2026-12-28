@@ -1,0 +1,17 @@
+#!/bin/sh
+# Ather OS: let the kernel command line choose the session type.
+# Only used by the test lab, so the same image can be proven on both.
+set -e
+case " $(cat /proc/cmdline) " in
+  *" ather.session=x11 "*)     value=false ;;
+  *" ather.session=wayland "*) value=true ;;
+  *) exit 0 ;;
+esac
+install -d /etc/gdm3
+[ -f /etc/gdm3/daemon.conf ] || printf '[daemon]\n' > /etc/gdm3/daemon.conf
+if grep -q '^WaylandEnable=' /etc/gdm3/daemon.conf; then
+  sed -i "s/^WaylandEnable=.*/WaylandEnable=$value/" /etc/gdm3/daemon.conf
+else
+  sed -i "/^\[daemon\]/a WaylandEnable=$value" /etc/gdm3/daemon.conf
+fi
+echo "ather-session-mode: WaylandEnable=$value"
