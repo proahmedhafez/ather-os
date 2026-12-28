@@ -4,6 +4,9 @@
 # the installer come in later steps; this file exists to answer one question:
 # does our own Fedora build paint a desktop in the lab.
 
+# livecd-creator insists on at least one repository of its own
+repo --name=fedora --baseurl=https://mirrors.kernel.org/fedora/releases/45/Everything/x86_64/os/
+
 lang ar_EG.UTF-8
 keyboard --vckeymap=ara --xlayouts='ara'
 timezone Africa/Cairo --utc
