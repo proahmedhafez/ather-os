@@ -1,6 +1,7 @@
 #!/usr/bin/python3
 # Ather OS installer — GTK4/libadwaita, Arabic RTL.
 # Six steps: الترحيب واللغة / القرص والتقسيم / حساب المستخدم / الملخص / التثبيت / تم
+import glob
 import os
 import re
 import sys
@@ -176,25 +177,36 @@ def run_install(cfg, progress):
     sudo(f"mount {esp} {TARGET}/boot/efi")
 
     progress("بينسخ الملفات", 16)
+    # /run/live/rootfs/filesystem.squashfs is the mount point the squashfs is
+    # mounted on, not the file itself: unsquashfs needs the file, so look for a
+    # real file and fall back to any squashfs on the medium
     squash = ""
-    for cand in ("/run/live/rootfs/filesystem.squashfs",
-                 "/lib/live/mount/rootfs/filesystem.squashfs",
-                 "/run/live/medium/live/filesystem.squashfs"):
-        if os.path.exists(cand):
-            squash = cand
+    cands = ["/run/live/medium/live/filesystem.squashfs",
+             "/lib/live/mount/medium/live/filesystem.squashfs",
+             "/run/live/medium/live/*.squashfs"]
+    for cand in cands:
+        hits = sorted(glob.glob(cand)) if "*" in cand else [cand]
+        for hit in hits:
+            if os.path.isfile(hit):
+                squash = hit
+                break
+        if squash:
             break
     if not squash:
         raise RuntimeError("مش لاقي ملف النظام (filesystem.squashfs) على اللايف")
     p = subprocess.Popen(["sudo", "-n", "unsquashfs", "-f", "-d", TARGET, squash],
                          stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
     total, done = 1, 0
+    tail = []
     for line in p.stdout:
+        tail.append(line.rstrip())
+        del tail[:-6]
         m = re.search(r"file (\d+) of (\d+)", line)
         if m:
             done, total = int(m.group(1)), int(m.group(2))
             progress("بينسخ الملفات", 16 + int(60 * done / max(total, 1)), f"{ar(done)} من {ar(total)} ملف")
     if p.wait() != 0:
-        raise RuntimeError("فشل نسخ ملفات النظام")
+        raise RuntimeError("فشل نسخ ملفات النظام: " + " ".join(tail[-4:])[:300])
 
     progress("بيظبط الإقلاع", 80)
     for d in ("dev", "proc", "sys", "run"):
