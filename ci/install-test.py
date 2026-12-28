@@ -164,9 +164,11 @@ def case_install():
 
 
 def case_default():
+    """No mode and no confirmation on the command line: whatever runs is the
+    installer's own default, and the default must not touch the disk."""
     disk = make_disk("default.raw")
     before = sha(disk)
-    rc = boot_iso(disk, "default", " ather.mode=alongside")
+    rc = boot_iso(disk, "default", "")
     after = sha(disk)
     ok = rc not in (0, None) and before == after
     return {"id": "default-does-not-wipe", "status": "pass" if ok else "fail",

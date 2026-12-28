@@ -610,6 +610,15 @@ if __name__ == "__main__":
         # headless install for the test lab
         import json
         cfg = json.loads(sys.argv[2])
-        run_install(cfg, lambda s, p, d="": print(f"ATHER-INSTALL|{p}|{s}|{d}", flush=True))
+        # an unset field means "the default", so a run that names no mode is
+        # testing the installer's own default (alongside), not a flag
+        merged = {"mode": "alongside", "lang": "ar", "keep_efi": False}
+        merged.update({k: v for k, v in cfg.items() if v not in (None, "")})
+        try:
+            run_install(merged, lambda s, p, d="": print(f"ATHER-INSTALL|{p}|{s}|{d}", flush=True))
+        except Exception as exc:
+            print(f"ATHER-INSTALL-FAILED {exc}", flush=True)
+            sys.exit(1)
+        print("ATHER-INSTALL-OK", flush=True)
         sys.exit(0)
     Installer().run(None)

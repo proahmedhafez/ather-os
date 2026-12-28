@@ -87,6 +87,26 @@ jobs:
           fi
           echo "all required checks passed"
 
+      - name: Installer test — guard, real install, non-destructive default
+        if: hashFiles('ci/install-test.py') != ''
+        run: |
+          python3 ci/install-test.py "build/Ather-OS-${VERSION}-amd64.iso" ci-out/install
+          echo "### Installer cases" >> "$GITHUB_STEP_SUMMARY"
+          jq -r '.cases[] | "- \(.id): \(.status) — \(.detail)"' ci-out/install/install-results.json >> "$GITHUB_STEP_SUMMARY" || true
+
+      - name: Upload installer test output
+        if: always() && hashFiles('ci/install-test.py') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: install-test
+          path: |
+            ci-out/install/*.png
+            ci-out/install/install-results.json
+            ci-out/install/serial.log
+            ci-out/install/qemu-*.log
+          if-no-files-found: ignore
+          retention-days: 30
+
       - name: Upload build log
         if: always()
         uses: actions/upload-artifact@v4
