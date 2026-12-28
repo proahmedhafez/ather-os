@@ -129,7 +129,9 @@ def make_disk(name):
 def case_guard():
     disk = make_disk("guard.raw")
     before = sha(disk)
-    rc = boot_iso(disk, "guard", " ather.confirm=/dev/vdb")
+    # wipe is requested and the confirmation names a different disk: the
+    # refusal must come from the guard, not from a mode that never wipes
+    rc = boot_iso(disk, "guard", " ather.mode=wipe ather.confirm=/dev/vdb")
     after = sha(disk)
     ok = rc not in (0, None) and before == after
     return {"id": "guard-blocks-wipe", "status": "pass" if ok else "fail",
@@ -138,7 +140,7 @@ def case_guard():
 
 def case_install():
     disk = make_disk("target.raw")
-    rc = boot_iso(disk, "install", " ather.confirm=/dev/vda")
+    rc = boot_iso(disk, "install", " ather.mode=wipe ather.confirm=/dev/vda")
     if rc != 0:
         return {"id": "install-to-disk", "status": "fail", "detail": f"installer rc={rc}"}
     global SERIAL
