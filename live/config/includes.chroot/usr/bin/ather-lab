@@ -146,6 +146,12 @@ if grep -q 'ather.lab=studio' /proc/cmdline; then
   shell_bus() {
     su -s /bin/bash - "$U" -c "$SENV gdbus call --address $SESSBUS --dest org.gnome.Shell --object-path /org/gnome/Shell --method org.freedesktop.DBus.Properties.Get org.gnome.Shell ShellVersion" >/dev/null 2>&1
   }
+  # An extension that throws while the shell starts can leave a shell that answers
+  # on the bus and paints nothing, which is exactly what our frames show. Turn
+  # user extensions off for the studio shell: if it paints without them, the
+  # extension is the cause and the image is what needs fixing.
+  su -s /bin/bash - "$U" -c "$SENV gsettings set org.gnome.shell disable-user-extensions true" >/dev/null 2>&1
+  log "ATHER-LAB-STUDIO extensions disabled for this shell: $(su -s /bin/bash - "$U" -c "$SENV gsettings get org.gnome.shell disable-user-extensions" 2>&1 | tail -1)"
   su -s /bin/bash - "$U" -c "$SENV setsid nohup gnome-shell --headless --virtual-monitor 1280x800 >/tmp/studio-shell.log 2>&1 </dev/null &" >/dev/null 2>&1
   ready=fail
   for i in $(seq 1 60); do

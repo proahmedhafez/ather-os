@@ -154,7 +154,9 @@ def render_splash_assets():
                 if pct < 100:      # square right edge while it is still growing
                     ImageDraw.Draw(f).rectangle((fw - radius, 0, fw - 1, bar_h - 1),
                                                 fill=(207, 207, 218, 255))
-            f.save(f"{HERE}/plymouth/ather/bar-fill-{w}-{pct:03d}.png")
+            # the name has to match what the script builds by concatenation:
+            # "bar-fill-1280-" + i, with no padding
+            f.save(f"{HERE}/plymouth/ather/bar-fill-{w}-{pct}.png")
         sweep = Image.new("RGBA", (max(8, bar_w // 3), bar_h), (0, 0, 0, 0))
         ImageDraw.Draw(sweep).rounded_rectangle((0, 0, sweep.width - 1, bar_h - 1), radius=radius,
                                                 fill=(255, 255, 255, 90))
