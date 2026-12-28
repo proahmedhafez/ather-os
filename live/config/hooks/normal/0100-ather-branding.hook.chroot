@@ -113,7 +113,7 @@ picture-uri-dark='file:///usr/share/backgrounds/ather/galaxy.png'
 color-shading-type='solid'
 
 [org/gnome/shell]
-enabled-extensions=[]
+enabled-extensions=@as []
 favorite-apps=['ather-store.desktop', 'org.mozilla.firefox.desktop', 'firefox-esr.desktop', 'org.gnome.Nautilus.desktop', 'org.gnome.Terminal.desktop', 'org.gnome.TextEditor.desktop', 'org.gnome.Calculator.desktop']
 welcome-dialog-last-shown-version='99.0'
 
