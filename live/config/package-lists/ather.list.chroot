@@ -37,6 +37,10 @@ gnome-software
 gnome-software-plugin-flatpak
 xdg-desktop-portal
 xdg-desktop-portal-gnome
+# ---- installing from the live session --------------------------------------
+# the installer partitions, formats, copies the squashfs and writes a bootloader
+gdisk parted squashfs-tools dosfstools e2fsprogs grub-efi-amd64-bin grub-pc-bin
+
 # ---- apps ------------------------------------------------------------------
 firefox-esr
 firefox-esr-l10n-ar

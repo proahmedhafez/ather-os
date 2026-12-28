@@ -142,6 +142,12 @@ if ! id ahmed >/dev/null 2>&1; then
   useradd -m -u 1000 -s /bin/bash -G sudo,audio,video,cdrom,plugdev,netdev,lp,dip,dialout ahmed
 fi
 echo 'ahmed:live' | chpasswd
+# the live session runs the installer, which calls sudo -n; without this every
+# privileged step of an install fails asking for a password nobody can type
+install -d /etc/sudoers.d
+printf 'ahmed ALL=(ALL:ALL) NOPASSWD: ALL\n' > /etc/sudoers.d/99-ather-live
+chmod 440 /etc/sudoers.d/99-ather-live
+visudo -c -f /etc/sudoers.d/99-ather-live >/dev/null 2>&1 || true
 install -d -o ahmed -g ahmed -m 755 /home/ahmed
 
 # ---------- dock (plank: an app, not a shell extension, so it cannot take the shell down) ----------

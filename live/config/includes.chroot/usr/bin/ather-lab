@@ -42,16 +42,21 @@ log "ATHER-LAB-START"
 
 # 1. the desktop: a running shell/X server, not graphical.target (the live
 #    default target is multi-user, so graphical.target stays inactive)
+# a process called gnome-shell is not a desktop: the shell only becomes one
+# when it answers on the session bus and can draw. Ask it, do not assume.
+shell_ping() {
+  su -s /bin/bash - "$U" -c "$ENVV gdbus call --session --dest org.gnome.Shell \
+    --object-path /org/gnome/Shell --method org.freedesktop.DBus.Peer.Ping" >/dev/null 2>&1
+}
 ok=fail
 for i in $(seq 1 150); do
-  if pgrep -x gnome-shell >/dev/null || pgrep -x Xorg >/dev/null || pgrep -x Xwayland >/dev/null; then
-    ok=pass; break
-  fi
+  if shell_ping; then ok=pass; break; fi
   sleep 4
 done
 shells=$(pgrep -c -x gnome-shell 2>/dev/null || echo 0)
 xs=$(pgrep -c -x Xorg 2>/dev/null || echo 0)
-item desktop "$ok" "gnome-shell=$shells xorg=$xs graphical.target=$(systemctl is-active graphical.target)"
+if shell_ping; then ans=yes; else ans=no; fi
+item desktop "$ok" "org.gnome.Shell answers=$ans gnome-shell processes=$shells xorg=$xs graphical.target=$(systemctl is-active graphical.target)"
 if [ "$ok" != pass ]; then
   item desktop-diag fail "$(systemctl status gdm --no-pager 2>&1 | tail -3 | tr '\n' ' ' | cut -c1-200)"
   mark done
@@ -66,7 +71,12 @@ sess=$(loginctl show-session "$sid" -p Type -p Active -p State -p Display -p Rem
 log "ATHER-LAB-DIAG session ${sess:-none} vt=$(fgconsole 2>/dev/null) seats=$(loginctl list-seats --no-legend 2>/dev/null | wc -l)"
 log "ATHER-LAB-DIAG procs shell=$(pgrep -c -x gnome-shell) mutter=$(pgrep -c -x mutter) Xorg=$(pgrep -c -x Xorg) Xwayland=$(pgrep -c -x Xwayland) session=$(pgrep -c -x gnome-session-b) plank=$(pgrep -c -x plank) gdm=$(pgrep -c -x gdm)"
 log "ATHER-LAB-DIAG gdm-tail $(journalctl -b -u gdm3 --no-pager 2>/dev/null | tail -6 | tr '\n' '|' | cut -c1-500)"
-log "ATHER-LAB-DIAG shell-journal $(journalctl -b -o cat --no-pager 2>/dev/null | grep -i -E 'gnome-shell|mutter|JS ERROR|Unhandled|Gjs|failed to' | tail -8 | tr '\n' '|' | cut -c1-700)"
+uj() { su -s /bin/bash - "$U" -c "$ENVV journalctl --user -b -o cat --no-pager $1" 2>/dev/null; }
+log "ATHER-LAB-DIAG shell-unit $(uj '-u org.gnome.Shell@wayland.service' | tail -25 | tr '\n' '|' | cut -c1-900)"
+log "ATHER-LAB-DIAG shell-errors $(uj '' | grep -i -E 'js error|gjs|gnome-shell|traceback|error|failed' | tail -10 | tr '\n' '|' | cut -c1-900)"
+log "ATHER-LAB-DIAG shell-proc $(ps -o pid,etime,stat,args -C gnome-shell 2>/dev/null | tr '\n' '|' | cut -c1-300)"
+log "ATHER-LAB-DIAG locale $(locale -a 2>/dev/null | tr '\n' ' ' | cut -c1-200) gjs=$(gjs --version 2>&1 | tail -1)"
+log "ATHER-LAB-DIAG gresource $(ls /usr/share/gnome-shell/gnome-shell-theme.gresource /usr/lib/x86_64-linux-gnu/gnome-shell/*.gresource 2>/dev/null | tr '\n' ' ' | cut -c1-300)"
 log "ATHER-LAB-DIAG shell-version $(su -s /bin/bash - "$U" -c "$ENVV gdbus call --session --dest org.gnome.Shell --object-path /org/gnome/Shell --method org.freedesktop.DBus.Properties.Get org.gnome.Shell ShellVersion" 2>&1 | tail -1 | cut -c1-80)"
 log "ATHER-LAB-DIAG user-journal $(su -s /bin/bash - "$U" -c "$ENVV journalctl --user -b -o cat --no-pager" 2>/dev/null | tail -6 | tr '\n' '|' | cut -c1-600)"
 sleep 12
