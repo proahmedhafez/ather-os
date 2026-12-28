@@ -242,11 +242,15 @@ if grep -q 'ather.lab=install' /proc/cmdline; then
 else
   CMDLINE='quiet splash'
 fi
+# an installed machine boots straight into the splash: no menu, no list
 if [ -f /etc/default/grub ]; then
   sed -i "s|^GRUB_CMDLINE_LINUX_DEFAULT=.*|GRUB_CMDLINE_LINUX_DEFAULT=\"$CMDLINE\"|" /etc/default/grub
-  sed -i 's/^GRUB_TIMEOUT=.*/GRUB_TIMEOUT=3/' /etc/default/grub
+  sed -i 's/^GRUB_TIMEOUT=.*/GRUB_TIMEOUT=0/' /etc/default/grub
+  grep -q '^GRUB_TIMEOUT_STYLE=' /etc/default/grub \
+    && sed -i 's/^GRUB_TIMEOUT_STYLE=.*/GRUB_TIMEOUT_STYLE=hidden/' /etc/default/grub \
+    || printf 'GRUB_TIMEOUT_STYLE=hidden\n' >> /etc/default/grub
 else
-  printf 'GRUB_CMDLINE_LINUX_DEFAULT="%s"\nGRUB_TIMEOUT=3\nGRUB_DISTRIBUTOR="Ather OS"\n' "$CMDLINE" > /etc/default/grub
+  printf 'GRUB_CMDLINE_LINUX_DEFAULT="%s"\nGRUB_TIMEOUT=0\nGRUB_TIMEOUT_STYLE=hidden\nGRUB_DISTRIBUTOR="Ather OS"\n' "$CMDLINE" > /etc/default/grub
 fi
 update-grub
 update-initramfs -u -k all

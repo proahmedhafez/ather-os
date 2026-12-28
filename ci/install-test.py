@@ -167,13 +167,33 @@ def case_install():
         if proc.poll() is not None:
             break
         time.sleep(3)
+    # the installed machine must show the splash, not a GRUB list: shoot it
+    # while it boots and keep the richest frame
+    shots = []
     if q:
-        time.sleep(12)
-        q.shot("02-installed-boot.png")
+        for i, wait in enumerate((6, 12, 18)):
+            time.sleep(wait if i == 0 else wait - (6, 12, 18)[i - 1])
+            name = f"02-installed-boot-{i + 1}.png"
+            if q.shot(name):
+                shots.append(os.path.join(OUT, name))
     if proc.poll() is None:
         proc.kill()
-    return {"id": "installed-system-boots", "status": "pass" if booted else "fail",
-            "detail": "installed disk reached userspace" if booted else "installed disk did not boot"}
+    colours = 0
+    best = ""
+    try:
+        from PIL import Image
+        for path in shots:
+            im = Image.open(path).convert("RGB")
+            n = len(im.getcolors(1_000_000) or [])
+            if n > colours:
+                colours, best = n, os.path.basename(path)
+    except Exception as exc:
+        print(f"  could not measure the boot frames: {exc}", flush=True)
+    splash = colours >= 100
+    detail = (f"installed disk reached userspace; best boot frame {best or 'none'} has "
+              f"{colours} colours ({'splash, not a menu' if splash else 'a menu or a blank screen'})")
+    return {"id": "installed-system-boots", "status": "pass" if (booted and splash) else "fail",
+            "detail": detail}
 
 
 def case_default():

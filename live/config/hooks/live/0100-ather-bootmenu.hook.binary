@@ -51,9 +51,6 @@ sed -i 's/Debian GNU\/Linux/Ather OS/g' "$SYSL"/*.cfg 2>/dev/null || true
 # visible: syslinux sizes its own highlight to the label text, and the labels
 # are blank because the Arabic lives in the image. Switching the background per
 # entry is the honest way to show which row is selected.
-for i in 1 2 3; do
-  [ -f "@BRAND@/bootmenu-$i.png" ] && cp "@BRAND@/bootmenu-$i.png" "$SYSL/bootmenu-$i.png"
-done
 if [ -f "$SYSL/live.cfg" ] && [ -f "$SYSL/bootmenu-1.png" ]; then
   APPEND=$(grep -m1 -iE '^[[:space:]]*append[[:space:]]' "$SYSL/live.cfg" | sed 's/^[[:space:]]*[Aa]ppend[[:space:]]*//')
   KERNEL=$(grep -m1 -iE '^[[:space:]]*(linux|kernel)[[:space:]]' "$SYSL/live.cfg" | awk '{print $2}')
@@ -61,14 +58,14 @@ if [ -f "$SYSL/live.cfg" ] && [ -f "$SYSL/bootmenu-1.png" ]; then
   if [ -n "$APPEND" ]; then
     {
       printf 'default ather-live\n'
-      printf 'label ather-live\n\tmenu label \n\tmenu background bootmenu-1.png\n\tmenu default\n'
+      printf 'label ather-live\n\tmenu label Ather OS\n\tmenu default\n'
       printf '\tkernel %s\n\tappend %s\n\n' "$KERNEL" "$APPEND"
-      printf 'label ather-safe\n\tmenu label \n\tmenu background bootmenu-2.png\n'
+      printf 'label ather-safe\n\tmenu label Ather OS (safe mode)\n'
       printf '\tkernel %s\n\tappend %s failsafe\n\n' "$KERNEL" "$APPEND"
-      printf 'label ather-tools\n\tmenu label \n\tmenu background bootmenu-3.png\n'
+      printf 'label ather-tools\n\tmenu label Ather OS (tools)\n'
       printf '\tkernel %s\n\tappend %s single\n' "$KERNEL" "$APPEND"
     } > "$SYSL/live.cfg"
-    echo "ather-bootmenu: three entries, one background each"
+    echo "ather-bootmenu: menu hidden, three entries defined for the revealed state"
   else
     echo "ather-bootmenu: no append line found, left live.cfg alone"
   fi
@@ -79,7 +76,9 @@ for main in "$SYSL/syslinux.cfg" "$SYSL/isolinux.cfg"; do
   sed -i '/^timeout/d; /^prompt/d' "$main"
   # syslinux counts timeout in tenths of a second: 100 is ten seconds, which is
   # enough to read three Arabic lines and choose. 30 was three seconds.
-  printf '\ntimeout 100\nprompt 0\n' >> "$main"
+  # the menu is hidden: the machine goes straight in. Pressing a key in the
+  # first seconds reveals the entries, which is the only way to reach safe mode.
+  printf '\nmenu hidden\ntimeout 100\nprompt 0\n' >> "$main"
   echo "ather-bootmenu: patched $main"
 done
 ls -la "$SYSL" | head -20

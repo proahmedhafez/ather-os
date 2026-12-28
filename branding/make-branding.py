@@ -94,6 +94,26 @@ def word_gaps(draw, text, font):
     return gaps
 
 
+def render_bar():
+    """The splash progress bar: a track and twenty-one fills, so plymouth can
+    show real progress by revealing the next one. Plymouth's script language
+    cannot scale an image, so the widths are drawn here."""
+    track_w, track_h = 420, 6
+    d = ImageDraw.Draw(Image.new("RGBA", (1, 1)))
+    track = Image.new("RGBA", (track_w, track_h), (0, 0, 0, 0))
+    ImageDraw.Draw(track).rounded_rectangle((0, 0, track_w - 1, track_h - 1), radius=3,
+                                            fill=(255, 255, 255, 26))
+    track.save(f"{HERE}/plymouth/ather/bar-bg.png")
+    print(f"bar: track {track_w}x{track_h}")
+    for i in range(21):
+        w = max(2, int(round(track_w * i / 20)))
+        im = Image.new("RGBA", (w, track_h), (0, 0, 0, 0))
+        ImageDraw.Draw(im).rounded_rectangle((0, 0, w - 1, track_h - 1), radius=3,
+                                             fill=(207, 207, 218, 255))
+        im.save(f"{HERE}/plymouth/ather/fill-{i:02d}.png")
+    print(f"bar: 21 fills, last {track_w}px")
+
+
 def render_footer():
     """The plymouth footer, from the same font, so the splash and the menu carry
     the same lockup and both are checked against the family."""
@@ -112,7 +132,11 @@ def render_footer():
 
 
 def compose(selected=None):
-    """Draw the menu. selected=None draws no highlight; 1..3 highlights that row."""
+    """The boot screen carries no menu: the lockup, and his name. Nothing else.
+
+    syslinux's menu is hidden behind MENU HIDDEN, so there is no list to draw,
+    no hint, no countdown and no selected row. selected is kept for the case
+    where a menu is wanted again."""
     entry_font = ImageFont.truetype(ENTRY_FONT, ENTRY_SIZE)
     hint_font = ImageFont.truetype(HINT_FONT, HINT_SIZE)
     auto_font = ImageFont.truetype(HINT_FONT, AUTO_SIZE)
@@ -123,55 +147,20 @@ def compose(selected=None):
     clear_band(px, LOCKUP_BOTTOM + 2, 795)
     d = ImageDraw.Draw(im, "RGBA")
 
-    boxes = []
-    top = ENTRY_TOP
-    for i, text in enumerate(ENTRIES, 1):
-        b = d.textbbox((0, 0), text, font=entry_font)
-        x = (W - (b[2] - b[0])) // 2 - b[0]
-        y = top - b[1]
-        if selected == i:
-            # one geometry for every row: 54px tall around the text's ink,
-            # 280 wide, no outline. Only the fill changes between rows, so the
-            # screen reads as a list with one row lit rather than a button.
-            ink_mid = top + (b[3] - b[1]) / 2
-            band_h = 54
-            band_top = int(round(ink_mid - band_h / 2))
-            d.rounded_rectangle((W // 2 - 140, band_top, W // 2 + 140, band_top + band_h),
-                                radius=12, fill=(255, 255, 255, 18))
-            d.text((x, y), text, font=entry_font, fill=(238, 238, 244))
-        else:
-            d.text((x, y), text, font=entry_font, fill=ENTRY_COLOUR)
-        boxes.append((text, b[2] - b[0], top, top + (b[3] - b[1])))
-        top += ENTRY_PITCH
-
-    entry_bottom = boxes[-1][3]
-    b = d.textbbox((0, 0), HINT, font=hint_font)
-    hint_top = entry_bottom + GAP_AFTER_ENTRIES
-    d.text(((W - (b[2] - b[0])) // 2 - b[0], hint_top - b[1]), HINT,
-           font=hint_font, fill=HINT_COLOUR)
-    hint_bottom = hint_top + (b[3] - b[1])
-
-    b = d.textbbox((0, 0), AUTO, font=auto_font)
-    auto_top = hint_bottom + GAP_AFTER_HINT
-    d.text(((W - (b[2] - b[0])) // 2 - b[0], auto_top - b[1]), AUTO,
-           font=auto_font, fill=HINT_COLOUR)
-    auto_bottom = auto_top + (b[3] - b[1])
-
+    # nothing but his name under the lockup, on the same axis, at the same
+    # distance from the bottom as the lockup is from the top
     b = d.textbbox((0, 0), COPYRIGHT, font=copy_font)
-    copy_top = auto_bottom + GAP_AFTER_AUTO
+    copy_bottom_target = H - TOP_MARGIN
+    copy_top = copy_bottom_target - (b[3] - b[1])
     d.text(((W - (b[2] - b[0])) // 2 - b[0], copy_top - b[1]), COPYRIGHT,
            font=copy_font, fill=COPYRIGHT_COLOUR)
-    copy_bottom = copy_top + (b[3] - b[1])
-
-    if selected is None:
-        print(f"bootmenu: lockup ink 178-{LOCKUP_BOTTOM}, first entry ink top {boxes[0][2]}, "
-              f"entry pitch {ENTRY_PITCH}, entries end {entry_bottom}, hint {hint_top}-{hint_bottom}, "
-              f"auto line {auto_top}-{auto_bottom}, copyright {copy_top}-{copy_bottom}")
-        print(f"bootmenu: margins — above lockup 178, below copyright {H - copy_bottom}, "
-              f"gap lockup->entries {boxes[0][2] - LOCKUP_BOTTOM}")
-        for text, w, t, b_ in boxes:
-            print(f"bootmenu: entry '{text}' ink {t}-{b_} width {w} centre {W / 2:.1f}")
+    if True:
+        print(f"bootmenu: lockup ink 178-{LOCKUP_BOTTOM}, copyright {copy_top}-{copy_bottom_target}")
+        print(f"bootmenu: margins — above lockup {178}, below copyright {H - copy_bottom_target}, "
+              f"centres lockup {W / 2:.1f} copyright {W / 2:.1f}")
     return im
+
+
 
 
 def main():
@@ -180,11 +169,9 @@ def main():
     check("copyright", COPYRIGHT_FONT)
     compose(None).save(BASE)
     print(f"bootmenu: wrote {BASE} {W}x{H} (no highlight)")
-    for i in (1, 2, 3):
-        path = f"{HERE}/bootmenu-{i}.png"
-        compose(i).save(path)
-        print(f"bootmenu: wrote {path} (row {i} highlighted)")
+    # the menu is hidden, so there is one background and no selection states
     render_footer()
+    render_bar()
 
 
 if __name__ == "__main__":
