@@ -4,10 +4,9 @@
 # the installer come in later steps; this file exists to answer one question:
 # does our own Fedora build paint a desktop in the lab.
 
-# livecd-creator insists on at least one repository of its own
-# the key has to be named here: livecd-creator imports it into the new install
-# root's rpmdb, and importing it on the host does nothing for that transaction
-repo --name=fedora --baseurl=https://mirrors.kernel.org/fedora/releases/45/Everything/x86_64/os/ --gpgkey=https://fedoraproject.org/fedora.gpg
+# Repositories come from fedora/fedora.repo via livecd-creator's --repo: the
+# kickstart repo line has no way to name a key, and an unsigned build is not
+# something to ship.
 
 lang ar_EG.UTF-8
 keyboard --vckeymap=ara --xlayouts='ara'

@@ -1,0 +1,6 @@
+[fedora]
+name=Fedora 45 Everything
+baseurl=https://mirrors.kernel.org/fedora/releases/45/Everything/x86_64/os/
+enabled=1
+gpgcheck=1
+gpgkey=file:///work/cache/fedora.gpg
