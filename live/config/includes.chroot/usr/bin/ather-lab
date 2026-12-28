@@ -15,7 +15,8 @@ export DISPLAY=:0
 XA=$(ls /run/user/$UIDN/gdm/Xauthority /run/user/$UIDN/.mutter-Xwaylandauth.* 2>/dev/null | head -1)
 export XAUTHORITY="$XA"
 BUS="unix:path=/run/user/$UIDN/bus"
-ENVV="DISPLAY=:0 XAUTHORITY=$XA DBUS_SESSION_BUS_ADDRESS=$BUS XDG_RUNTIME_DIR=/run/user/$UIDN"
+WAY=$(ls /run/user/$UIDN/wayland-* 2>/dev/null | head -1 | xargs -r basename)
+ENVV="DISPLAY=:0 WAYLAND_DISPLAY=${WAY:-wayland-0} XAUTHORITY=$XA DBUS_SESSION_BUS_ADDRESS=$BUS XDG_RUNTIME_DIR=/run/user/$UIDN"
 run_user() { su -s /bin/bash - "$U" -c "$ENVV $1" >/dev/null 2>&1 & }
 
 log "ATHER-LAB-START"
@@ -41,12 +42,25 @@ if [ "$ok" != pass ]; then
 fi
 sleep 12
 
+# 1b. the dock: show it for the desktop proof, then prove autohide hides it
+gset() { su -s /bin/bash - "$U" -c "$ENVV gsettings set org.gnome.shell.extensions.dash-to-dock $1 $2" >/dev/null 2>&1; }
+gset autohide false
+gset intellihide false
+sleep 5
+mark dock-shown
+sleep 10
+gset autohide true
+gset intellihide true
+sleep 5
+mark dock-hidden
+sleep 8
+
 # 2. language, RTL, font
 loc=$(grep -h '^LANG=' /etc/default/locale | cut -d= -f2)
 item language "$([ "$loc" = "ar_EG.UTF-8" ] && echo pass || echo fail)" "LANG=$loc"
-gdir=$(su -s /bin/bash - "$U" -c "$ENVV python3 /usr/bin/ather-rtl-check" 2>/dev/null | tail -1)
+gdir=$(su -s /bin/bash - "$U" -c "$ENVV python3 /usr/bin/ather-rtl-check" 2>&1 | tail -1)
 item rtl "$([ "$gdir" = rtl ] && echo pass || echo fail)" "GTK default text direction = ${gdir:-unknown}"
-fm=$(su -s /bin/bash - "$U" -c "$ENVV fc-match -f '%{family}\n' sans" 2>/dev/null)
+fm=$(su -s /bin/bash - "$U" -c "$ENVV fc-match -f %{family} sans" 2>&1 | tail -1)
 item font "$(echo "$fm" | grep -qi 'IBM Plex Sans Arabic' && echo pass || echo fail)" "fc-match sans = $fm"
 item plex-installed "$(fc-list 2>/dev/null | grep -qi 'IBM Plex Sans Arabic' && echo pass || echo fail)" "$(fc-list 2>/dev/null | grep -ci 'IBM Plex Sans Arabic') files"
 
@@ -90,7 +104,10 @@ item network "$(echo "$net" | grep -qE '200|301|302' && echo pass || echo fail)"
 card=$(aplay -l 2>/dev/null | grep -c '^card')
 item sound "$([ "$card" -gt 0 ] && echo pass || echo fail)" "$card sound card(s)"
 
-# 9. flatpak remotes + catalogue
+# 9. flatpak remotes + catalogue (mirror what the store does at start-up)
+flatpak remote-add --user --if-not-exists --no-gpg-verify ather https://proahmedhafez.github.io/ather-apps/repo >/dev/null 2>&1
+flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo >/dev/null 2>&1
+flatpak update --appstream --user >/dev/null 2>&1
 remotes=$(flatpak remote-list --system --columns=name 2>/dev/null | tr '\n' ' ')
 item flatpak-remotes "$(echo "$remotes" | grep -q flathub && echo pass || echo fail)" "$remotes"
 hits=$(timeout 90 flatpak search --user --columns=application gimp 2>/dev/null | head -3 | tr '\n' ' ')

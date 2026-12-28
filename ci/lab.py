@@ -69,7 +69,7 @@ class Qmp:
 BASE = ["-machine", "q35", "-cpu", "max", "-m", "4096", "-smp", "4",
         "-display", "none", "-serial", f"file:{SERIAL}",
         "-qmp", f"unix:{QMP},server=on,wait=off", "-no-reboot",
-        "-device", "ich9-intel-hda"]
+        "-device", "ich9-intel-hda", "-device", "hda-output"]
 
 
 def qemu(args, log):
@@ -165,10 +165,8 @@ def lab_pass():
         print("  timeout — killing qemu", flush=True)
         proc.kill()
     items = []
-    for line in serial_text().splitlines():
-        if line.startswith("ATHER-LAB-ITEM|"):
-            _, ident, status, detail = (line.split("|", 3) + ["", ""])[:4]
-            items.append({"id": ident, "status": status, "detail": detail})
+    for m in re.finditer(r"ATHER-LAB-ITEM\|([^|\s]*)\|([^|\s]*)\|([^\r\n]*)", serial_text()):
+        items.append({"id": m.group(1), "status": m.group(2), "detail": m.group(3).strip()})
     return items, done
 
 

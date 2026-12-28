@@ -4,17 +4,21 @@
 # image and the text entries are blanked: the screen is the image, and the
 # entries stay functional (arrows + Enter, or 1/2/3).
 set -e
-BIN=""
-for d in binary ./binary ../binary; do
-  if [ -d "$d/boot/syslinux" ]; then BIN="$d"; break; fi
+SYSL=""
+for d in . ./binary binary ../binary; do
+  for sub in boot/syslinux boot/isolinux; do
+    if [ -d "$d/$sub" ]; then SYSL="$d/$sub"; break 2; fi
+  done
 done
-if [ -z "$BIN" ]; then
-  BIN=$(find . -maxdepth 4 -type d -path '*/boot/syslinux' 2>/dev/null | head -1 | sed 's|/boot/syslinux$||')
+if [ -z "$SYSL" ]; then
+  SYSL=$(find . -maxdepth 3 -type d \( -name syslinux -o -name isolinux \) -path '*/boot/*' 2>/dev/null | head -1)
 fi
-echo "ather-bootmenu: binary root = ${BIN:-NOT FOUND} (cwd $PWD)"
-[ -n "$BIN" ] || exit 0
-
-SYSL="$BIN/boot/syslinux"
+echo "ather-bootmenu: menu dir = ${SYSL:-NOT FOUND} (cwd $PWD)"
+if [ -z "$SYSL" ]; then
+  echo "ather-bootmenu: FAILED to find the boot menu directory" >&2
+  exit 1
+fi
+ls "$SYSL"
 [ -f @BRAND@/bootmenu.png ] && cp @BRAND@/bootmenu.png "$SYSL/splash.png"
 cat > "$SYSL/stdmenu.cfg" <<'STD'
 menu background splash.png
@@ -48,10 +52,11 @@ for main in "$SYSL/syslinux.cfg" "$SYSL/isolinux.cfg"; do
 done
 ls -la "$SYSL" | head -20
 
-if [ -d "$BIN/boot/grub" ]; then
-  [ -f @BRAND@/bootmenu.png ] && cp @BRAND@/bootmenu.png "$BIN/boot/grub/ather.png"
-  sed -i 's/^set timeout=.*/set timeout=3/' "$BIN/boot/grub/grub.cfg" 2>/dev/null || true
-  sed -i 's/^\([[:space:]]*menuentry "[^"]*"\)/menuentry " "/' "$BIN/boot/grub/grub.cfg" 2>/dev/null || true
-  sed -i 's/Debian GNU\/Linux/Ather OS/g' "$BIN/boot/grub/grub.cfg" 2>/dev/null || true
+GRUB=$(dirname "$SYSL")/grub
+if [ -d "$GRUB" ]; then
+  [ -f @BRAND@/bootmenu.png ] && cp @BRAND@/bootmenu.png "$GRUB/ather.png"
+  sed -i 's/^set timeout=.*/set timeout=3/' "$GRUB/grub.cfg" 2>/dev/null || true
+  sed -i 's/^\([[:space:]]*menuentry "[^"]*"\)/menuentry " "/' "$GRUB/grub.cfg" 2>/dev/null || true
+  sed -i 's/Debian GNU\/Linux/Ather OS/g' "$GRUB/grub.cfg" 2>/dev/null || true
   echo "ather-bootmenu: patched grub"
 fi
