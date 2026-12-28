@@ -27,9 +27,19 @@ SHARE=/mnt/athershots
 mkdir -p "$SHARE"
 mount -t 9p -o trans=virtio,version=9p2000.L athershots "$SHARE" 2>/dev/null || true
 shot() {
-  su -s /bin/bash - "$U" -c "$ENVV grim -t png '$SHARE/$1.png'" 2>/dev/null
-  if [ -s "$SHARE/$1.png" ]; then log "ATHER-LAB-SHOT|$1|ok|$(stat -c%s "$SHARE/$1.png")"
-  else log "ATHER-LAB-SHOT|$1|fail|grim produced nothing as $U (WAYLAND_DISPLAY=$WAY XDG_RUNTIME_DIR=/run/user/$UIDN)"; fi
+  rm -f "$SHARE/$1.png"
+  how=""
+  if su -s /bin/bash - "$U" -c "$ENVV gnome-screenshot -f '$SHARE/$1.png'" >/dev/null 2>&1 && [ -s "$SHARE/$1.png" ]; then
+    how=gnome-screenshot
+  elif su -s /bin/bash - "$U" -c "$ENVV grim '$SHARE/$1.png'" >/dev/null 2>&1 && [ -s "$SHARE/$1.png" ]; then
+    how=grim
+  fi
+  if [ -n "$how" ]; then
+    log "ATHER-LAB-SHOT|$1|ok|$how $(stat -c%s "$SHARE/$1.png") bytes"
+  else
+    err=$(su -s /bin/bash - "$U" -c "$ENVV gnome-screenshot -f '$SHARE/$1.png'" 2>&1 | tail -1)
+    log "ATHER-LAB-SHOT|$1|fail|no capture (user=$U WAYLAND_DISPLAY=$WAY XDG_RUNTIME_DIR=/run/user/$UIDN): $err"
+  fi
   mark "$1"
 }
 

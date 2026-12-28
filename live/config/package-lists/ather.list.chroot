@@ -61,6 +61,7 @@ dconf-cli
 dconf-gsettings-backend
 xdg-user-dirs
 grim
+gnome-screenshot
 xdg-user-dirs-gtk
 ca-certificates
 gnupg

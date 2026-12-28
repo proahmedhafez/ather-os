@@ -83,6 +83,9 @@ else
   update-initramfs -u
 fi
 
+# PAM sessions (gdm, ssh) take the locale from here, not from /etc/locale.conf
+printf 'LANG=ar_EG.UTF-8\nLANGUAGE=ar_EG:ar\n' > /etc/environment
+
 # ---------- desktop defaults (dark, dock, wallpaper) ----------
 install -d /etc/dconf/db/local.d /etc/dconf/profile
 printf 'user-db:user\nsystem-db:local\n' > /etc/dconf/profile/user
