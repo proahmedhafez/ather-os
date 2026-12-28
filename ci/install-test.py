@@ -71,6 +71,7 @@ class Qmp:
 
 
 def start(args, log):
+    global SERIAL
     if os.path.exists(QMP):
         os.unlink(QMP)
     open(SERIAL, "w").close()
@@ -93,6 +94,8 @@ def serial():
 
 
 def boot_iso(disk, label, extra=""):
+    global SERIAL
+    SERIAL = os.path.join(OUT, f"serial-{label}.log")
     kdir = os.path.join(OUT, "kernel")
     os.makedirs(kdir, exist_ok=True)
     if not os.path.exists(os.path.join(kdir, "vmlinuz")):
@@ -138,6 +141,8 @@ def case_install():
     rc = boot_iso(disk, "install", " ather.confirm=/dev/vda")
     if rc != 0:
         return {"id": "install-to-disk", "status": "fail", "detail": f"installer rc={rc}"}
+    global SERIAL
+    SERIAL = os.path.join(OUT, "serial-secondboot.log")
     proc = start(["-drive", f"file={disk},if=virtio,format=raw", "-boot", "c"],
                  os.path.join(OUT, "qemu-secondboot.log"))
     booted, q = False, None

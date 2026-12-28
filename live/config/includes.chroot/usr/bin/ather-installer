@@ -176,7 +176,15 @@ def run_install(cfg, progress):
     sudo(f"mount {esp} {TARGET}/boot/efi")
 
     progress("بينسخ الملفات", 16)
-    squash = "/run/live/rootfs/filesystem.squashfs"
+    squash = ""
+    for cand in ("/run/live/rootfs/filesystem.squashfs",
+                 "/lib/live/mount/rootfs/filesystem.squashfs",
+                 "/run/live/medium/live/filesystem.squashfs"):
+        if os.path.exists(cand):
+            squash = cand
+            break
+    if not squash:
+        raise RuntimeError("مش لاقي ملف النظام (filesystem.squashfs) على اللايف")
     p = subprocess.Popen(["sudo", "-n", "unsquashfs", "-f", "-d", TARGET, squash],
                          stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
     total, done = 1, 0
