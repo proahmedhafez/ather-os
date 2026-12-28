@@ -114,6 +114,12 @@ def boot_iso(disk, label, extra=""):
         time.sleep(3)
     if proc.poll() is None:
         proc.kill()
+    # wait for qemu to release the disk before anything else opens it, or the
+    # next boot fails on "Failed to get write lock"
+    try:
+        proc.wait(timeout=120)
+    except subprocess.TimeoutExpired:
+        print("  qemu did not exit after the install; continuing anyway", flush=True)
     m = re.search(r"ATHER-INSTALL-DONE rc=(\d+)", serial())
     return int(m.group(1)) if m else None
 

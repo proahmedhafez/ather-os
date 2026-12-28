@@ -91,6 +91,31 @@ sudo apt-get install live-build debootstrap xorriso squashfs-tools mtools dosfst
 sudo ./build.sh          # writes build/Ather-OS-<version>-amd64.iso
 ```
 
+## What has been verified, and what has not
+
+This matters more than anything else on this page, so it comes before the
+features.
+
+**Verified in the build pipeline, every run:** the ISO builds from a clean
+Debian 12 base and its size and SHA256 are recorded; the live system boots in
+QEMU to a login prompt on the serial console; the system checks run inside the
+live session (locale, font, wallpapers, plymouth theme, store, network, both
+Flatpak remotes, a real Flatpak install from Flathub).
+
+**Verified by photographing the desktop, with a caveat:** the desktop pictures
+in the release are taken in a software-rendered studio session inside the
+virtual machine — the same GNOME Shell, the same theme, the same apps, running
+on a headless X server rather than on a display driver. The reason is in
+`ci/control.py`: the same test lab, with the same QEMU machine, shows Debian's
+own GNOME live image failing with "Oh no! Something has gone wrong". GNOME
+does not survive this virtual display for any distribution, so the desktop has
+**not** been proven on real hardware. That is the main open question about
+this image.
+
+**Not verified at all:** UEFI boot on real firmware (the image is hybrid, but
+only the BIOS path is exercised), suspend and resume, audio output on real
+hardware, and any laptop-specific hardware.
+
 ## Status
 
 Early alpha. What works today: boots to a GNOME live session, branded boot
