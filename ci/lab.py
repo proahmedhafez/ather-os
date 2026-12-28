@@ -184,7 +184,14 @@ def write_report(items, shots):
 
 if __name__ == "__main__":
     t0 = time.time()
-    visual_pass()
-    items, shots = lab_pass()
+    try:
+        visual_pass()
+    except Exception as exc:            # a failed photo pass must not stop the checklist
+        print(f"visual pass failed: {exc}", flush=True)
+    try:
+        items, shots = lab_pass()
+    except Exception as exc:
+        print(f"lab pass failed: {exc}", flush=True)
+        items, shots = [], set()
     data = write_report(items, shots)
     sys.exit(0 if data["ok"] else 1)
