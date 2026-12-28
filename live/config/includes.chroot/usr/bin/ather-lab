@@ -13,7 +13,9 @@ UIDN=$(id -u "$U" 2>/dev/null || echo 1000)
 export DISPLAY=:0
 XA=$(ls /run/user/$UIDN/gdm/Xauthority /run/user/$UIDN/.mutter-Xwaylandauth.* 2>/dev/null | head -1)
 export XAUTHORITY="$XA"
-run_user() { su -s /bin/bash - "$U" -c "DISPLAY=:0 XAUTHORITY=$XA $1" >/dev/null 2>&1 & }
+BUS="unix:path=/run/user/$UIDN/bus"
+ENVV="DISPLAY=:0 XAUTHORITY=$XA DBUS_SESSION_BUS_ADDRESS=$BUS XDG_RUNTIME_DIR=/run/user/$UIDN"
+run_user() { su -s /bin/bash - "$U" -c "$ENVV $1" >/dev/null 2>&1 & }
 
 log "ATHER-LAB-START"
 
@@ -27,7 +29,7 @@ item desktop "$ok" "graphical.target=$(systemctl is-active graphical.target)"
 sleep 6
 
 # dock: show it for the desktop proof, then prove autohide hides it again
-gset() { su -s /bin/bash - "$U" -c "DISPLAY=:0 XAUTHORITY=$XA gsettings set org.gnome.shell.extensions.dash-to-dock $1 $2"; }
+gset() { su -s /bin/bash - "$U" -c "$ENVV gsettings set org.gnome.shell.extensions.dash-to-dock $1 $2"; }
 gset autohide false
 gset intellihide false
 sleep 5
@@ -42,9 +44,9 @@ sleep 8
 # 2. language, RTL, font
 loc=$(grep -h '^LANG=' /etc/default/locale | cut -d= -f2)
 item language "$([ "$loc" = "ar_EG.UTF-8" ] && echo pass || echo fail)" "LANG=$loc"
-gdir=$(su -s /bin/bash - "$U" -c "DISPLAY=:0 XAUTHORITY=$XA python3 /usr/bin/ather-rtl-check" 2>/dev/null | tail -1)
+gdir=$(su -s /bin/bash - "$U" -c "$ENVV python3 /usr/bin/ather-rtl-check" 2>/dev/null | tail -1)
 item rtl "$([ "$gdir" = rtl ] && echo pass || echo fail)" "GTK default text direction = ${gdir:-unknown}"
-fm=$(su -s /bin/bash - "$U" -c "DISPLAY=:0 XAUTHORITY=$XA fc-match -f '%{family}\n' sans" 2>/dev/null)
+fm=$(su -s /bin/bash - "$U" -c "$ENVV fc-match -f '%{family}\n' sans" 2>/dev/null)
 item font "$(echo "$fm" | grep -qi 'IBM Plex Sans Arabic' && echo pass || echo fail)" "fc-match sans = $fm"
 item plex-installed "$(fc-list 2>/dev/null | grep -qi 'IBM Plex Sans Arabic' && echo pass || echo fail)" "$(fc-list 2>/dev/null | grep -ci 'IBM Plex Sans Arabic') files"
 
