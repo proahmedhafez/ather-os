@@ -132,6 +132,15 @@ button-layout='close,minimize,maximize:'
 DCONF
 dconf update
 
+# ---------- the live user ----------
+# Create it at build time: the session must not depend on live-config having
+# finished creating a user before gdm starts.
+if ! id ahmed >/dev/null 2>&1; then
+  useradd -m -u 1000 -s /bin/bash -G sudo,audio,video,cdrom,plugdev,netdev,lp,dip,dialout ahmed
+fi
+echo 'ahmed:live' | chpasswd
+install -d -o ahmed -g ahmed -m 755 /home/ahmed
+
 # ---------- login screen ----------
 install -d /etc/gdm3
 cat > /etc/gdm3/daemon.conf <<GDM

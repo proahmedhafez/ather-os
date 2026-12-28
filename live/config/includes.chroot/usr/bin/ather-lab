@@ -8,15 +8,18 @@ log()  { printf '%s\n' "$*" >> "$SER"; }
 mark() { log "ATHER-LAB-MARK $1"; }
 item() { log "ATHER-LAB-ITEM|$1|$2|$3"; }   # id | pass/fail | detail
 
-U=ahmed
-id -u ahmed >/dev/null 2>&1 || U=user
+U=$(loginctl list-sessions --no-legend 2>/dev/null | awk '{print $3}' | grep -v '^$' | head -1)
+[ -n "$U" ] || U=ahmed
+id -u "$U" >/dev/null 2>&1 || U=ahmed
 UIDN=$(id -u "$U" 2>/dev/null || echo 1000)
+log "ATHER-LAB-USER $U $UIDN"
 export DISPLAY=:0
 XA=$(ls /run/user/$UIDN/gdm/Xauthority /run/user/$UIDN/.mutter-Xwaylandauth.* 2>/dev/null | head -1)
 export XAUTHORITY="$XA"
 BUS="unix:path=/run/user/$UIDN/bus"
 WAY=$(ls /run/user/$UIDN/wayland-* 2>/dev/null | head -1 | xargs -r basename)
-ENVV="DISPLAY=:0 WAYLAND_DISPLAY=${WAY:-wayland-0} XAUTHORITY=$XA DBUS_SESSION_BUS_ADDRESS=$BUS XDG_RUNTIME_DIR=/run/user/$UIDN"
+[ -n "$WAY" ] || WAY=wayland-0
+ENVV="DISPLAY=:0 WAYLAND_DISPLAY=$WAY XAUTHORITY=$XA DBUS_SESSION_BUS_ADDRESS=$BUS XDG_RUNTIME_DIR=/run/user/$UIDN"
 run_user() { su -s /bin/bash - "$U" -c "$ENVV $1" >/dev/null 2>&1 & }
 # screenshots come from inside the session (grim on the Wayland socket) and
 # land in a 9p share the host reads, so what we judge is what the user sees
@@ -26,7 +29,7 @@ mount -t 9p -o trans=virtio,version=9p2000.L athershots "$SHARE" 2>/dev/null || 
 shot() {
   su -s /bin/bash - "$U" -c "$ENVV grim -t png '$SHARE/$1.png'" 2>/dev/null
   if [ -s "$SHARE/$1.png" ]; then log "ATHER-LAB-SHOT|$1|ok|$(stat -c%s "$SHARE/$1.png")"
-  else log "ATHER-LAB-SHOT|$1|fail|grim produced nothing (WAYLAND_DISPLAY=$WAY XDG_RUNTIME_DIR=/run/user/$UIDN)"; fi
+  else log "ATHER-LAB-SHOT|$1|fail|grim produced nothing as $U (WAYLAND_DISPLAY=$WAY XDG_RUNTIME_DIR=/run/user/$UIDN)"; fi
   mark "$1"
 }
 
