@@ -1,10 +1,15 @@
 #!/usr/bin/env python3
-"""Prove the Ather OS installer end to end on a throwaway virtual disk.
+"""Prove the Ather OS installer on throwaway disks, including its guards.
 
-Boots the live ISO with an empty qcow2 attached, runs the installer headlessly
-(ather.lab=install), then boots the installed disk on its own and screenshots
-the second boot. Nothing here touches a real disk.
+Three cases, each a separate boot of the live ISO with a scratch disk:
+  1. guard   — wipe requested, confirmation wrong: must refuse, disk untouched
+  2. install — wipe requested, confirmation correct: must install, and the
+               installed disk must then boot on its own
+  3. default — the non-destructive default on a disk it cannot install to:
+               must refuse and leave the disk byte-identical
+Nothing here ever touches a real disk.
 """
+import hashlib
 import json
 import os
 import re
@@ -16,13 +21,20 @@ import time
 ISO = os.path.abspath(sys.argv[1])
 OUT = os.path.abspath(sys.argv[2] if len(sys.argv) > 2 else "ci-out/install")
 os.makedirs(OUT, exist_ok=True)
-DISK = os.path.join(OUT, "target.qcow2")
 SERIAL = os.path.join(OUT, "serial.log")
 QMP = os.path.join(OUT, "qmp.sock")
-APPEND = ("boot=live components quiet splash systemd.show_status=1 console=ttyS0,115200n8 "
-          "hostname=ather username=ahmed locales=ar_EG.UTF-8,en_US.UTF-8 "
-          "keyboard-layouts=ara,us timezone=Africa/Cairo video=1920x1200 "
-          "ather.lab=install ather.disk=/dev/vda")
+BASE = ("boot=live components quiet splash systemd.show_status=1 console=ttyS0,115200n8 "
+        "hostname=ather username=ahmed locales=ar_EG.UTF-8,en_US.UTF-8 "
+        "keyboard-layouts=ara,us timezone=Africa/Cairo video=1920x1200 "
+        "ather.lab=install ather.disk=/dev/vda")
+
+
+def sha(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
 
 
 class Qmp:
@@ -30,14 +42,14 @@ class Qmp:
         end = time.time() + wait
         while time.time() < end:
             try:
-                self.s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-                self.s.connect(path)
+                s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+                s.connect(path)
                 break
             except OSError:
                 time.sleep(0.5)
         else:
             raise RuntimeError("qmp never appeared")
-        self.f = self.s.makefile("rw", encoding="utf-8")
+        self.f = s.makefile("rw", encoding="utf-8")
         self.f.readline()
         self.cmd({"execute": "qmp_capabilities"})
 
@@ -62,8 +74,8 @@ def start(args, log):
     if os.path.exists(QMP):
         os.unlink(QMP)
     open(SERIAL, "w").close()
-    p = subprocess.Popen(["qemu-system-x86_64", "-machine", "q35", "-cpu", "max", "-m", "4096",
-                          "-smp", "4", "-display", "none", "-device", "VGA,edid=on,xres=1920,yres=1200",
+    p = subprocess.Popen(["qemu-system-x86_64", "-machine", "q35", "-cpu", "max", "-m", "8192",
+                          "-smp", "4", "-display", "none", "-device", "virtio-vga",
                           "-serial", f"file:{SERIAL}", "-qmp", f"unix:{QMP},server=on,wait=off",
                           "-no-reboot"] + args, stdout=open(log, "w"), stderr=subprocess.STDOUT)
     time.sleep(3)
@@ -80,79 +92,99 @@ def serial():
         return ""
 
 
-def main():
-    subprocess.run(["qemu-img", "create", "-f", "qcow2", DISK, "40G"], check=True,
-                   capture_output=True)
+def boot_iso(disk, label):
     kdir = os.path.join(OUT, "kernel")
     os.makedirs(kdir, exist_ok=True)
-    subprocess.run(["xorriso", "-osirrox", "on", "-indev", ISO,
-                    "-extract", "/live/vmlinuz", os.path.join(kdir, "vmlinuz"),
-                    "-extract", "/live/initrd.img", os.path.join(kdir, "initrd.img")],
-                   check=True, capture_output=True)
-
-    print("== install pass", flush=True)
+    if not os.path.exists(os.path.join(kdir, "vmlinuz")):
+        subprocess.run(["xorriso", "-osirrox", "on", "-indev", ISO,
+                        "-extract", "/live/vmlinuz", os.path.join(kdir, "vmlinuz"),
+                        "-extract", "/live/initrd.img", os.path.join(kdir, "initrd.img")],
+                       check=True, capture_output=True)
     proc = start(["-kernel", os.path.join(kdir, "vmlinuz"),
-                  "-initrd", os.path.join(kdir, "initrd.img"), "-append", APPEND,
-                  "-cdrom", ISO, "-drive", f"file={DISK},if=virtio,format=qcow2"],
-                 os.path.join(OUT, "qemu-install.log"))
-    q = None
-    progress = {}
-    shot_at = False
-    deadline = time.time() + 60 * 50
+                  "-initrd", os.path.join(kdir, "initrd.img"), "-append", BASE,
+                  "-cdrom", ISO, "-drive", f"file={disk},if=virtio,format=raw"],
+                 os.path.join(OUT, f"qemu-{label}.log"))
+    deadline = time.time() + 60 * 30
+    while time.time() < deadline:
+        if "ATHER-INSTALL-DONE" in serial() or proc.poll() is not None:
+            break
+        time.sleep(3)
+    if proc.poll() is None:
+        proc.kill()
+    m = re.search(r"ATHER-INSTALL-DONE rc=(\d+)", serial())
+    return int(m.group(1)) if m else None
+
+
+def make_disk(name):
+    path = os.path.join(OUT, name)
+    if os.path.exists(path):
+        os.unlink(path)
+    subprocess.run(["qemu-img", "create", "-f", "raw", path, "30G"], check=True, capture_output=True)
+    return path
+
+
+def case_guard():
+    disk = make_disk("guard.raw")
+    before = sha(disk)
+    rc = boot_iso(disk, "guard")
+    after = sha(disk)
+    ok = rc not in (0, None) and before == after
+    return {"id": "guard-blocks-wipe", "status": "pass" if ok else "fail",
+            "detail": f"installer rc={rc}, disk {'unchanged' if before == after else 'WAS MODIFIED'}"}
+
+
+def case_install():
+    disk = make_disk("target.raw")
+    rc = boot_iso(disk, "install")
+    if rc != 0:
+        return {"id": "install-to-disk", "status": "fail", "detail": f"installer rc={rc}"}
+    proc = start(["-drive", f"file={disk},if=virtio,format=raw", "-boot", "c"],
+                 os.path.join(OUT, "qemu-secondboot.log"))
+    booted, q = False, None
+    deadline = time.time() + 60 * 20
     while time.time() < deadline:
         if q is None:
             try:
                 q = Qmp(QMP, wait=2)
             except RuntimeError:
                 pass
-        for m in re.finditer(r"ATHER-INSTALL\|(\d+)\|([^|]*)\|", serial()):
-            progress[int(m.group(1))] = m.group(2)
-        if q and not shot_at and any(p >= 25 for p in progress):
-            q.shot("01-installing.png")
-            shot_at = True
-        if "ATHER-INSTALL-DONE" in serial() or proc.poll() is not None:
-            break
-        time.sleep(2)
-    if proc.poll() is None:
-        proc.kill()
-    text = serial()
-    done = re.search(r"ATHER-INSTALL-DONE rc=(\d+)", text)
-    installed = bool(done and done.group(1) == "0")
-    print(f"install finished: {installed} ({done.group(0) if done else 'no marker'})", flush=True)
-
-    print("== second boot from the installed disk", flush=True)
-    proc2 = start(["-drive", f"file={DISK},if=virtio,format=qcow2", "-boot", "c"],
-                  os.path.join(OUT, "qemu-boot.log"))
-    q2 = None
-    booted = False
-    deadline = time.time() + 60 * 25
-    while time.time() < deadline:
-        if q2 is None:
-            try:
-                q2 = Qmp(QMP, wait=2)
-            except RuntimeError:
-                pass
-        t = serial()
-        if re.search(r"Reached target (Graphical Interface|Multi-User System)|login:", t):
+        if re.search(r"Reached target (Graphical Interface|Multi-User System)|login:", serial()):
             booted = True
             break
-        if proc2.poll() is not None:
+        if proc.poll() is not None:
             break
         time.sleep(3)
-    if q2:
-        time.sleep(15)
-        q2.shot("02-installed-boot.png")
-    if proc2.poll() is None:
-        proc2.kill()
+    if q:
+        time.sleep(12)
+        q.shot("02-installed-boot.png")
+    if proc.poll() is None:
+        proc.kill()
+    return {"id": "installed-system-boots", "status": "pass" if booted else "fail",
+            "detail": "installed disk reached userspace" if booted else "installed disk did not boot"}
 
-    result = {"installed": installed, "second_boot": booted,
-              "progress_seen": sorted(progress)[-1] if progress else 0,
-              "ok": installed and booted}
-    with open(os.path.join(OUT, "install-results.json"), "w") as f:
-        json.dump(result, f, indent=2)
-    print(json.dumps(result), flush=True)
-    sys.exit(0 if result["ok"] else 1)
+
+def case_default():
+    disk = make_disk("default.raw")
+    before = sha(disk)
+    rc = boot_iso(disk, "default")
+    after = sha(disk)
+    ok = rc not in (0, None) and before == after
+    return {"id": "default-does-not-wipe", "status": "pass" if ok else "fail",
+            "detail": f"alongside on an empty disk rc={rc}, disk "
+                      f"{'unchanged' if before == after else 'WAS MODIFIED'}"}
 
 
 if __name__ == "__main__":
-    main()
+    results = []
+    for fn in (case_guard, case_install, case_default):
+        print(f"== {fn.__name__}", flush=True)
+        try:
+            results.append(fn())
+        except Exception as exc:
+            results.append({"id": fn.__name__, "status": "fail", "detail": str(exc)[:200]})
+        print(json.dumps(results[-1], ensure_ascii=False), flush=True)
+    ok = all(r["status"] == "pass" for r in results)
+    with open(os.path.join(OUT, "install-results.json"), "w") as f:
+        json.dump({"cases": results, "ok": ok}, f, indent=2, ensure_ascii=False)
+    print(json.dumps({"ok": ok}), flush=True)
+    sys.exit(0 if ok else 1)

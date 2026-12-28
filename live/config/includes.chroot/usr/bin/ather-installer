@@ -128,6 +128,10 @@ def existing_efi(disk):
 def run_install(cfg, progress):
     """cfg: disk, mode (wipe|alongside|manual), root_part, user, password, hostname, lang"""
     disk, mode = cfg["disk"], cfg["mode"]
+    # the guard lives in the backend, not only in the window: nothing may
+    # touch the disk unless the wipe was confirmed by typing the disk's name
+    if mode == "wipe" and (cfg.get("confirm") or "").strip() != disk:
+        raise RuntimeError("التأكيد مش مطابق لاسم القرص — مفيش حاجة اتغيرت")
     progress("بيتجهّز", 2)
     sudo(f"swapoff -a || true")
     for m in sh(["findmnt", "-Rno", "TARGET", disk], check=False).stdout.split():
@@ -451,6 +455,7 @@ class Installer(Adw.Application):
     def guard_next(self):
         if self.cfg.get("mode") == "wipe":
             typed = (self._confirm.get_text() or "").strip() if self._confirm else ""
+            self.cfg["confirm"] = typed
             if typed != self.cfg.get("disk"):
                 self.error.set_text("اسم القرص مش مطابق — المسح مش هيبدأ غير لما تكتبه صح.")
                 return
