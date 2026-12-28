@@ -1,0 +1,41 @@
+#!/bin/sh
+# Ather Store: GNOME Software (Ather-branded) backed by Flathub.
+set -e
+export FLATPAK_SYSTEM_DIR=/var/lib/flatpak
+install -d /var/lib/flatpak /etc/flatpak/remotes.d
+
+# Bake the Flathub remote definition in, so the store has it on first boot
+# even before the machine is online. flatpak adds remotes from this directory
+# automatically the first time the system helper runs.
+curl -fsSL --retry 3 -o /etc/flatpak/remotes.d/flathub.flatpakrepo \
+  https://dl.flathub.org/repo/flathub.flatpakrepo
+flatpak remote-add --system --if-not-exists flathub \
+  https://dl.flathub.org/repo/flathub.flatpakrepo || true
+
+# Ather branding for the store front end.
+DESK=/usr/share/applications/org.gnome.Software.desktop
+if [ -f "$DESK" ]; then
+  sed -i 's/^Name=.*/Name=Ather Store/; s/^Icon=.*/Icon=ather-store/' "$DESK"
+  sed -i '/^Name\[/d' "$DESK"
+fi
+cat > /usr/share/applications/ather-store.desktop <<DESKTOP
+[Desktop Entry]
+Type=Application
+Name=Ather Store
+Comment=Install apps for Ather OS (Flathub)
+Exec=gnome-software --mode overview
+Icon=ather-store
+Terminal=false
+Categories=System;PackageManager;
+Keywords=app;store;flatpak;flathub;install;
+DESKTOP
+
+# Flatpak apps show in the desktop menu.
+install -d /etc/profile.d
+cat > /etc/profile.d/ather-flatpak.sh <<'PROF'
+export XDG_DATA_DIRS="/var/lib/flatpak/exports/share:${HOME}/.local/share/flatpak/exports/share:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
+PROF
+chmod 644 /etc/profile.d/ather-flatpak.sh
+# also for graphical sessions started by gdm
+install -d /etc/environment.d
+printf 'XDG_DATA_DIRS=/var/lib/flatpak/exports/share:/usr/local/share:/usr/share\n' > /etc/environment.d/50-ather-flatpak.conf

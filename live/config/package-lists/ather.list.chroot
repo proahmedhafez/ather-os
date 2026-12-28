@@ -1,0 +1,66 @@
+# ---- live system -----------------------------------------------------------
+live-boot
+live-config
+live-config-systemd
+linux-image-amd64
+# ---- desktop (GNOME) -------------------------------------------------------
+gnome-core
+gnome-terminal
+nautilus
+gnome-text-editor
+gnome-calculator
+gnome-disk-utility
+gnome-tweaks
+file-roller
+evince
+gnome-shell-extension-dashtodock
+xserver-xorg
+xwayland
+x11-xserver-utils
+network-manager
+network-manager-gnome
+pipewire-audio
+wireplumber
+alsa-utils
+gvfs-backends
+gvfs-fuse
+udisks2
+avahi-daemon
+# ---- app store (Flathub) ---------------------------------------------------
+flatpak
+gnome-software
+gnome-software-plugin-flatpak
+xdg-desktop-portal
+xdg-desktop-portal-gnome
+# ---- apps ------------------------------------------------------------------
+firefox-esr
+# ---- branding and boot -----------------------------------------------------
+plymouth
+plymouth-themes
+papirus-icon-theme
+fonts-noto-core
+fonts-noto-color-emoji
+fonts-dejavu-core
+fonts-cantarell
+# ---- firmware --------------------------------------------------------------
+firmware-iwlwifi
+firmware-atheros
+firmware-realtek
+firmware-brcm80211
+# ---- system ----------------------------------------------------------------
+sudo
+locales
+console-setup
+keyboard-configuration
+dconf-cli
+dconf-gsettings-backend
+xdg-user-dirs
+xdg-user-dirs-gtk
+ca-certificates
+gnupg
+curl
+wget
+htop
+nano
+less
+python3

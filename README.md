@@ -1,0 +1,103 @@
+<p align="center"><img src="branding/ather-logo.svg" alt="Ather OS" width="320"></p>
+
+<h3 align="center">A lean, dark, Debian-based Linux desktop</h3>
+
+<p align="center">
+<a href="https://github.com/proahmedhafez/ather-os/releases/latest"><b>Download the ISO</b></a> ·
+<a href="../../actions/workflows/build-iso.yml">Build status</a> ·
+<a href="../../issues">Issues</a>
+</p>
+
+---
+
+Ather OS (from **أثر**) is a Linux distribution: Debian's stable base with a
+dark, quiet desktop on top, its own boot splash, and an app store that actually
+installs apps. Every ISO in [Releases](../../releases) is built here, in public,
+by GitHub Actions — nothing is uploaded by hand.
+
+## Download
+
+Get the latest ISO from **[Releases →](../../releases/latest)**. One file,
+`Ather-OS-<version>-amd64.iso`, plus its `SHA256SUMS`.
+
+Write it to a USB stick (8 GB or more) with balenaEtcher, Rufus, or:
+
+```sh
+sudo dd if=Ather-OS-<version>-amd64.iso of=/dev/sdX bs=4M status=progress oflag=sync
+```
+
+Boot from the stick. The session runs entirely from the stick — nothing on your
+disk is touched. BIOS and UEFI machines are both supported (the image is a
+hybrid ISO with syslinux and GRUB-EFI).
+
+## What's inside
+
+| | |
+|---|---|
+| **Base** | Debian GNU/Linux 12 "bookworm", amd64, live-build |
+| **Desktop** | GNOME, dark by default, bottom dock, Papirus-Dark icons |
+| **Boot** | Ather plymouth splash — logo, breathing glow, hairline bar, `© Ahmed Abdelhafez` |
+| **Wallpaper** | Ather galaxy |
+| **Store** | Ather Store (GNOME Software) with the **Flathub** remote preinstalled |
+| **Apps** | Firefox, Files, Terminal, Text Editor, Calculator, Disk Utility, Archive Manager, Document Viewer |
+| **Language** | English and Arabic (Noto Sans + Arabic), US/Arabic keyboard toggle with Alt+Shift |
+| **Firmware** | Intel, Atheros, Realtek and Broadcom Wi-Fi firmware included |
+| **Boot entry** | Live user `ahmed`, autologin, timezone Africa/Cairo |
+
+## The store
+
+**Ather Store** is a real store, not a mockup. It is GNOME Software with the
+Flathub remote baked into the image at build time
+(`/etc/flatpak/remotes.d/flathub.flatpakrepo`), so the catalogue is live on
+first boot and installs run through Flatpak with real sandboxing.
+
+```sh
+flatpak remote-list --system     # flathub
+flatpak search gimp
+flatpak install flathub org.gimp.GIMP
+```
+
+Any app of your own can be added the same way later: export it as a
+`.flatpak` bundle and either install it locally (`flatpak install ./App.flatpak`)
+or publish it to a repository and add that repository as a second remote.
+
+## How the ISO is built
+
+```
+build.sh                 live-build config (lb config) + build
+live/config/             package list, hooks that do the branding
+branding/                logo, icons, plymouth theme, wallpapers
+ci/boot-test.sh          boots the finished ISO in QEMU and screenshots it
+.github/workflows/       the pipeline: build → check → boot test → release
+```
+
+The workflow runs on every push to `main` and on demand. It builds the ISO,
+refuses to publish anything over GitHub's 2 GiB release-asset limit, boots the
+image in QEMU to prove it reaches a live session, captures a screenshot of the
+desktop, and only then attaches the ISO to a release.
+
+To build locally on Debian or Ubuntu:
+
+```sh
+sudo apt-get install live-build debootstrap xorriso squashfs-tools mtools dosfstools
+sudo ./build.sh          # writes build/Ather-OS-<version>-amd64.iso
+```
+
+## Status
+
+Early alpha. What works today: boots to a GNOME live session, branded boot
+splash, working Flathub-backed store, Wi-Fi, Arabic input and fonts.
+
+Not there yet:
+
+- no installer — it is a live session, nothing is written to disk
+- no Ather-specific kernel, theme pack or first-run setup yet
+- UEFI boot is produced but only the BIOS path is exercised in CI
+- no persistence partition
+
+## Licence and credits
+
+Ather OS's own branding, build scripts and desktop defaults: © Ahmed Abdelhafez.
+Everything it is built from — Debian, GNOME, the Linux kernel, Flatpak and every
+package on the ISO — keeps its own licence and copyright. The plymouth theme and
+icon set in `branding/` were designed for this project.

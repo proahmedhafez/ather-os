@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=Ather OS
+Description=Ather OS boot splash (quiet, glow in/out)
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/ather
+ScriptFile=/usr/share/plymouth/themes/ather/ather.script

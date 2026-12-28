@@ -1,0 +1,126 @@
+#!/bin/sh
+# Ather OS branding: identity, plymouth splash, wallpapers, dark defaults.
+set -e
+KIT=/usr/share/ather-kit
+VER=$(cat "$KIT/VERSION")
+
+# ---------- identity ----------
+cat > /etc/os-release <<OSR
+PRETTY_NAME="Ather OS ${VER} (alpha)"
+NAME="Ather OS"
+VERSION_ID="${VER}"
+VERSION="${VER} (alpha)"
+ID=ather
+ID_LIKE=debian
+ANSI_COLOR="1;35"
+HOME_URL="https://github.com/proahmedhafez/ather-os"
+SUPPORT_URL="https://github.com/proahmedhafez/ather-os/issues"
+BUG_REPORT_URL="https://github.com/proahmedhafez/ather-os/issues"
+LOGO=ather-logo
+OSR
+printf 'Ather OS %s (alpha) \\n \\l\n\n' "$VER" > /etc/issue
+printf 'Ather OS %s (alpha)\n' "$VER" > /etc/issue.net
+echo ather > /etc/hostname
+ln -sf /usr/share/zoneinfo/Africa/Cairo /etc/localtime
+
+# ---------- wallpapers and logos ----------
+install -d /usr/share/backgrounds/ather /usr/share/pixmaps /usr/share/icons/hicolor/scalable/apps
+cp "$KIT"/wallpapers/*.png /usr/share/backgrounds/ather/
+cp "$KIT"/ather-logo.svg /usr/share/icons/hicolor/scalable/apps/ather-logo.svg
+cp "$KIT"/ather-icon.svg /usr/share/icons/hicolor/scalable/apps/ather-icon.svg
+for s in 16 24 32 48 64 128 256 512; do
+  src="$KIT/icons/on-black/ather-icon-$s.png"
+  [ -f "$src" ] || continue
+  install -d "/usr/share/icons/hicolor/${s}x${s}/apps"
+  cp "$src" "/usr/share/icons/hicolor/${s}x${s}/apps/ather-icon.png"
+  cp "$src" "/usr/share/icons/hicolor/${s}x${s}/apps/ather-store.png"
+done
+cp "$KIT/plymouth/ather/logo.png" /usr/share/pixmaps/ather-logo.png
+cp "$KIT/ather-icon.ico" /usr/share/pixmaps/ather-icon.ico
+gtk-update-icon-cache -f -t /usr/share/icons/hicolor >/dev/null 2>&1 || true
+
+# ---------- plymouth boot splash ----------
+install -d /usr/share/plymouth/themes/ather
+cp "$KIT"/plymouth/ather/* /usr/share/plymouth/themes/ather/
+chmod 644 /usr/share/plymouth/themes/ather/*
+if command -v plymouth-set-default-theme >/dev/null 2>&1; then
+  plymouth-set-default-theme -R ather
+else
+  printf '[Daemon]\nTheme=ather\n' > /etc/plymouth/plymouthd.conf
+  update-initramfs -u
+fi
+
+# ---------- desktop defaults (dark, dock, wallpaper) ----------
+install -d /etc/dconf/db/local.d /etc/dconf/profile
+printf 'user-db:user\nsystem-db:local\n' > /etc/dconf/profile/user
+cat > /etc/dconf/db/local.d/00-ather <<DCONF
+[org/gnome/desktop/interface]
+color-scheme='prefer-dark'
+gtk-theme='Adwaita-dark'
+icon-theme='Papirus-Dark'
+cursor-theme='Adwaita'
+font-name='Noto Sans 11'
+document-font-name='Noto Sans 11'
+monospace-font-name='Noto Sans Mono 10'
+clock-format='24h'
+
+[org/gnome/desktop/background]
+picture-uri='file:///usr/share/backgrounds/ather/galaxy.png'
+picture-uri-dark='file:///usr/share/backgrounds/ather/galaxy.png'
+picture-options='zoom'
+primary-color='#07070c'
+secondary-color='#0b0b14'
+
+[org/gnome/desktop/screensaver]
+picture-uri='file:///usr/share/backgrounds/ather/galaxy.png'
+picture-uri-dark='file:///usr/share/backgrounds/ather/galaxy.png'
+color-shading-type='solid'
+
+[org/gnome/shell]
+enabled-extensions=['dash-to-dock@micxgx.gmail.com']
+favorite-apps=['org.gnome.Software.desktop', 'firefox-esr.desktop', 'org.gnome.Nautilus.desktop', 'org.gnome.Terminal.desktop', 'org.gnome.TextEditor.desktop', 'org.gnome.Calculator.desktop']
+welcome-dialog-last-shown-version='99.0'
+
+[org/gnome/shell/extensions/dash-to-dock]
+dock-position='BOTTOM'
+extend-height=false
+dock-fixed=false
+autohide=true
+intellihide=true
+transparency-mode='DYNAMIC'
+background-opacity=0.45
+custom-theme-shrink=true
+running-indicator-style='DOTS'
+click-action='minimize'
+show-trash=true
+
+[org/gnome/desktop/wm/preferences]
+button-layout='appmenu:minimize,maximize,close'
+DCONF
+dconf update
+
+# ---------- login screen ----------
+install -d /etc/gdm3
+cat > /etc/gdm3/daemon.conf <<GDM
+[daemon]
+AutomaticLoginEnable=true
+AutomaticLogin=ahmed
+TimedLoginEnable=false
+GDM
+cat > /etc/gdm3/greeter.dconf-defaults <<GREETER
+[org/gnome/login-screen]
+logo='/usr/share/pixmaps/ather-logo.png'
+[org/gnome/desktop/background]
+picture-uri='file:///usr/share/backgrounds/ather/galaxy.png'
+picture-options='zoom'
+[org/gnome/desktop/interface]
+color-scheme='prefer-dark'
+gtk-theme='Adwaita-dark'
+GREETER
+
+# ---------- no first-run setup wizard ----------
+rm -f /usr/share/applications/gnome-initial-setup.desktop \
+      /etc/xdg/autostart/gnome-initial-setup-first-login.desktop 2>/dev/null || true
+
+# ---------- Arabic + English input ----------
+printf 'XKBMODEL="pc105"\nXKBLAYOUT="us,ara"\nXKBVARIANT=","\nXKBOPTIONS="grp:alt_shift_toggle"\nBACKSPACE="guess"\n' > /etc/default/keyboard

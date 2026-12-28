@@ -1,0 +1,127 @@
+name: Build ISO
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths-ignore:
+      - "**.md"
+      - "docs/**"
+
+concurrency:
+  group: iso-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+env:
+  VERSION: 0.1.0
+
+jobs:
+  build:
+    name: Build live ISO (Debian bookworm + GNOME)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
+                      /opt/hostedtoolcache/CodeQL /usr/local/share/boost || true
+          df -h /
+
+      - name: Install build tools
+        run: |
+          sudo apt-get update
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            live-build debootstrap xorriso squashfs-tools mtools dosfstools \
+            qemu-system-x86 qemu-utils python3 curl
+          lb --version
+
+      - name: Build the ISO
+        run: |
+          sudo -E VERSION="$VERSION" ./build.sh 2>&1 | tee build.log
+          sudo chown -R "$(id -u):$(id -g)" build
+
+      - name: Check the ISO
+        id: iso
+        run: |
+          ISO="build/Ather-OS-${VERSION}-amd64.iso"
+          ls -lh "$ISO"
+          BYTES=$(stat -c%s "$ISO")
+          echo "bytes=$BYTES" >> "$GITHUB_OUTPUT"
+          echo "size=$(du -h "$ISO" | cut -f1)" >> "$GITHUB_OUTPUT"
+          if [ "$BYTES" -gt 2000000000 ]; then
+            echo "::error::ISO is $BYTES bytes, over GitHub's 2 GiB per-asset release limit"
+            exit 1
+          fi
+          file "$ISO"
+          # boot loaders + kernel + squashfs must all be in the image
+          xorriso -indev "$ISO" -find / -name 'vmlinuz*' -exec echo 'kernel: {}' -- 2>/dev/null | head -5
+          xorriso -indev "$ISO" -find / -name 'filesystem.squashfs' -exec echo 'squashfs: {}' -- 2>/dev/null | head -5
+          xorriso -indev "$ISO" -report_el_torito as_mkisofs 2>/dev/null | head -10
+          sha256sum "$ISO" | tee build/SHA256SUMS
+
+      - name: Boot test in QEMU
+        run: ./ci/boot-test.sh "build/Ather-OS-${VERSION}-amd64.iso" ci-out
+
+      - name: Upload build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: |
+            build.log
+            ci-out/serial.log
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Upload desktop screenshot
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: desktop-screenshot
+          path: ci-out/screen.png
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Publish release
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ISO="build/Ather-OS-${VERSION}-amd64.iso"
+          TAG="v${VERSION}"
+          cat > /tmp/notes.md <<NOTES
+          Ather OS ${VERSION} (alpha) — first public build.
+
+          A live ISO of Ather OS: Debian 12 "bookworm" base, GNOME desktop, dark by
+          default, Ather branding, and a working app store backed by Flathub.
+
+          - Base: Debian GNU/Linux 12 (bookworm), amd64, live-build
+          - Desktop: GNOME (X11 + Wayland), Papirus-Dark icons, bottom dock, galaxy wallpaper
+          - Boot: Ather plymouth splash — © Ahmed Abdelhafez
+          - Store: Ather Store (GNOME Software) with the Flathub remote preinstalled
+          - Kernel command line: quiet splash, Arabic + English keyboard, Africa/Cairo timezone
+
+          Size: $(du -h "$ISO" | cut -f1)
+          SHA256: $(sha256sum "$ISO" | cut -d' ' -f1)
+
+          Write it to a USB stick with balenaEtcher, Rufus or:
+          `sudo dd if=Ather-OS-${VERSION}-amd64.iso of=/dev/sdX bs=4M status=progress`
+
+          This is a live session (nothing is installed to disk yet). Boots on
+          BIOS and UEFI machines.
+          NOTES
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$ISO" build/SHA256SUMS --clobber
+            gh release edit "$TAG" --notes-file /tmp/notes.md
+          else
+            gh release create "$TAG" "$ISO" build/SHA256SUMS \
+              --title "Ather OS ${VERSION} (alpha)" \
+              --notes-file /tmp/notes.md \
+              --latest
+          fi
+          echo "release: ${{ github.server_url }}/${{ github.repository }}/releases/tag/$TAG"
