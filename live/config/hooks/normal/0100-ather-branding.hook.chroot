@@ -125,7 +125,7 @@ background-opacity=0.45
 custom-theme-shrink=true
 running-indicator-style='DOTS'
 click-action='minimize'
-show-trash=true
+show-trash=false
 
 [org/gnome/desktop/wm/preferences]
 button-layout='appmenu:minimize,maximize,close'

@@ -9,7 +9,8 @@ import gi
 
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
-from gi.repository import Adw, GLib, Gtk  # noqa: E402
+gi.require_version("Pango", "1.0")
+from gi.repository import Adw, GLib, Gtk, Pango  # noqa: E402
 
 ATHER_REPO_URL = "https://proahmedhafez.github.io/ather-apps/repo"
 FLATHUB_URL = "https://dl.flathub.org/repo/flathub.flatpakrepo"
@@ -34,6 +35,14 @@ def run(args, timeout=600):
         return 127, "", "flatpak غير مثبّت"
     except subprocess.TimeoutExpired:
         return 124, "", "انتهت المهلة"
+
+
+def short(text, limit=110):
+    text = (text or "").strip()
+    if len(text) <= limit:
+        return text
+    cut = text[:limit].rsplit(" ", 1)[0].rstrip(",.;:")
+    return cut + "…"
 
 
 def lines(out):
@@ -95,7 +104,7 @@ class StoreApp(Adw.Application):
 
     def do_activate(self):
         self.win = Adw.ApplicationWindow(application=self, title="متجر أثر")
-        self.win.set_default_size(1100, 780)
+        self.win.set_default_size(1000, 700)
         self.toasts = Adw.ToastOverlay()
         self.win.set_content(self.toasts)
 
@@ -108,7 +117,7 @@ class StoreApp(Adw.Application):
         scroll = Gtk.ScrolledWindow(vexpand=True)
         page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=18)
         page.set_margin_top(24)
-        page.set_margin_bottom(32)
+        page.set_margin_bottom(24)
         page.set_margin_start(28)
         page.set_margin_end(28)
         scroll.set_child(page)
@@ -121,7 +130,7 @@ class StoreApp(Adw.Application):
         self.ather_box.set_selection_mode(Gtk.SelectionMode.NONE)
         self.ather_box.set_column_spacing(14)
         self.ather_box.set_row_spacing(14)
-        self.ather_box.set_max_children_per_line(4)
+        self.ather_box.set_max_children_per_line(3)
         self.ather_box.set_min_children_per_line(2)
         page.append(self.ather_box)
 
@@ -138,9 +147,12 @@ class StoreApp(Adw.Application):
         self.flat_box.set_selection_mode(Gtk.SelectionMode.NONE)
         self.flat_box.set_column_spacing(14)
         self.flat_box.set_row_spacing(14)
-        self.flat_box.set_max_children_per_line(4)
+        self.flat_box.set_max_children_per_line(3)
         self.flat_box.set_min_children_per_line(2)
         page.append(self.flat_box)
+
+        featured = [{"id": i, "name": n, "summary": sm, "version": ""} for i, n, sm in FEATURED]
+        self.fill(self.flat_box, featured, "flathub", "")
 
         self.win.present()
         threading.Thread(target=self.load, daemon=True).start()
@@ -157,23 +169,40 @@ class StoreApp(Adw.Application):
         return lbl
 
     def card(self, app, remote):
-        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         box.add_css_class("card")
-        box.set_size_request(250, 132)
-        box.set_margin_top(4)
-        box.set_margin_bottom(4)
-        name = Gtk.Label(label=app["name"], xalign=1.0, wrap=True)
+        box.set_size_request(250, 150)
+
+        head = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        icon = Gtk.Image()
+        theme = Gtk.IconTheme.get_for_display(self.win.get_display())
+        if theme.has_icon(app["id"]):
+            icon.set_from_icon_name(app["id"])
+        else:
+            icon.set_from_icon_name("application-x-executable-symbolic")
+        icon.set_pixel_size(36)
+        head.append(icon)
+        name = Gtk.Label(label=app["name"], xalign=1.0)
         name.add_css_class("title-4")
-        summary = Gtk.Label(label=app["summary"][:110], xalign=1.0, wrap=True)
+        name.set_wrap(True)
+        name.set_lines(2)
+        name.set_ellipsize(Pango.EllipsizeMode.END)
+        head.append(name)
+        box.append(head)
+
+        summary = Gtk.Label(label=short(app["summary"]), xalign=1.0)
         summary.add_css_class("dim-label")
+        summary.set_wrap(True)
+        summary.set_lines(2)
+        summary.set_ellipsize(Pango.EllipsizeMode.END)
         summary.set_vexpand(True)
-        box.append(name)
+        summary.set_valign(Gtk.Align.START)
         box.append(summary)
+
         btn = Gtk.Button(label="تثبيت")
         btn.set_halign(Gtk.Align.END)
         btn.connect("clicked", self.on_install, app, remote, btn)
         box.append(btn)
-        self.rows[app["id"]] = btn
         if app["id"] in self.installed:
             btn.set_label("متثبّت ✓")
             btn.set_sensitive(False)
@@ -205,14 +234,12 @@ class StoreApp(Adw.Application):
         apps, err = list_ather()
         GLib.idle_add(self.fill, self.ather_box, apps, "ather",
                       err or "لسه مفيش تطبيقات منشورة في ريبو أثر — أول ما تنشر نسخة هتظهر هنا.")
-        featured = [{"id": i, "name": n, "summary": s, "version": ""} for i, n, s in FEATURED]
-        GLib.idle_add(self.fill, self.flat_box, featured, "flathub", "")
         GLib.idle_add(self.spinner.stop)
 
     def on_search(self, entry):
         q = entry.get_text().strip()
         if len(q) < 2:
-            featured = [{"id": i, "name": n, "summary": s, "version": ""} for i, n, s in FEATURED]
+            featured = [{"id": i, "name": n, "summary": sm, "version": ""} for i, n, sm in FEATURED]
             self.fill(self.flat_box, featured, "flathub", "")
             return
         self.spinner.start()

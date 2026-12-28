@@ -24,15 +24,26 @@ ok=fail; for i in $(seq 1 120); do
 done
 item desktop "$ok" "graphical.target=$(systemctl is-active graphical.target)"
 [ "$ok" = pass ] || { mark done; sleep 3; systemctl poweroff -f; exit 0; }
+sleep 6
+
+# dock: show it for the desktop proof, then prove autohide hides it again
+gset() { su -s /bin/bash - "$U" -c "DISPLAY=:0 XAUTHORITY=$XA gsettings set org.gnome.shell.extensions.dash-to-dock $1 $2"; }
+gset autohide false
+gset intellihide false
+sleep 5
+mark dock-shown
+sleep 10
+gset autohide true
+gset intellihide true
+sleep 5
+mark dock-hidden
 sleep 8
-mark desktop
 
 # 2. language, RTL, font
 loc=$(grep -h '^LANG=' /etc/default/locale | cut -d= -f2)
 item language "$([ "$loc" = "ar_EG.UTF-8" ] && echo pass || echo fail)" "LANG=$loc"
-dir=$(su -s /bin/bash - "$U" -c "DISPLAY=:0 XAUTHORITY=$XA gsettings get org.gnome.desktop.interface text-scaling-factor" 2>/dev/null)
-rtl=$(run_user "xprop -root -notype 2>/dev/null | head -0"; su -s /bin/bash - "$U" -c "DISPLAY=:0 XAUTHORITY=$XA fc-match -f '%{lang}\n' sans | head -1" 2>/dev/null)
-item rtl "$(echo "$rtl" | grep -qi 'ar' && echo pass || echo fail)" "sans-serif languages: $(echo "$rtl" | tr ' ' ',' | cut -c1-60)"
+gdir=$(su -s /bin/bash - "$U" -c "DISPLAY=:0 XAUTHORITY=$XA python3 /usr/bin/ather-rtl-check" 2>/dev/null | tail -1)
+item rtl "$([ "$gdir" = rtl ] && echo pass || echo fail)" "GTK default text direction = ${gdir:-unknown}"
 fm=$(su -s /bin/bash - "$U" -c "DISPLAY=:0 XAUTHORITY=$XA fc-match -f '%{family}\n' sans" 2>/dev/null)
 item font "$(echo "$fm" | grep -qi 'IBM Plex Sans Arabic' && echo pass || echo fail)" "fc-match sans = $fm"
 item plex-installed "$(fc-list 2>/dev/null | grep -qi 'IBM Plex Sans Arabic' && echo pass || echo fail)" "$(fc-list 2>/dev/null | grep -ci 'IBM Plex Sans Arabic') files"

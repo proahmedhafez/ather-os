@@ -27,7 +27,7 @@ REQUIRED = {"desktop", "language", "font", "rtl", "store-opens", "network",
 APPEND = ("boot=live components quiet splash systemd.show_status=1 "
           "console=ttyS0,115200n8 hostname=ather username=ahmed "
           "locales=ar_EG.UTF-8,en_US.UTF-8 keyboard-layouts=ara,us "
-          "timezone=Africa/Cairo ather.lab=1")
+          "timezone=Africa/Cairo video=1920x1200 ather.lab=1")
 
 
 class Qmp:
@@ -66,19 +66,31 @@ class Qmp:
         return ok
 
 
+BASE = ["-machine", "q35", "-cpu", "max", "-m", "4096", "-smp", "4",
+        "-display", "none", "-serial", f"file:{SERIAL}",
+        "-qmp", f"unix:{QMP},server=on,wait=off", "-no-reboot",
+        "-device", "ich9-intel-hda", "-device", "hda-duplex"]
+
+
 def qemu(args, log):
+    """Start qemu; if the 1920x1200 VGA device is rejected, fall back to std VGA."""
+    global BASE
     for p in (QMP,):
         if os.path.exists(p):
             os.unlink(p)
-    open(SERIAL, "w").close()
-    proc = subprocess.Popen(["qemu-system-x86_64", "-machine", "q35", "-cpu", "max",
-                             "-m", "4096", "-smp", "4", "-display", "none",
-                             "-vga", "std", "-serial", f"file:{SERIAL}",
-                             "-qmp", f"unix:{QMP},server=on,wait=off",
-                             "-no-reboot", "-device", "ich9-intel-hda",
-                             "-device", "hda-duplex"] + args,
-                            stdout=open(log, "w"), stderr=subprocess.STDOUT)
-    return proc
+    for video in (["-device", "VGA,edid=on,xres=1920,yres=1200"], ["-vga", "std"]):
+        open(SERIAL, "w").close()
+        proc = subprocess.Popen(["qemu-system-x86_64"] + BASE + video + args,
+                                stdout=open(log, "w"), stderr=subprocess.STDOUT)
+        time.sleep(3)
+        if proc.poll() is None:
+            return proc
+        print(f"  qemu rejected video option {video}, trying next", flush=True)
+        try:
+            print("  " + open(log).read()[-400:], flush=True)
+        except OSError:
+            pass
+    raise RuntimeError("qemu would not start")
 
 
 def serial_text():
@@ -122,7 +134,8 @@ def lab_pass():
     proc = qemu(["-kernel", os.path.join(kdir, "vmlinuz"),
                  "-initrd", os.path.join(kdir, "initrd.img"),
                  "-append", APPEND, "-cdrom", ISO], os.path.join(OUT, "qemu-lab.log"))
-    shots = {"desktop": "10-desktop.png", "store": "20-store.png",
+    shots = {"dock-shown": "10-desktop-dock.png", "dock-hidden": "11-desktop-autohide.png",
+             "store": "20-store.png",
              "settings": "30-settings.png", "files": "40-files.png",
              "install": "50-install.png", "done": "60-final.png"}
     done = set()
@@ -140,7 +153,7 @@ def lab_pass():
                 continue
             done.add(m)
             print(f"  marker: {m}", flush=True)
-            time.sleep(10 if m in ("desktop", "store", "settings", "files") else 3)
+            time.sleep(10 if m in ("dock-shown", "store", "settings", "files") else 4)
             if q:
                 q.shot(shots.get(m, f"mark-{m}.png"))
         if proc.poll() is not None:
