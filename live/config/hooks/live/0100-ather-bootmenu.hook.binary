@@ -6,16 +6,17 @@
 set -e
 SYSL=""
 for d in . ./binary binary ../binary; do
-  for sub in boot/syslinux boot/isolinux; do
+  for sub in isolinux boot/isolinux syslinux boot/syslinux; do
     if [ -d "$d/$sub" ]; then SYSL="$d/$sub"; break 2; fi
   done
 done
 if [ -z "$SYSL" ]; then
-  SYSL=$(find . -maxdepth 3 -type d \( -name syslinux -o -name isolinux \) -path '*/boot/*' 2>/dev/null | head -1)
+  SYSL=$(find . -maxdepth 3 -type d \( -name isolinux -o -name syslinux \) 2>/dev/null | head -1)
 fi
 echo "ather-bootmenu: menu dir = ${SYSL:-NOT FOUND} (cwd $PWD)"
 if [ -z "$SYSL" ]; then
-  echo "ather-bootmenu: FAILED to find the boot menu directory" >&2
+  echo "ather-bootmenu: directories present:" >&2
+  find . -maxdepth 2 -type d | sort >&2
   exit 1
 fi
 ls "$SYSL"
@@ -52,8 +53,11 @@ for main in "$SYSL/syslinux.cfg" "$SYSL/isolinux.cfg"; do
 done
 ls -la "$SYSL" | head -20
 
-GRUB=$(dirname "$SYSL")/grub
-if [ -d "$GRUB" ]; then
+GRUB=""
+for g in boot/grub ./boot/grub ./grub grub; do
+  [ -d "$g" ] && GRUB="$g" && break
+done
+if [ -n "$GRUB" ]; then
   [ -f @BRAND@/bootmenu.png ] && cp @BRAND@/bootmenu.png "$GRUB/ather.png"
   sed -i 's/^set timeout=.*/set timeout=3/' "$GRUB/grub.cfg" 2>/dev/null || true
   sed -i 's/^\([[:space:]]*menuentry "[^"]*"\)/menuentry " "/' "$GRUB/grub.cfg" 2>/dev/null || true
