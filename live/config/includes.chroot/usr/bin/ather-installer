@@ -252,6 +252,12 @@ if [ -f /etc/default/grub ]; then
 else
   printf 'GRUB_CMDLINE_LINUX_DEFAULT="%s"\nGRUB_TIMEOUT=0\nGRUB_TIMEOUT_STYLE=hidden\nGRUB_DISTRIBUTOR="Ather OS"\n' "$CMDLINE" > /etc/default/grub
 fi
+# os-prober scans every device from inside the chroot, including the live
+# medium, and hangs there: the install stopped at "setting up the bootloader"
+# for thirty minutes because of it
+grep -q '^GRUB_DISABLE_OS_PROBER=' /etc/default/grub \
+  && sed -i 's/^GRUB_DISABLE_OS_PROBER=.*/GRUB_DISABLE_OS_PROBER=true/' /etc/default/grub \
+  || printf 'GRUB_DISABLE_OS_PROBER=true\n' >> /etc/default/grub
 update-grub
 update-initramfs -u -k all
 """

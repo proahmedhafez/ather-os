@@ -20,6 +20,12 @@ BUS="unix:path=/run/user/$UIDN/bus"
 WAY=$(ls /run/user/$UIDN/wayland-* 2>/dev/null | head -1 | xargs -r basename)
 [ -n "$WAY" ] || WAY=wayland-0
 STYPE=$(loginctl show-session $(loginctl list-sessions --no-legend 2>/dev/null | awk -v u="$U" '$3==u{print $1; exit}') -p Type 2>/dev/null | cut -d= -f2)
+# do not trust that: ask the display itself. If :0 answers, it is an X session
+# whatever loginctl says, and the capture tools need DISPLAY, not a Wayland socket
+if su -s /bin/bash - "$U" -c "DISPLAY=:0 XAUTHORITY=$XA xdpyinfo >/dev/null 2>&1" \
+   || su -s /bin/bash - "$U" -c "DISPLAY=:0 xdpyinfo >/dev/null 2>&1"; then
+  STYPE=x11
+fi
 if [ "$STYPE" = "x11" ]; then
   ENVV="DISPLAY=:0 XAUTHORITY=$XA GDK_BACKEND=x11 DBUS_SESSION_BUS_ADDRESS=$BUS XDG_RUNTIME_DIR=/run/user/$UIDN"
 else
