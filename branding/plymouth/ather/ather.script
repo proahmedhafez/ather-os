@@ -1,5 +1,5 @@
 # Ather OS boot splash
-# Logo above, a real progress bar under it, his name under that. Nothing else.
+# Logo above, a smooth progress bar under it, his name under that. Nothing else.
 # Opacity and position only: no blur, no shaders, no GPU-specific code.
 
 Window.SetBackgroundTopColor (0.0, 0.0, 0.0);
@@ -21,43 +21,29 @@ glow.sprite.SetX (screen.cx - glow.image.GetWidth () / 2);
 glow.sprite.SetY (screen.cy - glow.image.GetHeight () / 2);
 glow.sprite.SetOpacity (0.12);
 
-# the progress bar sits under the logo
+# The progress bar is three sprites: the full fill, a black cover that slides
+# over its right-hand part, and the translucent track drawn on top. Moving the
+# cover is what makes the bar continuous — the script language cannot scale an
+# image, but it can move one, so there are no steps to see.
 bar.track = Image ("bar-bg.png");
-bar.track_sprite = Sprite (bar.track);
-bar.x = screen.cx - bar.track.GetWidth () / 2;
+bar.fill = Image ("bar-fill.png");
+bar.cover_image = Image ("bar-cover.png");
+
+bar.x = screen.cx - bar.fill.GetWidth () / 2;
 bar.y = screen.cy + 118;
+bar.w = bar.fill.GetWidth ();
+
+bar.fill_sprite = Sprite (bar.fill);
+bar.fill_sprite.SetX (bar.x);
+bar.fill_sprite.SetY (bar.y);
+
+bar.cover_sprite = Sprite (bar.cover_image);
+bar.cover_sprite.SetX (bar.x + bar.w);
+bar.cover_sprite.SetY (bar.y);
+
+bar.track_sprite = Sprite (bar.track);
 bar.track_sprite.SetX (bar.x);
 bar.track_sprite.SetY (bar.y);
-
-# Plymouth's script language cannot scale an image, so the fills were drawn at
-# every 5% in branding/make-branding.py: revealing the next one is the progress.
-bar.fill[0] = Sprite (Image ("fill-00.png"));
-bar.fill[1] = Sprite (Image ("fill-01.png"));
-bar.fill[2] = Sprite (Image ("fill-02.png"));
-bar.fill[3] = Sprite (Image ("fill-03.png"));
-bar.fill[4] = Sprite (Image ("fill-04.png"));
-bar.fill[5] = Sprite (Image ("fill-05.png"));
-bar.fill[6] = Sprite (Image ("fill-06.png"));
-bar.fill[7] = Sprite (Image ("fill-07.png"));
-bar.fill[8] = Sprite (Image ("fill-08.png"));
-bar.fill[9] = Sprite (Image ("fill-09.png"));
-bar.fill[10] = Sprite (Image ("fill-10.png"));
-bar.fill[11] = Sprite (Image ("fill-11.png"));
-bar.fill[12] = Sprite (Image ("fill-12.png"));
-bar.fill[13] = Sprite (Image ("fill-13.png"));
-bar.fill[14] = Sprite (Image ("fill-14.png"));
-bar.fill[15] = Sprite (Image ("fill-15.png"));
-bar.fill[16] = Sprite (Image ("fill-16.png"));
-bar.fill[17] = Sprite (Image ("fill-17.png"));
-bar.fill[18] = Sprite (Image ("fill-18.png"));
-bar.fill[19] = Sprite (Image ("fill-19.png"));
-bar.fill[20] = Sprite (Image ("fill-20.png"));
-
-for (i = 0; i <= 20; i++) {
-    bar.fill[i].SetX (bar.x);
-    bar.fill[i].SetY (bar.y);
-    bar.fill[i].SetOpacity (0);
-}
 
 # footer: "© Ahmed Abdelhafez" baked as an image, so it uses the exact type
 # and tracking regardless of which fonts the initramfs has.
@@ -66,14 +52,18 @@ footer.sprite = Sprite (footer.image);
 footer.sprite.SetX (screen.cx - footer.image.GetWidth () / 2);
 footer.sprite.SetY (bar.y + 30);
 
-# until plymouth reports real progress, a soft sweep says the machine is alive
+# a soft sweep says the machine is alive while there is no real progress yet
 bar.sweep = Image ("bar-sweep.png");
 bar.sweep_sprite = Sprite (bar.sweep);
 bar.sweep_w = bar.sweep.GetWidth ();
 bar.sweep_sprite.SetY (bar.y);
-bar.span = bar.track.GetWidth () + bar.sweep_w;
+bar.span = bar.w + bar.sweep_w;
 bar.pos = 0;
-bar.shown = -1;
+
+bar.target = 0;      # what plymouth last reported
+bar.cur = 0;         # what the bar is showing, eased toward the target
+bar.stall = 0;       # frames since the target last moved
+bar.last_target = -1;
 
 frame = 0;
 period = 240.0;
@@ -83,11 +73,38 @@ fun refresh () {
     s = 3 * t * t - 2 * t * t * t;
     glow.sprite.SetOpacity (0.12 + 0.73 * s);
     logo.sprite.SetOpacity (0.88 + 0.12 * s);
-    bar.sweep_sprite.SetX (bar.x - bar.sweep_w + bar.pos);
-    bar.pos = bar.pos + 3;
-    if (bar.pos > bar.span) {
-        bar.pos = 0;
+
+    # ease toward the reported progress: a jump is caught up in about a fifth
+    # of a second, not crawled to
+    bar.cur = bar.cur + (bar.target - bar.cur) * 0.18;
+    if (bar.cur > 1) { bar.cur = 1; }
+
+    # a boot that genuinely hangs must not look dead: drift slowly, never past
+    # 95%, and only while the real figure is not moving
+    if (bar.target == bar.last_target) {
+        bar.stall = bar.stall + 1;
+        if (bar.stall > 45) {
+            bar.cur = bar.cur + 0.0006;
+            if (bar.cur > 0.95) { bar.cur = 0.95; }
+        }
+    } else {
+        bar.stall = 0;
+        bar.last_target = bar.target;
     }
+
+    bar.cover_sprite.SetX (bar.x + bar.cur * bar.w);
+
+    if (bar.cur > 0.004) {
+        bar.sweep_sprite.SetOpacity (0);
+    } else {
+        bar.sweep_sprite.SetOpacity (0.35);
+        bar.sweep_sprite.SetX (bar.x - bar.sweep_w + bar.pos);
+        bar.pos = bar.pos + 3;
+        if (bar.pos > bar.span) {
+            bar.pos = 0;
+        }
+    }
+
     frame = frame + 1;
     if (frame >= period) {
         frame = 0;
@@ -95,24 +112,11 @@ fun refresh () {
 }
 
 fun progress (time, duration) {
-    p = 0;
     if (duration > 0) {
-        p = time / duration;
+        bar.target = time / duration;
     }
-    if (p < 0) { p = 0; }
-    if (p > 1) { p = 1; }
-    step = 0;
-    for (i = 0; i <= 20; i++) {
-        if (i <= p * 20) { step = i; }
-    }
-    if (step != bar.shown) {
-        for (i = 0; i <= 20; i++) {
-            if (i <= step) { bar.fill[i].SetOpacity (1); } else { bar.fill[i].SetOpacity (0); }
-        }
-        bar.shown = step;
-        # once there is real progress, the sweep has nothing left to say
-        if (step > 0) { bar.sweep_sprite.SetOpacity (0); } else { bar.sweep_sprite.SetOpacity (0.35); }
-    }
+    if (bar.target < 0) { bar.target = 0; }
+    if (bar.target > 1) { bar.target = 1; }
 }
 
 Plymouth.SetRefreshFunction (refresh);

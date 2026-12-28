@@ -95,23 +95,24 @@ def word_gaps(draw, text, font):
 
 
 def render_bar():
-    """The splash progress bar: a track and twenty-one fills, so plymouth can
-    show real progress by revealing the next one. Plymouth's script language
-    cannot scale an image, so the widths are drawn here."""
+    """The splash progress bar, as three sprites: a full-width fill, a black
+    cover that slides over its right-hand part, and a translucent track drawn on
+    top. Plymouth's script language cannot scale an image, but it can move one,
+    so sliding the cover is what makes the bar continuous instead of stepped."""
     track_w, track_h = 420, 6
-    d = ImageDraw.Draw(Image.new("RGBA", (1, 1)))
     track = Image.new("RGBA", (track_w, track_h), (0, 0, 0, 0))
     ImageDraw.Draw(track).rounded_rectangle((0, 0, track_w - 1, track_h - 1), radius=3,
                                             fill=(255, 255, 255, 26))
     track.save(f"{HERE}/plymouth/ather/bar-bg.png")
-    print(f"bar: track {track_w}x{track_h}")
-    for i in range(21):
-        w = max(2, int(round(track_w * i / 20)))
-        im = Image.new("RGBA", (w, track_h), (0, 0, 0, 0))
-        ImageDraw.Draw(im).rounded_rectangle((0, 0, w - 1, track_h - 1), radius=3,
-                                             fill=(207, 207, 218, 255))
-        im.save(f"{HERE}/plymouth/ather/fill-{i:02d}.png")
-    print(f"bar: 21 fills, last {track_w}px")
+
+    fill = Image.new("RGBA", (track_w, track_h), (0, 0, 0, 0))
+    ImageDraw.Draw(fill).rounded_rectangle((0, 0, track_w - 1, track_h - 1), radius=3,
+                                           fill=(207, 207, 218, 255))
+    fill.save(f"{HERE}/plymouth/ather/bar-fill.png")
+
+    cover = Image.new("RGBA", (track_w, track_h), (0, 0, 0, 255))
+    cover.save(f"{HERE}/plymouth/ather/bar-cover.png")
+    print(f"bar: track {track_w}x{track_h}, fill, and a sliding cover")
 
 
 def render_footer():
