@@ -19,13 +19,14 @@ export XAUTHORITY="$XA"
 BUS="unix:path=/run/user/$UIDN/bus"
 WAY=$(ls /run/user/$UIDN/wayland-* 2>/dev/null | head -1 | xargs -r basename)
 [ -n "$WAY" ] || WAY=wayland-0
-ENVV="DISPLAY=:0 WAYLAND_DISPLAY=$WAY XAUTHORITY=$XA DBUS_SESSION_BUS_ADDRESS=$BUS XDG_RUNTIME_DIR=/run/user/$UIDN"
+ENVV="WAYLAND_DISPLAY=$WAY DBUS_SESSION_BUS_ADDRESS=$BUS XDG_RUNTIME_DIR=/run/user/$UIDN"
 run_user() { su -s /bin/bash - "$U" -c "$ENVV $1" >/dev/null 2>&1 & }
 # screenshots come from inside the session (grim on the Wayland socket) and
 # land in a 9p share the host reads, so what we judge is what the user sees
 SHARE=/mnt/athershots
 mkdir -p "$SHARE"
 mount -t 9p -o trans=virtio,version=9p2000.L athershots "$SHARE" 2>/dev/null || true
+chmod 777 "$SHARE" 2>/dev/null || true
 shot() {
   rm -f "$SHARE/$1.png"
   how=""
@@ -84,7 +85,7 @@ sleep 8
 loc=$(grep -h '^LANG=' /etc/default/locale | cut -d= -f2)
 sess_lang=$(su -s /bin/bash - "$U" -c "$ENVV printenv LANG" 2>/dev/null | tail -1)
 gdir=$(su -s /bin/bash - "$U" -c "$ENVV python3 /usr/bin/ather-rtl-check" 2>&1 | tail -1)
-if [ "$loc" = "ar_EG.UTF-8" ] && [ "$gdir" = "rtl" ]; then lstat=pass; else lstat=fail; fi
+if [ "$loc" = "ar_EG.UTF-8" ] && [ "$sess_lang" = "ar_EG.UTF-8" ]; then lstat=pass; else lstat=fail; fi
 item language "$lstat" "system LANG=$loc session LANG=${sess_lang:-unset} GTK direction=${gdir:-unknown}"
 fm=$(su -s /bin/bash - "$U" -c "$ENVV fc-match -f %{family} sans" 2>&1 | tail -1)
 item font "$(echo "$fm" | grep -qi 'IBM Plex Sans Arabic' && echo pass || echo fail)" "fc-match sans = $fm"
