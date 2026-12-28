@@ -37,12 +37,15 @@ jobs:
           sudo apt-get update
           sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
             debootstrap xorriso squashfs-tools mtools dosfstools \
-            qemu-system-x86 qemu-utils python3 curl
+            qemu-system-x86 qemu-utils python3 curl \
+            debian-archive-keyring
           # Debian's live-build (bookworm). Ubuntu's is far older and rejects
           # --bootloaders / --firmware-chroot / --iso-volume.
           curl -fsSL -o /tmp/lb.deb http://ftp.debian.org/debian/pool/main/l/live-build/live-build_20230502_all.deb
           sudo dpkg -x /tmp/lb.deb /     # files only: no apt resolution, no keyring games
           command -v lb && lb --version
+          # debootstrap verifies Debian's Release signature against this keyring
+          test -f /usr/share/keyrings/debian-archive-keyring.gpg
 
       - name: Build the ISO
         run: |
