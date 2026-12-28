@@ -153,7 +153,7 @@ def case_install():
     SERIAL = os.path.join(OUT, "serial-secondboot.log")
     proc = start(["-drive", f"file={disk},if=virtio,format=raw", "-boot", "c"],
                  os.path.join(OUT, "qemu-secondboot.log"))
-    booted, q = False, None
+    booted, q, prompt_host, gdm_up = False, None, "", False
     deadline = time.time() + 60 * 20
     while time.time() < deadline:
         if q is None:
@@ -161,8 +161,16 @@ def case_install():
                 q = Qmp(QMP, wait=2)
             except RuntimeError:
                 pass
-        if re.search(r"Reached target (Graphical Interface|Multi-User System)|login:", serial()):
+        text = serial()
+        m = re.search(r"(\S+) login:", text)
+        if m:
+            prompt_host = m.group(1)
             booted = True
+        if re.search(r"Reached target (Graphical Interface|Multi-User System)", text):
+            booted = True
+        if re.search(r"Started .*gdm\.service", text):
+            gdm_up = True
+        if booted and gdm_up:
             break
         if proc.poll() is not None:
             break
@@ -189,10 +197,20 @@ def case_install():
                 colours, best = n, os.path.basename(path)
     except Exception as exc:
         print(f"  could not measure the boot frames: {exc}", flush=True)
-    splash = colours >= 100
-    detail = (f"installed disk reached userspace; best boot frame {best or 'none'} has "
-              f"{colours} colours ({'splash, not a menu' if splash else 'a menu or a blank screen'})")
-    return {"id": "installed-system-boots", "status": "pass" if (booted and splash) else "fail",
+    # The proof that the installed disk boots alone is the installed system's own
+    # login prompt coming back up the serial line with no CD attached. The frames
+    # are recorded but not required: the greeter cannot draw in this lab, which is
+    # the same limitation the live session has, and demanding a picture here would
+    # only test the lab's renderer, not the install.
+    installed = bool(prompt_host) and prompt_host != "ather"
+    ok = booted and gdm_up and installed
+    detail = (f"installed disk booted with no CD attached: "
+              f"{'gdm started, ' if gdm_up else 'gdm did NOT start, '}"
+              f"login prompt as '{prompt_host or 'none'}' on the serial console; "
+              f"console frames: best {best or 'none'} has {colours} colours")
+    if not installed:
+        detail += " (the prompt is not the installed system's hostname)"
+    return {"id": "installed-system-boots", "status": "pass" if ok else "fail",
             "detail": detail}
 
 

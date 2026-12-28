@@ -19,19 +19,27 @@ export XAUTHORITY="$XA"
 BUS="unix:path=/run/user/$UIDN/bus"
 WAY=$(ls /run/user/$UIDN/wayland-* 2>/dev/null | head -1 | xargs -r basename)
 [ -n "$WAY" ] || WAY=wayland-0
-STYPE=$(loginctl show-session $(loginctl list-sessions --no-legend 2>/dev/null | awk -v u="$U" '$3==u{print $1; exit}') -p Type 2>/dev/null | cut -d= -f2)
-# do not trust that: ask the display itself. If :0 answers, it is an X session
-# whatever loginctl says, and the capture tools need DISPLAY, not a Wayland socket
-if su -s /bin/bash - "$U" -c "DISPLAY=:0 XAUTHORITY=$XA xdpyinfo >/dev/null 2>&1" \
-   || su -s /bin/bash - "$U" -c "DISPLAY=:0 xdpyinfo >/dev/null 2>&1"; then
-  STYPE=x11
-fi
-if [ "$STYPE" = "x11" ]; then
-  ENVV="DISPLAY=:0 XAUTHORITY=$XA GDK_BACKEND=x11 DBUS_SESSION_BUS_ADDRESS=$BUS XDG_RUNTIME_DIR=/run/user/$UIDN"
-else
-  ENVV="WAYLAND_DISPLAY=$WAY DBUS_SESSION_BUS_ADDRESS=$BUS XDG_RUNTIME_DIR=/run/user/$UIDN"
-fi
-log "ATHER-LAB-DIAG env session=$STYPE wayland=${WAY:-none} xauth=${XA:-none}"
+# Which display the session answers on has to be asked at the moment of use,
+# not once at boot: this script starts before the session exists, and the answer
+# then is always "no session yet", which is how every capture ended up with a
+# Wayland environment on an X session and died with "cannot open display".
+refresh_env() {
+  XA=$(ls /run/user/$UIDN/gdm/Xauthority /run/user/$UIDN/.mutter-Xwaylandauth.* 2>/dev/null | head -1)
+  WAY=$(ls /run/user/$UIDN/wayland-* 2>/dev/null | head -1 | xargs -r basename)
+  [ -n "$WAY" ] || WAY=wayland-0
+  STYPE=$(loginctl show-session $(loginctl list-sessions --no-legend 2>/dev/null | awk -v u="$U" '$3==u{print $1; exit}') -p Type 2>/dev/null | cut -d= -f2)
+  if su -s /bin/bash - "$U" -c "DISPLAY=:0 XAUTHORITY=$XA xdpyinfo >/dev/null 2>&1" \
+     || su -s /bin/bash - "$U" -c "DISPLAY=:0 xdpyinfo >/dev/null 2>&1"; then
+    STYPE=x11
+  fi
+  if [ "$STYPE" = "x11" ]; then
+    ENVV="DISPLAY=:0 XAUTHORITY=$XA GDK_BACKEND=x11 DBUS_SESSION_BUS_ADDRESS=$BUS XDG_RUNTIME_DIR=/run/user/$UIDN"
+  else
+    ENVV="WAYLAND_DISPLAY=$WAY DBUS_SESSION_BUS_ADDRESS=$BUS XDG_RUNTIME_DIR=/run/user/$UIDN"
+  fi
+}
+refresh_env
+log "ATHER-LAB-DIAG env-at-start session=$STYPE wayland=${WAY:-none} xauth=${XA:-none}"
 run_user() { su -s /bin/bash - "$U" -c "$ENVV $1" >/dev/null 2>&1 & }
 # screenshots come from inside the session (grim on the Wayland socket) and
 # land in a 9p share the host reads, so what we judge is what the user sees
@@ -43,6 +51,7 @@ shot() { mark "$1"; }
 # a screenshot taken from inside the session by the shell itself, so the frame
 # the pipeline judges can be compared with the frame the guest really shows
 inshot() {
+  refresh_env
   rm -f "$SHARE/$1"
   out=$(su -s /bin/bash - "$U" -c "$ENVV gdbus call --session --dest org.gnome.Shell.Screenshot \
     --object-path /org/gnome/Shell/Screenshot \
@@ -168,6 +177,8 @@ shell_ready() {
     --object-path /org/gnome/Shell --method org.freedesktop.DBus.Properties.Get \
     org.gnome.Shell ShellVersion" >/dev/null 2>&1
 }
+refresh_env
+log "ATHER-LAB-DIAG env-at-shell-wait session=$STYPE wayland=${WAY:-none} xauth=${XA:-none}"
 t0=$(date +%s)
 ok=fail
 for i in $(seq 1 180); do
@@ -182,6 +193,8 @@ if [ "$ok" = pass ]; then
   sleep 25
   if shell_ready; then stable=yes; else ok=fail; fi
 fi
+refresh_env
+log "ATHER-LAB-DIAG env-at-ready session=$STYPE wayland=${WAY:-none} xauth=${XA:-none}"
 shells=$(pgrep -c -x gnome-shell 2>/dev/null || echo 0)
 xs=$(pgrep -c -x Xorg 2>/dev/null || echo 0)
 crashed=$(su -s /bin/bash - "$U" -c "$ENVV journalctl --user -b -o cat --no-pager" 2>/dev/null | grep -c "Shell@wayland.service: Failed with result 'signal'")

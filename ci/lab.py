@@ -114,7 +114,7 @@ VIDEO_USED = []
 # a software renderer, X11 is the way to still get real frames.
 ATTEMPTS = [
     (["-device", "VGA,edid=on,xres=1280,yres=800,vgamem_mb=64"], ""),
-    (["-device", "virtio-vga,max_outputs=1,vgamem_mb=256"], ""),
+    (["-device", "virtio-vga,max_outputs=1"], ""),
     (["-device", "VGA,edid=on,xres=1280,yres=800,vgamem_mb=64"], " ather.session=x11"),
     (["-device", "VGA,edid=on,xres=1280,yres=800,vgamem_mb=64"], " ather.lab=studio"),
 ]
