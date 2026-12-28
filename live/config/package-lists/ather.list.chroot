@@ -26,7 +26,10 @@ gvfs-backends
 gvfs-fuse
 udisks2
 avahi-daemon
-# ---- app store (Flathub) ---------------------------------------------------
+# ---- app store (Ather Store + Flathub) -------------------------------------
+python3-gi
+gir1.2-gtk-4.0
+gir1.2-adw-1
 flatpak
 gnome-software
 gnome-software-plugin-flatpak

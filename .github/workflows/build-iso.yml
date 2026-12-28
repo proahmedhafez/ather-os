@@ -10,13 +10,13 @@ on:
 
 concurrency:
   group: iso-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 permissions:
   contents: write
 
 env:
-  VERSION: 0.1.0
+  VERSION: 0.2.0
 
 jobs:
   build:
@@ -42,7 +42,7 @@ jobs:
 
       - name: Build the ISO
         run: |
-          sudo -E VERSION="$VERSION" ./build.sh 2>&1 | tee build.log
+          sudo env VERSION="$VERSION" ./build.sh 2>&1 | tee build.log
           sudo chown -R "$(id -u):$(id -g)" build
 
       - name: Check the ISO
@@ -103,7 +103,7 @@ jobs:
           - Base: Debian GNU/Linux 12 (bookworm), amd64, live-build
           - Desktop: GNOME (X11 + Wayland), Papirus-Dark icons, bottom dock, galaxy wallpaper
           - Boot: Ather plymouth splash — © Ahmed Abdelhafez
-          - Store: Ather Store (GNOME Software) with the Flathub remote preinstalled
+          - Store: Ather Store — «تطبيقات أثر» first (his own Flatpak repo), then Flathub
           - Kernel command line: quiet splash, Arabic + English keyboard, Africa/Cairo timezone
 
           Size: $(du -h "$ISO" | cut -f1)

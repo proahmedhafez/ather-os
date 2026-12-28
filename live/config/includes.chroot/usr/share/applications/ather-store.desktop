@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=متجر أثر
+Name[en]=Ather Store
+Comment=ثبّت تطبيقات أثر وتطبيقات فلاهَب
+Comment[en]=Install Ather apps and Flathub apps
+Exec=ather-store
+Icon=ather-store
+Terminal=false
+Categories=System;PackageManager;
+Keywords=store;apps;flatpak;flathub;متجر;تطبيقات;

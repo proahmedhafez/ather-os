@@ -12,23 +12,9 @@ curl -fsSL --retry 3 -o /etc/flatpak/remotes.d/flathub.flatpakrepo \
 flatpak remote-add --system --if-not-exists flathub \
   https://dl.flathub.org/repo/flathub.flatpakrepo || true
 
-# Ather branding for the store front end.
-DESK=/usr/share/applications/org.gnome.Software.desktop
-if [ -f "$DESK" ]; then
-  sed -i 's/^Name=.*/Name=Ather Store/; s/^Icon=.*/Icon=ather-store/' "$DESK"
-  sed -i '/^Name\[/d' "$DESK"
-fi
-cat > /usr/share/applications/ather-store.desktop <<DESKTOP
-[Desktop Entry]
-Type=Application
-Name=Ather Store
-Comment=Install apps for Ather OS (Flathub)
-Exec=gnome-software --mode overview
-Icon=ather-store
-Terminal=false
-Categories=System;PackageManager;
-Keywords=app;store;flatpak;flathub;install;
-DESKTOP
+# Ather's own app repo, so both our store and GNOME Software see it.
+flatpak remote-add --system --if-not-exists --no-gpg-verify ather \
+  https://proahmedhafez.github.io/ather-apps/repo || true
 
 # Flatpak apps show in the desktop menu.
 install -d /etc/profile.d

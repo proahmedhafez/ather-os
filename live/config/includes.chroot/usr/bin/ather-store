@@ -1,0 +1,249 @@
+#!/usr/bin/python3
+# Ather Store — the app store of Ather OS.
+# Section 1: تطبيقات أثر (his own Flatpak repo). Section 2: Flathub.
+import os
+import subprocess
+import threading
+
+import gi
+
+gi.require_version("Gtk", "4.0")
+gi.require_version("Adw", "1")
+from gi.repository import Adw, GLib, Gtk  # noqa: E402
+
+ATHER_REPO_URL = "https://proahmedhafez.github.io/ather-apps/repo"
+FLATHUB_URL = "https://dl.flathub.org/repo/flathub.flatpakrepo"
+
+FEATURED = [
+    ("org.mozilla.firefox", "Firefox", "متصفح الويب"),
+    ("org.gimp.GIMP", "GIMP", "تحرير الصور"),
+    ("org.videolan.VLC", "VLC", "مشغل الوسائط"),
+    ("org.libreoffice.LibreOffice", "LibreOffice", "حزمة مكتبية"),
+    ("org.telegram.desktop", "Telegram", "محادثات"),
+    ("com.spotify.Client", "Spotify", "موسيقى"),
+    ("md.obsidian.Obsidian", "Obsidian", "ملاحظات"),
+    ("com.github.tchx84.Flatseal", "Flatseal", "صلاحيات تطبيقات فلاتباك"),
+]
+
+
+def run(args, timeout=600):
+    try:
+        p = subprocess.run(args, capture_output=True, text=True, timeout=timeout)
+        return p.returncode, p.stdout, p.stderr
+    except FileNotFoundError:
+        return 127, "", "flatpak غير مثبّت"
+    except subprocess.TimeoutExpired:
+        return 124, "", "انتهت المهلة"
+
+
+def lines(out):
+    return [l for l in out.splitlines() if l.strip()]
+
+
+def installed_apps():
+    rc, out, _ = run(["flatpak", "list", "--user", "--app", "--columns=application"])
+    if rc != 0:
+        rc, out, _ = run(["flatpak", "list", "--app", "--columns=application"])
+    return {l.strip() for l in lines(out)}
+
+
+def ensure_remotes():
+    run(["flatpak", "remote-add", "--user", "--if-not-exists", "--no-gpg-verify",
+         "ather", ATHER_REPO_URL], timeout=120)
+    run(["flatpak", "remote-add", "--user", "--if-not-exists", "flathub", FLATHUB_URL],
+        timeout=180)
+
+
+def refresh_ather():
+    # pulls the newest appstream from his repo, so a fresh publish shows up here
+    run(["flatpak", "update", "--appstream", "--user"], timeout=180)
+
+
+def list_ather():
+    rc, out, err = run(["flatpak", "remote-ls", "--user", "--app", "--columns=application,name,summary,version",
+                        "ather"], timeout=120)
+    apps = []
+    for line in lines(out):
+        parts = line.split("\t")
+        if len(parts) < 2 or not parts[0].strip():
+            continue
+        parts += [""] * (4 - len(parts))
+        apps.append({"id": parts[0].strip(), "name": parts[1].strip() or parts[0].strip(),
+                     "summary": parts[2].strip(), "version": parts[3].strip()})
+    return apps, ("" if rc == 0 else (err.strip() or "مش قادر أوصل للريبو"))
+
+
+def search_flathub(query):
+    rc, out, _ = run(["flatpak", "search", "--user", "--columns=application,name,summary", query], timeout=120)
+    apps = []
+    for line in lines(out):
+        parts = line.split("\t")
+        if len(parts) < 2 or not parts[0].strip():
+            continue
+        parts += [""] * (3 - len(parts))
+        apps.append({"id": parts[0].strip(), "name": parts[1].strip() or parts[0].strip(),
+                     "summary": parts[2].strip(), "version": ""})
+    return apps
+
+
+class StoreApp(Adw.Application):
+    def __init__(self):
+        super().__init__(application_id="os.ather.Store", flags=0)
+        Gtk.Widget.set_default_direction(Gtk.TextDirection.RTL)
+        self.installed = set()
+        self.rows = {}
+
+    def do_activate(self):
+        self.win = Adw.ApplicationWindow(application=self, title="متجر أثر")
+        self.win.set_default_size(1100, 780)
+        self.toasts = Adw.ToastOverlay()
+        self.win.set_content(self.toasts)
+
+        toolbar = Adw.ToolbarView()
+        header = Adw.HeaderBar()
+        header.set_title_widget(Gtk.Label(label="متجر أثر"))
+        self.spinner = Gtk.Spinner()
+        header.pack_end(self.spinner)
+        toolbar.add_top_bar(header)
+        self.toasts.set_child(toolbar)
+
+        scroll = Gtk.ScrolledWindow(vexpand=True)
+        page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=18)
+        page.set_margin_top(24)
+        page.set_margin_bottom(32)
+        page.set_margin_start(28)
+        page.set_margin_end(28)
+        scroll.set_child(page)
+        toolbar.set_content(scroll)
+
+        # ---- section 1: تطبيقات أثر ----
+        page.append(self.section_title("تطبيقات أثر"))
+        page.append(self.hint("تطبيقات من مطوّر أثر — بتتحدّث لوحدها أول ما تنشر نسخة جديدة."))
+        self.ather_box = Gtk.FlowBox()
+        self.ather_box.set_selection_mode(Gtk.SelectionMode.NONE)
+        self.ather_box.set_column_spacing(14)
+        self.ather_box.set_row_spacing(14)
+        self.ather_box.set_max_children_per_line(4)
+        self.ather_box.set_min_children_per_line(2)
+        page.append(self.ather_box)
+
+        # ---- section 2: Flathub ----
+        page.append(self.section_title("من فلاهَب"))
+        search_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        self.entry = Gtk.SearchEntry(placeholder_text="ابحث عن تطبيق…")
+        self.entry.set_hexpand(True)
+        self.entry.connect("activate", self.on_search)
+        self.entry.connect("search-changed", self.on_search)
+        search_row.append(self.entry)
+        page.append(search_row)
+        self.flat_box = Gtk.FlowBox()
+        self.flat_box.set_selection_mode(Gtk.SelectionMode.NONE)
+        self.flat_box.set_column_spacing(14)
+        self.flat_box.set_row_spacing(14)
+        self.flat_box.set_max_children_per_line(4)
+        self.flat_box.set_min_children_per_line(2)
+        page.append(self.flat_box)
+
+        self.win.present()
+        threading.Thread(target=self.load, daemon=True).start()
+
+    # ---------- ui helpers ----------
+    def section_title(self, text):
+        lbl = Gtk.Label(label=text, xalign=1.0)
+        lbl.add_css_class("title-2")
+        return lbl
+
+    def hint(self, text):
+        lbl = Gtk.Label(label=text, xalign=1.0, wrap=True)
+        lbl.add_css_class("dim-label")
+        return lbl
+
+    def card(self, app, remote):
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        box.add_css_class("card")
+        box.set_size_request(250, 132)
+        box.set_margin_top(4)
+        box.set_margin_bottom(4)
+        name = Gtk.Label(label=app["name"], xalign=1.0, wrap=True)
+        name.add_css_class("title-4")
+        summary = Gtk.Label(label=app["summary"][:110], xalign=1.0, wrap=True)
+        summary.add_css_class("dim-label")
+        summary.set_vexpand(True)
+        box.append(name)
+        box.append(summary)
+        btn = Gtk.Button(label="تثبيت")
+        btn.set_halign(Gtk.Align.END)
+        btn.connect("clicked", self.on_install, app, remote, btn)
+        box.append(btn)
+        self.rows[app["id"]] = btn
+        if app["id"] in self.installed:
+            btn.set_label("متثبّت ✓")
+            btn.set_sensitive(False)
+        return box
+
+    def clear(self, flowbox):
+        child = flowbox.get_first_child()
+        while child is not None:
+            nxt = child.get_next_sibling()
+            flowbox.remove(child)
+            child = nxt
+
+    def fill(self, flowbox, apps, remote, empty_text):
+        self.clear(flowbox)
+        if not apps:
+            lbl = Gtk.Label(label=empty_text, xalign=1.0, wrap=True)
+            lbl.add_css_class("dim-label")
+            flowbox.append(lbl)
+            return
+        for app in apps[:24]:
+            flowbox.append(self.card(app, remote))
+
+    # ---------- data ----------
+    def load(self):
+        GLib.idle_add(self.spinner.start)
+        ensure_remotes()
+        refresh_ather()
+        self.installed = installed_apps()
+        apps, err = list_ather()
+        GLib.idle_add(self.fill, self.ather_box, apps, "ather",
+                      err or "لسه مفيش تطبيقات منشورة في ريبو أثر — أول ما تنشر نسخة هتظهر هنا.")
+        featured = [{"id": i, "name": n, "summary": s, "version": ""} for i, n, s in FEATURED]
+        GLib.idle_add(self.fill, self.flat_box, featured, "flathub", "")
+        GLib.idle_add(self.spinner.stop)
+
+    def on_search(self, entry):
+        q = entry.get_text().strip()
+        if len(q) < 2:
+            featured = [{"id": i, "name": n, "summary": s, "version": ""} for i, n, s in FEATURED]
+            self.fill(self.flat_box, featured, "flathub", "")
+            return
+        self.spinner.start()
+
+        def work():
+            res = search_flathub(q)
+            GLib.idle_add(self.fill, self.flat_box, res, "flathub", "مفيش نتايج")
+            GLib.idle_add(self.spinner.stop)
+
+        threading.Thread(target=work, daemon=True).start()
+
+    def on_install(self, btn, app, remote, button):
+        button.set_sensitive(False)
+        button.set_label("بيثبّت…")
+
+        def work():
+            rc, out, err = run(["flatpak", "install", "--user", "-y", remote, app["id"]])
+            def done():
+                if rc == 0:
+                    button.set_label("متثبّت ✓")
+                    self.toasts.add_toast(Adw.Toast(title=f"اتثبّت {app['name']}"))
+                else:
+                    button.set_sensitive(True)
+                    button.set_label("تثبيت")
+                    self.toasts.add_toast(Adw.Toast(title="التثبيت فشل — اتأكد من النت"))
+            GLib.idle_add(done)
+
+        threading.Thread(target=work, daemon=True).start()
+
+
+if __name__ == "__main__":
+    StoreApp().run(None)
