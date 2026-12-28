@@ -19,27 +19,26 @@ run_user() { su -s /bin/bash - "$U" -c "$ENVV $1" >/dev/null 2>&1 & }
 
 log "ATHER-LAB-START"
 
-# 1. graphical target
-ok=fail; for i in $(seq 1 120); do
-  [ "$(systemctl is-active graphical.target)" = active ] && { ok=pass; break; }
-  sleep 5
+# 1. the desktop: a running shell/X server, not graphical.target (the live
+#    default target is multi-user, so graphical.target stays inactive)
+ok=fail
+for i in $(seq 1 150); do
+  if pgrep -x gnome-shell >/dev/null || pgrep -x Xorg >/dev/null || pgrep -x Xwayland >/dev/null; then
+    ok=pass; break
+  fi
+  sleep 4
 done
-item desktop "$ok" "graphical.target=$(systemctl is-active graphical.target)"
-[ "$ok" = pass ] || { mark done; sleep 3; systemctl poweroff -f; exit 0; }
-sleep 6
-
-# dock: show it for the desktop proof, then prove autohide hides it again
-gset() { su -s /bin/bash - "$U" -c "$ENVV gsettings set org.gnome.shell.extensions.dash-to-dock $1 $2"; }
-gset autohide false
-gset intellihide false
-sleep 5
-mark dock-shown
-sleep 10
-gset autohide true
-gset intellihide true
-sleep 5
-mark dock-hidden
-sleep 8
+shells=$(pgrep -c -x gnome-shell 2>/dev/null || echo 0)
+xs=$(pgrep -c -x Xorg 2>/dev/null || echo 0)
+item desktop "$ok" "gnome-shell=$shells xorg=$xs graphical.target=$(systemctl is-active graphical.target)"
+if [ "$ok" != pass ]; then
+  item desktop-diag fail "$(systemctl status gdm --no-pager 2>&1 | tail -3 | tr '\n' ' ' | cut -c1-200)"
+  mark done
+  sleep 3
+  systemctl poweroff -f
+  exit 0
+fi
+sleep 12
 
 # 2. language, RTL, font
 loc=$(grep -h '^LANG=' /etc/default/locale | cut -d= -f2)

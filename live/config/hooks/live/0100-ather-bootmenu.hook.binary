@@ -24,7 +24,11 @@ menu timeoutrow 0
 menu tabmsgrow 0
 menu tabmsg
 STD
-  printf '\ntimeout 30\nprompt 0\n' >> "$SYSL/stdmenu.cfg"
+  # the main config wins over anything set in an included file, so set these last
+  for main in "$SYSL/syslinux.cfg" "$SYSL/isolinux.cfg"; do
+    [ -f "$main" ] || continue
+    grep -q '^timeout' "$main" || printf '\ntimeout 30\nprompt 0\n' >> "$main"
+  done
   sed -i 's/^menu title.*/menu title/' "$SYSL/menu.cfg" 2>/dev/null || true
   for f in "$SYSL"/live.cfg "$SYSL"/menu.cfg "$SYSL"/stdmenu.cfg; do
     [ -f "$f" ] || continue
