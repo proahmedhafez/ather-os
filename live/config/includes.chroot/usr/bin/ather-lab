@@ -209,7 +209,7 @@ item plex-installed "$(fc-list 2>/dev/null | grep -qi 'IBM Plex Sans Arabic' && 
 # 3. branding
 item plymouth "$([ -f /usr/share/plymouth/themes/ather/ather.plymouth ] && echo pass || echo fail)" "theme=$(plymouth-set-default-theme 2>/dev/null || echo unknown)"
 item wallpaper "$([ -f /usr/share/backgrounds/ather/galaxy.png ] && echo pass || echo fail)" "$(du -h /usr/share/backgrounds/ather/galaxy.png 2>/dev/null | cut -f1)"
-item arabic-boot-footer "$(cmp -s /usr/share/plymouth/themes/ather/footer.png /usr/share/plymouth/themes/ather/footer-ar.png && echo pass || echo fail)" "footer is the Arabic lockup"
+item latin-copyright "$(cmp -s /usr/share/plymouth/themes/ather/footer.png /usr/share/plymouth/themes/ather/footer-latin.png && echo pass || echo fail)" "splash footer is the Latin lockup (© Ahmed Abdelhafez)"
 
 # 4. store opens
 run_user "nohup ather-store >/tmp/store.log 2>&1 &"

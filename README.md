@@ -36,7 +36,7 @@ hybrid ISO with syslinux and GRUB-EFI).
 |---|---|
 | **Base** | Debian GNU/Linux 12 "bookworm", amd64, live-build |
 | **Desktop** | GNOME, dark by default, bottom dock, Papirus-Dark icons |
-| **Boot** | Ather plymouth splash — logo, breathing glow, hairline bar, `© أحمد عبد الحافظ` |
+| **Boot** | Ather plymouth splash — logo, breathing glow, hairline bar, `© Ahmed Abdelhafez` |
 | **Wallpaper** | Ather galaxy |
 | **Store** | Ather Store — «تطبيقات أثر» first, backed by his own Flatpak repo, then **Flathub** |
 | **Apps** | Firefox, Files, Terminal, Text Editor, Calculator, Disk Utility, Archive Manager, Document Viewer |

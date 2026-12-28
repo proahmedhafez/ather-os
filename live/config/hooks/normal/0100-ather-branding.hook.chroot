@@ -74,7 +74,9 @@ gtk-update-icon-cache -f -t /usr/share/icons/hicolor >/dev/null 2>&1 || true
 # ---------- plymouth boot splash ----------
 install -d /usr/share/plymouth/themes/ather
 cp "$KIT"/plymouth/ather/* /usr/share/plymouth/themes/ather/
-cp /usr/share/plymouth/themes/ather/footer-ar.png /usr/share/plymouth/themes/ather/footer.png
+# his name is Latin on the splash: © Ahmed Abdelhafez, one line, Latin only.
+# footer-ar.png stays in the theme as an unused alternative.
+cp /usr/share/plymouth/themes/ather/footer.png /usr/share/plymouth/themes/ather/footer-latin.png
 chmod 644 /usr/share/plymouth/themes/ather/*
 # plymouth draws on the DRM device: if that driver is not in the initramfs the
 # splash falls back to text on the VGA console and the boot screen is lost
