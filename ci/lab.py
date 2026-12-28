@@ -27,7 +27,8 @@ REQUIRED = {"desktop", "language", "font", "rtl", "store-opens", "network",
             "frame-10-desktop-dock", "frame-20-store", "frame-30-settings",
             "capture-10-desktop-dock", "capture-20-store"}
 APPEND = ("boot=live components quiet splash systemd.show_status=1 "
-          "console=ttyS0,115200n8 hostname=ather username=ahmed "
+          "console=ttyS0,115200n8 console=tty0 plymouth.ignore-serial-consoles "
+          "hostname=ather username=ahmed "
           "locales=ar_EG.UTF-8,en_US.UTF-8 keyboard-layouts=ara,us "
           "timezone=Africa/Cairo video=1920x1200 ather.lab=1")
 
@@ -77,8 +78,11 @@ BASE = ["-machine", "q35", "-cpu", "max", "-m", "8192", "-smp", "4",
 SHARE = None
 
 
+VIDEO_USED = []
+
+
 def qemu(args, log):
-    """Start qemu; if the 1920x1200 VGA device is rejected, fall back to std VGA."""
+    """Start qemu; if a video device is rejected, fall back to the next one."""
     global BASE
     for p in (QMP,):
         if os.path.exists(p):
@@ -92,6 +96,7 @@ def qemu(args, log):
         time.sleep(3)
         if proc.poll() is None:
             print(f"  qemu running with {video}", flush=True)
+            VIDEO_USED.append(" ".join(video))
             return proc
         print(f"  qemu rejected video option {video}, trying next", flush=True)
         try:
@@ -174,6 +179,8 @@ def lab_pass():
         print("  timeout — killing qemu", flush=True)
         proc.kill()
     items = []
+    if VIDEO_USED:
+        items.append({"id": "video-device", "status": "pass", "detail": VIDEO_USED[-1]})
     for m in re.finditer(r"ATHER-LAB-SHOT\|([^|\s]*)\|([^|\s]*)\|([^\r\n]*)", serial_text()):
         items.append({"id": f"capture-{m.group(1)}", "status": m.group(2),
                       "detail": m.group(3).strip()})
@@ -199,10 +206,25 @@ def frame_checks():
             colours = im.getcolors(maxcolors=1_000_000) or []
             distinct = len(colours)
             share = (max(c[0] for c in colours) / (im.width * im.height)) if colours else 1.0
-            ok = distinct >= 50 and share <= 0.99
+            # a boot menu or a splash is legitimately dark and sparse; a desktop
+            # is not. A black screen with one dock on it is not a desktop.
+            dark_ui = name[:1] == "0" or "splash" in name
+            need_colours, max_share = (40, 0.98) if dark_ui else (500, 0.90)
+            ok = distinct >= need_colours and share <= max_share
+            detail = (f"{im.width}x{im.height}, {distinct} distinct colours, "
+                      f"largest colour {share * 100:.1f}% of the frame "
+                      f"(needs {need_colours}+ colours and under {max_share * 100:.0f}% one colour)")
+            if not dark_ui:
+                # the top bar is the first thing a desktop draws. A frame with a
+                # dock and no bar is a shell that never drew its own UI.
+                bar = im.crop((0, 0, im.width, min(40, im.height))).convert("L")
+                lit = sum(1 for v in bar.getdata() if v > 24) / (bar.width * bar.height)
+                detail += f", top bar covers {lit * 100:.1f}% of the top strip"
+                if lit < 0.02:
+                    ok = False
+                    detail += " (no top bar: the shell never drew its own UI)"
             items.append({"id": f"frame-{name[:-4]}", "status": "pass" if ok else "fail",
-                          "detail": f"{im.width}x{im.height}, {distinct} distinct colours, "
-                                    f"largest colour {share * 100:.1f}% of the frame"})
+                          "detail": detail})
         except Exception as exc:
             items.append({"id": f"frame-{name[:-4]}", "status": "fail", "detail": str(exc)[:120]})
     return items
