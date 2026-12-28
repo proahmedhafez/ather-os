@@ -31,10 +31,13 @@ shot() { mark "$1"; }
 # a screenshot taken from inside the session by the shell itself, so the frame
 # the pipeline judges can be compared with the frame the guest really shows
 inshot() {
+  rm -f "$SHARE/$1"
   out=$(su -s /bin/bash - "$U" -c "$ENVV gdbus call --session --dest org.gnome.Shell.Screenshot \
     --object-path /org/gnome/Shell/Screenshot \
     --method org.gnome.Shell.Screenshot.Screenshot true $SHARE/$1" 2>&1 | tail -1 | cut -c1-200)
-  log "ATHER-LAB-DIAG inshot $1 => $out"
+  [ -s "$SHARE/$1" ] || su -s /bin/bash - "$U" -c "$ENVV gnome-screenshot -f $SHARE/$1" >/dev/null 2>&1
+  if [ -s "$SHARE/$1" ]; then made="$(stat -c%s "$SHARE/$1") bytes"; else made="NOT WRITTEN"; fi
+  log "ATHER-LAB-DIAG inshot $1 => $made (share $(mountpoint -q "$SHARE" && echo mounted || echo not-mounted), reply $out)"
 }
 
 
@@ -42,21 +45,29 @@ log "ATHER-LAB-START"
 
 # 1. the desktop: a running shell/X server, not graphical.target (the live
 #    default target is multi-user, so graphical.target stays inactive)
-# a process called gnome-shell is not a desktop: the shell only becomes one
-# when it answers on the session bus and can draw. Ask it, do not assume.
-shell_ping() {
+# A process called gnome-shell is not a desktop, and a claimed bus name is not
+# one either: the shell only becomes a desktop once it has exported its own
+# objects, which is after its JavaScript has finished starting. On software
+# rendering that takes minutes, so wait for the real signal instead of
+# photographing a desktop that is still booting.
+shell_ready() {
   su -s /bin/bash - "$U" -c "$ENVV gdbus call --session --dest org.gnome.Shell \
-    --object-path /org/gnome/Shell --method org.freedesktop.DBus.Peer.Ping" >/dev/null 2>&1
+    --object-path /org/gnome/Shell --method org.freedesktop.DBus.Properties.Get \
+    org.gnome.Shell ShellVersion" >/dev/null 2>&1
 }
+t0=$(date +%s)
 ok=fail
-for i in $(seq 1 150); do
-  if shell_ping; then ok=pass; break; fi
+for i in $(seq 1 180); do
+  if shell_ready; then ok=pass; break; fi
   sleep 4
 done
+ready_s=$(( $(date +%s) - t0 ))
 shells=$(pgrep -c -x gnome-shell 2>/dev/null || echo 0)
 xs=$(pgrep -c -x Xorg 2>/dev/null || echo 0)
-if shell_ping; then ans=yes; else ans=no; fi
-item desktop "$ok" "org.gnome.Shell answers=$ans gnome-shell processes=$shells xorg=$xs graphical.target=$(systemctl is-active graphical.target)"
+item desktop "$ok" "shell UI ready=${ok} after ${ready_s}s (asked /org/gnome/Shell for its version) gnome-shell processes=$shells xorg=$xs graphical.target=$(systemctl is-active graphical.target)"
+# the panel and the wallpaper are painted in the seconds after the shell
+# reports ready, so give them a moment before the camera opens
+sleep 25
 if [ "$ok" != pass ]; then
   item desktop-diag fail "$(systemctl status gdm --no-pager 2>&1 | tail -3 | tr '\n' ' ' | cut -c1-200)"
   mark done
@@ -134,8 +145,9 @@ sleep 2
 
 # 6. files
 run_user "nohup nautilus >/dev/null 2>&1 &"
-sleep 6
-pgrep -u "$U" -f nautilus >/dev/null && item files pass "nautilus running" || item files fail "did not start"
+# a slow first launch on software rendering is not a failure: give it time
+for i in $(seq 1 20); do pgrep -u "$U" -f nautilus >/dev/null && break; sleep 3; done
+pgrep -u "$U" -f nautilus >/dev/null && item files pass "nautilus running" || item files fail "did not start after 60s"
 shot 40-files
 sleep 8
 pkill -f nautilus 2>/dev/null
