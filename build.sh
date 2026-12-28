@@ -45,6 +45,10 @@ cp -a "$ROOT/live/config/." config/
 sed -i "s|@BRAND@|$ROOT/branding|g" config/hooks/live/*.hook.binary 2>/dev/null || true
 chmod +x config/hooks/live/*.hook.binary 2>/dev/null || true
 
+# draw the boot menu and the splash footer here, from the fonts in branding/,
+# so a silent fallback to another family fails the build instead of shipping
+python3 "$ROOT/branding/make-branding.py"
+
 # brand kit goes into the chroot
 mkdir -p config/includes.chroot/usr/share/ather-kit
 cp -a "$ROOT/branding/." config/includes.chroot/usr/share/ather-kit/

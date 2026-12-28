@@ -30,17 +30,15 @@ menu color sel		* #1a1a1aff #333333ff *
 menu color hotsel	1;7;37;40 #1a1a1aff #333333ff *
 menu color tabmsg	* #8a8a98ff #00000000 none
 menu color help		37;40 #8a8a98ff #00000000 none
+menu color timeout	* #00000000 #00000000 none
 menu vshift 0
 menu rows 3
 menu helpmsgrow 0
 menu cmdlinerow 0
+menu tabmsg
+menu notabmsg
 menu timeoutrow 47
-menu tabmsg
 menu timeoutmsg  
-menu color timeout * #00000000 #00000000 nonerow 0
-menu tabmsg
-menu timeoutmsg  
-menu color timeout * #00000000 #00000000 none
 STD
 sed -i 's/^menu title.*/menu title/' "$SYSL/menu.cfg" 2>/dev/null || true
 for f in "$SYSL"/live.cfg "$SYSL"/menu.cfg "$SYSL"/stdmenu.cfg; do
