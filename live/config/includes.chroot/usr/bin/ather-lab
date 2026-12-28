@@ -58,7 +58,7 @@ inshot() {
   if [ "${STUDIO:-0}" = 1 ]; then cap "$1"; return; fi
   refresh_env
   rm -f "$SHARE/$1"
-  out=$(su -s /bin/bash - "$U" -c "$ENVV gdbus call --session --dest org.gnome.Shell.Screenshot \
+  out=$(su -s /bin/bash - "$U" -c "$ENVV gdbus call --session --dest org.gnome.Shell \
     --object-path /org/gnome/Shell/Screenshot \
     --method org.gnome.Shell.Screenshot.Screenshot true $SHARE/$1" 2>&1 | tail -1 | cut -c1-200)
   if [ ! -s "$SHARE/$1" ]; then
@@ -74,7 +74,7 @@ cap() {  # $1 = frame name
   err=""
   for try in 1 2 3; do
     rm -f "$SHARE/$1"
-    err=$(su -s /bin/bash - "$U" -c "$SENV gdbus call --session --dest org.gnome.Shell.Screenshot --object-path /org/gnome/Shell/Screenshot --method org.gnome.Shell.Screenshot.Screenshot true $SHARE/studio-$1.png" 2>&1 | tail -2 | tr '\n' ' ' | cut -c1-220)
+    err=$(su -s /bin/bash - "$U" -c "$SENV gdbus call --session --dest org.gnome.Shell --object-path /org/gnome/Shell/Screenshot --method org.gnome.Shell.Screenshot.Screenshot true $SHARE/$1" 2>&1 | tail -2 | tr '\n' ' ' | cut -c1-220)
     [ -s "$SHARE/$1" ] && break
     sleep 3
   done
@@ -82,8 +82,8 @@ cap() {  # $1 = frame name
     # second route: the session's own screenshot tool on the shell's Wayland
     # socket, which is what the live session uses when D-Bus refuses
     wld=$(ls /run/user/$UIDN/wayland-* 2>/dev/null | head -1 | xargs -r basename)
-    err2=$(su -s /bin/bash - "$U" -c "WAYLAND_DISPLAY=${wld:-wayland-0} XDG_RUNTIME_DIR=/run/user/$UIDN DBUS_SESSION_BUS_ADDRESS=$SESSBUS gnome-screenshot -f $SHARE/studio-$1.png" 2>&1 | tail -2 | tr '\n' ' ' | cut -c1-200)
-    err="$err | wayland=${wld:-none}: $err2"
+    err2=$(su -s /bin/bash - "$U" -c "DISPLAY=${XD:-:0} WAYLAND_DISPLAY=${wld:-wayland-0} XDG_RUNTIME_DIR=/run/user/$UIDN DBUS_SESSION_BUS_ADDRESS=$SESSBUS gnome-screenshot -f $SHARE/$1" 2>&1 | tail -2 | tr '\n' ' ' | cut -c1-200)
+    err="$err | x11=${XD:-:0} wayland=${wld:-none}: $err2"
   fi
   if [ -s "$SHARE/$1" ]; then
     log "ATHER-LAB-STUDIO $1 $(stat -c%s "$SHARE/$1") bytes"
