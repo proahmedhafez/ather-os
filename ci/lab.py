@@ -436,6 +436,8 @@ if __name__ == "__main__":
         print(f"visual pass failed: {exc}", flush=True)
     items, shots = [], set()
     for n, (video, extra) in enumerate(ATTEMPTS, 1):
+        if "studio" in extra:
+            continue            # the studio attempt always runs, below
         try:
             items, shots = lab_pass([video], extra)
         except Exception as exc:
@@ -452,6 +454,28 @@ if __name__ == "__main__":
             print(f"  attempt {n} kept the session up", flush=True)
             break
         print(f"  attempt {n} did not keep the session up: next", flush=True)
+
+    # The studio attempt runs whatever happened above. A live session is not a
+    # picture: this lab has had a shell answer on the bus for a minute and paint
+    # nothing, and the studio is the one path that photographs the shell itself.
+    import shutil
+    n = len(ATTEMPTS)
+    video, extra = ATTEMPTS[-1]
+    try:
+        s_items, s_shots = lab_pass([video], extra)
+    except Exception as exc:
+        print(f"  lab pass failed on the studio attempt: {exc}", flush=True)
+        s_items, s_shots = [], set()
+    try:
+        shutil.copy(SERIAL, os.path.join(OUT, f"serial-attempt{n}.log"))
+    except OSError:
+        pass
+    studio_ok = any(i["id"] == "desktop-studio" and i["status"] == "pass" for i in s_items)
+    if studio_ok:
+        items, shots = s_items, s_shots
+    else:
+        have = {i["id"] for i in items}
+        items = items + [i for i in s_items if i["id"] not in have]
     items = items + adopt_studio_frames()
     data = write_report(items, shots)
     sys.exit(0 if data["ok"] else 1)

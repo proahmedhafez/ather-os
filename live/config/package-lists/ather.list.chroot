@@ -17,6 +17,8 @@ gnome-shell-extension-dashtodock
 plank
 xserver-xorg
 libgl1-mesa-dri
+mesa-utils
+xserver-xorg-video-all
 xwayland
 x11-xserver-utils
 network-manager

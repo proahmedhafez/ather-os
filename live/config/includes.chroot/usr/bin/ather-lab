@@ -253,6 +253,13 @@ uj() { su -s /bin/bash - "$U" -c "$ENVV journalctl --user -b -o cat --no-pager $
 log "ATHER-LAB-DIAG shell-unit $(uj '-u org.gnome.Shell@wayland.service' | tail -25 | tr '\n' '|' | cut -c1-900)"
 log "ATHER-LAB-DIAG shell-errors $(uj '' | grep -i -E 'js error|gjs|gnome-shell|traceback|error|failed' | tail -10 | tr '\n' '|' | cut -c1-900)"
 log "ATHER-LAB-DIAG shell-proc $(ps -o pid,etime,stat,args -C gnome-shell 2>/dev/null | tr '\n' '|' | cut -c1-300)"
+# why a session that answers on the bus paints nothing: the compositor needs a
+# GL context, and X needs a window to paint into
+log "ATHER-LAB-DIAG glx $(su -s /bin/bash - "$U" -c "$ENVV glxinfo -B 2>&1 | grep -iE 'renderer|vendor|OpenGL version|direct rendering|Error' | tr '\n' '|' | cut -c1-400")"
+log "ATHER-LAB-DIAG dri $(ls /usr/lib/x86_64-linux-gnu/dri/ 2>/dev/null | tr '\n' ' ' | cut -c1-300)"
+log "ATHER-LAB-DIAG xwin $(su -s /bin/bash - "$U" -c "DISPLAY=:0 XAUTHORITY=$XA xwininfo -root -tree 2>&1 | head -12 | tr '\n' '|' | cut -c1-600")"
+log "ATHER-LAB-DIAG xdpy $(su -s /bin/bash - "$U" -c "DISPLAY=:0 XAUTHORITY=$XA xdpyinfo 2>&1 | grep -E 'dimensions|depth of root|number of screens' | tr '\n' '|' | cut -c1-200")"
+log "ATHER-LAB-DIAG xorg-log $(grep -iE 'EE|error|Using|modesetting|vesa|fbdev' /var/log/Xorg.0.log 2>/dev/null | tail -8 | tr '\n' '|' | cut -c1-500)"
 log "ATHER-LAB-DIAG locale $(locale -a 2>/dev/null | tr '\n' ' ' | cut -c1-200) gjs=$(gjs --version 2>&1 | tail -1)"
 log "ATHER-LAB-DIAG gresource $(ls /usr/share/gnome-shell/gnome-shell-theme.gresource /usr/lib/x86_64-linux-gnu/gnome-shell/*.gresource 2>/dev/null | tr '\n' ' ' | cut -c1-300)"
 log "ATHER-LAB-DIAG shell-version $(su -s /bin/bash - "$U" -c "$ENVV gdbus call --session --dest org.gnome.Shell --object-path /org/gnome/Shell --method org.freedesktop.DBus.Properties.Get org.gnome.Shell ShellVersion" 2>&1 | tail -1 | cut -c1-80)"
