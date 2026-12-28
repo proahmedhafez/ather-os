@@ -28,6 +28,14 @@ mkdir -p "$SHARE"
 mount -t 9p -o trans=virtio,version=9p2000.L athershots "$SHARE" 2>/dev/null || true
 chmod 777 "$SHARE" 2>/dev/null || true
 shot() { mark "$1"; }
+# a screenshot taken from inside the session by the shell itself, so the frame
+# the pipeline judges can be compared with the frame the guest really shows
+inshot() {
+  out=$(su -s /bin/bash - "$U" -c "$ENVV gdbus call --session --dest org.gnome.Shell.Screenshot \
+    --object-path /org/gnome/Shell/Screenshot \
+    --method org.gnome.Shell.Screenshot.Screenshot true $SHARE/$1" 2>&1 | tail -1 | cut -c1-200)
+  log "ATHER-LAB-DIAG inshot $1 => $out"
+}
 
 
 # install mode: prove the installer end to end on the throwaway disk
@@ -68,20 +76,34 @@ if [ "$ok" != pass ]; then
   systemctl poweroff -f
   exit 0
 fi
+# what the session actually is: type, who owns it, which VT the screen shows,
+# and whether the shell's own window is on screen at all
+sid=$(loginctl list-sessions --no-legend 2>/dev/null | awk -v u="$U" '$3==u{print $1; exit}')
+sess=$(loginctl show-session "$sid" -p Type -p Active -p State -p Display -p Remote 2>/dev/null | tr '\n' ' ')
+log "ATHER-LAB-DIAG session ${sess:-none} vt=$(fgconsole 2>/dev/null) seats=$(loginctl list-seats --no-legend 2>/dev/null | wc -l)"
+log "ATHER-LAB-DIAG procs shell=$(pgrep -c -x gnome-shell) mutter=$(pgrep -c -x mutter) Xorg=$(pgrep -c -x Xorg) Xwayland=$(pgrep -c -x Xwayland) session=$(pgrep -c -x gnome-session-b) plank=$(pgrep -c -x plank) gdm=$(pgrep -c -x gdm)"
+log "ATHER-LAB-DIAG gdm-tail $(journalctl -b -u gdm3 --no-pager 2>/dev/null | tail -6 | tr '\n' '|' | cut -c1-500)"
+log "ATHER-LAB-DIAG shell-journal $(journalctl -b -o cat --no-pager 2>/dev/null | grep -i -E 'gnome-shell|mutter|JS ERROR|Unhandled|Gjs|failed to' | tail -8 | tr '\n' '|' | cut -c1-700)"
+log "ATHER-LAB-DIAG shell-version $(su -s /bin/bash - "$U" -c "$ENVV gdbus call --session --dest org.gnome.Shell --object-path /org/gnome/Shell --method org.freedesktop.DBus.Properties.Get org.gnome.Shell ShellVersion" 2>&1 | tail -1 | cut -c1-80)"
+log "ATHER-LAB-DIAG user-journal $(su -s /bin/bash - "$U" -c "$ENVV journalctl --user -b -o cat --no-pager" 2>/dev/null | tail -6 | tr '\n' '|' | cut -c1-600)"
 sleep 12
 
 # 1b. the dock: show it for the desktop proof, then prove autohide hides it
-gset() { su -s /bin/bash - "$U" -c "$ENVV gsettings set org.gnome.shell.extensions.dash-to-dock $1 $2" >/dev/null 2>&1; }
-gset autohide false
-gset intellihide false
-sleep 5
+plank_cfg() {  # $1 = HideMode value
+  su -s /bin/bash - "$U" -c "sed -i 's/^HideMode=.*/HideMode=$1/' /etc/xdg/plank/dock1/settings" >/dev/null 2>&1
+  pkill -x plank >/dev/null 2>&1; sleep 1
+  su -s /bin/bash - "$U" -c "$ENVV plank >/dev/null 2>&1 &" >/dev/null 2>&1
+  sleep 6
+}
+plank_cfg 0
+item plank-running "$(pgrep -x plank >/dev/null && echo pass || echo fail)" "plank pid=$(pgrep -x plank | head -1)"
+sleep 4
 shot 10-desktop-dock
-sleep 10
-gset autohide true
-gset intellihide true
-sleep 5
+inshot 10-desktop-dock-insession.png
+plank_cfg 1
 shot 11-desktop-autohide
-sleep 8
+inshot 11-desktop-autohide-insession.png
+sleep 4
 
 # 2. language and text direction together: a passing locale with an LTR UI is
 #    exactly the failure this check exists to catch, so it is one item

@@ -77,7 +77,8 @@ jobs:
       - name: Test lab — boot, screenshot, run the checklist
         id: lab
         run: |
-          python3 ci/lab.py "build/Ather-OS-${VERSION}-amd64.iso" ci-out
+          set -o pipefail
+          python3 ci/lab.py "build/Ather-OS-${VERSION}-amd64.iso" ci-out 2>&1 | tee ci-out/lab.log
           cat ci-out/report.md >> "$GITHUB_STEP_SUMMARY" || true
 
       - name: Checklist gate
@@ -90,7 +91,7 @@ jobs:
           echo "all required checks passed"
 
       - name: Installer test — guard, real install, non-destructive default
-        if: hashFiles('ci/install-test.py') != ''
+        if: always() && hashFiles('ci/install-test.py') != ''
         run: |
           python3 ci/install-test.py "build/Ather-OS-${VERSION}-amd64.iso" ci-out/install
           echo "### Installer cases" >> "$GITHUB_STEP_SUMMARY"
@@ -119,6 +120,7 @@ jobs:
             ci-out/serial.log
             ci-out/qemu-lab.log
             ci-out/qemu-visual.log
+            ci-out/lab.log
           if-no-files-found: ignore
           retention-days: 14
 
