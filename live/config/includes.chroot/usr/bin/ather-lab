@@ -19,7 +19,13 @@ export XAUTHORITY="$XA"
 BUS="unix:path=/run/user/$UIDN/bus"
 WAY=$(ls /run/user/$UIDN/wayland-* 2>/dev/null | head -1 | xargs -r basename)
 [ -n "$WAY" ] || WAY=wayland-0
-ENVV="WAYLAND_DISPLAY=$WAY DBUS_SESSION_BUS_ADDRESS=$BUS XDG_RUNTIME_DIR=/run/user/$UIDN"
+STYPE=$(loginctl show-session $(loginctl list-sessions --no-legend 2>/dev/null | awk -v u="$U" '$3==u{print $1; exit}') -p Type 2>/dev/null | cut -d= -f2)
+if [ "$STYPE" = "x11" ]; then
+  ENVV="DISPLAY=:0 XAUTHORITY=$XA GDK_BACKEND=x11 DBUS_SESSION_BUS_ADDRESS=$BUS XDG_RUNTIME_DIR=/run/user/$UIDN"
+else
+  ENVV="WAYLAND_DISPLAY=$WAY DBUS_SESSION_BUS_ADDRESS=$BUS XDG_RUNTIME_DIR=/run/user/$UIDN"
+fi
+log "ATHER-LAB-DIAG env session=$STYPE wayland=${WAY:-none} xauth=${XA:-none}"
 run_user() { su -s /bin/bash - "$U" -c "$ENVV $1" >/dev/null 2>&1 & }
 # screenshots come from inside the session (grim on the Wayland socket) and
 # land in a 9p share the host reads, so what we judge is what the user sees
@@ -35,7 +41,10 @@ inshot() {
   out=$(su -s /bin/bash - "$U" -c "$ENVV gdbus call --session --dest org.gnome.Shell.Screenshot \
     --object-path /org/gnome/Shell/Screenshot \
     --method org.gnome.Shell.Screenshot.Screenshot true $SHARE/$1" 2>&1 | tail -1 | cut -c1-200)
-  [ -s "$SHARE/$1" ] || su -s /bin/bash - "$U" -c "$ENVV gnome-screenshot -f $SHARE/$1" >/dev/null 2>&1
+  if [ ! -s "$SHARE/$1" ]; then
+    out2=$(su -s /bin/bash - "$U" -c "$ENVV gnome-screenshot -f $SHARE/$1" 2>&1 | tail -2 | tr '\n' ' ' | cut -c1-200)
+    log "ATHER-LAB-DIAG inshot-fallback $1 => ${out2:-no output}"
+  fi
   if [ -s "$SHARE/$1" ]; then made="$(stat -c%s "$SHARE/$1") bytes"; else made="NOT WRITTEN"; fi
   log "ATHER-LAB-DIAG inshot $1 => $made (share $(mountpoint -q "$SHARE" && echo mounted || echo not-mounted), reply $out)"
 }
@@ -49,9 +58,21 @@ if grep -q 'ather.lab=install' /proc/cmdline; then
   MODE=$(sed -n 's/.*ather\.mode=\([^ ]*\).*/\1/p' /proc/cmdline)
   CONF=$(sed -n 's/.*ather\.confirm=\([^ ]*\).*/\1/p' /proc/cmdline)
   log "ATHER-LAB-START install disk=$DISK mode=${MODE:-<default>} confirm=${CONF:-<none>}"
-  /usr/bin/ather-installer --auto "{\"disk\":\"$DISK\",\"confirm\":\"$CONF\",\"mode\":\"$MODE\",\"user\":\"ahmed\",\"password\":\"ather\",\"hostname\":\"ather-ahmed\",\"lang\":\"ar\"}" >/tmp/install-run.log 2>&1
-  rc=$?
-  while read -r line; do log "$line"; done < /tmp/install-run.log
+  : > /tmp/install-run.log
+  /usr/bin/ather-installer --auto "{\"disk\":\"$DISK\",\"confirm\":\"$CONF\",\"mode\":\"$MODE\",\"user\":\"ahmed\",\"password\":\"ather\",\"hostname\":\"ather-ahmed\",\"lang\":\"ar\"}" >/tmp/install-run.log 2>&1 &
+  ipid=$!
+  # forward the installer's own output while it runs: if it hangs, the last
+  # line says where, instead of the lab waiting 30 minutes in silence
+  sent=0
+  while kill -0 "$ipid" 2>/dev/null; do
+    now=$(wc -l < /tmp/install-run.log 2>/dev/null || echo 0)
+    if [ "$now" -gt "$sent" ]; then
+      tail -n +$((sent + 1)) /tmp/install-run.log | while read -r line; do log "$line"; done
+      sent=$now
+    fi
+    sleep 5
+  done
+  wait "$ipid"; rc=$?
   log "ATHER-INSTALL-DONE rc=$rc"
   sleep 3
   systemctl poweroff -f
@@ -203,8 +224,9 @@ sleep 12
 plank_cfg() {  # $1 = HideMode value
   su -s /bin/bash - "$U" -c "sed -i 's/^HideMode=.*/HideMode=$1/' /etc/xdg/plank/dock1/settings" >/dev/null 2>&1
   pkill -x plank >/dev/null 2>&1; sleep 1
-  su -s /bin/bash - "$U" -c "$ENVV plank >/dev/null 2>&1 &" >/dev/null 2>&1
+  su -s /bin/bash - "$U" -c "$ENVV setsid nohup plank >/tmp/plank.log 2>&1 </dev/null &" >/dev/null 2>&1
   sleep 6
+  log "ATHER-LAB-DIAG plank $(pgrep -x plank | head -1) log $(tail -2 /tmp/plank.log 2>/dev/null | tr '\n' ' ' | cut -c1-160)"
 }
 plank_cfg 0
 item plank-running "$(pgrep -x plank >/dev/null && echo pass || echo fail)" "plank pid=$(pgrep -x plank | head -1)"
@@ -241,6 +263,7 @@ run_user "nohup ather-store >/tmp/store.log 2>&1 &"
 sleep 6
 if pgrep -u "$U" -f 'ather-store' >/dev/null; then item store-opens pass "ather-store running"; else item store-opens fail "$(tail -3 /tmp/store.log 2>/dev/null | tr '\n' ' ')"; fi
 shot 20-store
+inshot 20-store-insession.png
 sleep 10
 pkill -f ather-store 2>/dev/null
 sleep 2
@@ -250,6 +273,7 @@ run_user "nohup gnome-control-center >/dev/null 2>&1 &"
 sleep 5
 pgrep -u "$U" -f gnome-control-center >/dev/null && item settings pass "gnome-control-center running" || item settings fail "did not start"
 shot 30-settings
+inshot 30-settings-insession.png
 sleep 10
 pkill -f gnome-control-center 2>/dev/null
 sleep 2
@@ -260,6 +284,7 @@ run_user "nohup nautilus >/dev/null 2>&1 &"
 for i in $(seq 1 20); do pgrep -u "$U" -f nautilus >/dev/null && break; sleep 3; done
 pgrep -u "$U" -f nautilus >/dev/null && item files pass "nautilus running" || item files fail "did not start after 60s"
 shot 40-files
+inshot 40-files-insession.png
 sleep 8
 pkill -f nautilus 2>/dev/null
 sleep 2

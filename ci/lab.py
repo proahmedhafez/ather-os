@@ -243,14 +243,21 @@ def lab_pass(videos=None, extra=""):
 
 
 def adopt_studio_frames():
-    """The studio attempt captures the desktop from inside a headless X server.
-    Where such a frame exists and shows more than the scanout frame, it is the
-    one that goes in the report, and the report says where it came from."""
+    """Frames captured inside the guest — by the studio's headless session, or
+    by the running session's own screenshot tools — are the ones that show what
+    the user sees. Where such a frame exists and shows more than the display
+    scanout frame, it goes in the report and the report says where it came from."""
     items = []
+    candidates = []
     for name in os.listdir(SHOTS):
-        if not name.startswith("studio-") or not name.endswith(".png"):
+        if not name.endswith(".png"):
             continue
-        target = name[len("studio-"):]
+        if name.startswith("studio-"):
+            candidates.append((name, name[len("studio-"):], "the headless studio session"))
+        elif name.endswith("-insession.png"):
+            candidates.append((name, name[:-len("-insession.png")] + ".png",
+                               "the running session's own screenshot"))
+    for name, target, where in candidates:
         src = os.path.join(SHOTS, name)
         dst = os.path.join(SHOTS, target)
         try:
@@ -265,7 +272,7 @@ def adopt_studio_frames():
                 import shutil
                 shutil.copy(src, dst)
                 items.append({"id": f"frame-source-{target[:-4]}", "status": "pass",
-                              "detail": f"captured inside the session (Xvfb): {acols} colours "
+                              "detail": f"captured from {where}: {acols} colours "
                                         f"against {bcols} from the display scanout"})
         except Exception as exc:
             items.append({"id": f"frame-source-{target[:-4]}", "status": "fail",
