@@ -19,7 +19,7 @@ BASE = f"{HERE}/bootmenu.png"
 W, H = 1280, 800
 
 ENTRIES = ["التشغيل العادي", "التشغيل الآمن", "أدوات إضافية"]
-HINT = "اضغط Enter للتشغيل"
+HINT = "اختار بالأسهم واضغط Enter للتشغيل"
 COPYRIGHT = "© Ahmed Abdelhafez"
 
 # Composition, measured rather than eyeballed. The lockup is part of the
@@ -124,11 +124,14 @@ def compose(selected=None):
         x = (W - (b[2] - b[0])) // 2 - b[0]
         y = top - b[1]
         if selected == i:
-            band_top = top - 16
-            band_h = (b[3] - b[1]) + 32
-            d.rounded_rectangle((W // 2 - 300, band_top, W // 2 + 300, band_top + band_h),
-                                radius=14, fill=(255, 255, 255, 14),
-                                outline=(255, 255, 255, 26), width=1)
+            # one geometry for every row: 54px tall around the text's ink,
+            # 280 wide, no outline. Only the fill changes between rows, so the
+            # screen reads as a list with one row lit rather than a button.
+            ink_mid = top + (b[3] - b[1]) / 2
+            band_h = 54
+            band_top = int(round(ink_mid - band_h / 2))
+            d.rounded_rectangle((W // 2 - 140, band_top, W // 2 + 140, band_top + band_h),
+                                radius=12, fill=(255, 255, 255, 18))
             d.text((x, y), text, font=entry_font, fill=(238, 238, 244))
         else:
             d.text((x, y), text, font=entry_font, fill=ENTRY_COLOUR)

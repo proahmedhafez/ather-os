@@ -30,7 +30,7 @@ menu color sel		* #00000000 #00000000 none
 menu color hotsel	1;7;37;40 #00000000 #00000000 none
 menu color tabmsg	* #8a8a98ff #00000000 none
 menu color help		37;40 #8a8a98ff #00000000 none
-menu color timeout	* #00000000 #00000000 none
+menu color timeout	* #8a8a98ff #00000000 none
 menu vshift 0
 menu rows 3
 menu helpmsgrow 0
@@ -38,7 +38,7 @@ menu cmdlinerow 0
 menu tabmsg
 menu notabmsg
 menu timeoutrow 47
-menu timeoutmsg  
+menu timeoutmsg  %d
 STD
 sed -i 's/^menu title.*/menu title/' "$SYSL/menu.cfg" 2>/dev/null || true
 for f in "$SYSL"/live.cfg "$SYSL"/menu.cfg "$SYSL"/stdmenu.cfg; do
@@ -77,7 +77,9 @@ fi
 for main in "$SYSL/syslinux.cfg" "$SYSL/isolinux.cfg"; do
   [ -f "$main" ] || continue
   sed -i '/^timeout/d; /^prompt/d' "$main"
-  printf '\ntimeout 30\nprompt 0\n' >> "$main"
+  # syslinux counts timeout in tenths of a second: 100 is ten seconds, which is
+  # enough to read three Arabic lines and choose. 30 was three seconds.
+  printf '\ntimeout 100\nprompt 0\n' >> "$main"
   echo "ather-bootmenu: patched $main"
 done
 ls -la "$SYSL" | head -20
@@ -88,7 +90,7 @@ for g in boot/grub ./boot/grub ./grub grub; do
 done
 if [ -n "$GRUB" ]; then
   [ -f @BRAND@/bootmenu.png ] && cp @BRAND@/bootmenu.png "$GRUB/ather.png"
-  sed -i 's/^set timeout=.*/set timeout=3/' "$GRUB/grub.cfg" 2>/dev/null || true
+  sed -i 's/^set timeout=.*/set timeout=10/' "$GRUB/grub.cfg" 2>/dev/null || true
   sed -i 's/^\([[:space:]]*menuentry "[^"]*"\)/menuentry " "/' "$GRUB/grub.cfg" 2>/dev/null || true
   sed -i 's/Debian GNU\/Linux/Ather OS/g' "$GRUB/grub.cfg" 2>/dev/null || true
   echo "ather-bootmenu: patched grub"
