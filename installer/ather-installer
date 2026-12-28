@@ -1,0 +1,615 @@
+#!/usr/bin/python3
+# Ather OS installer — GTK4/libadwaita, Arabic RTL.
+# Six steps: الترحيب واللغة / القرص والتقسيم / حساب المستخدم / الملخص / التثبيت / تم
+import os
+import re
+import sys
+import subprocess
+import threading
+
+import gi
+
+gi.require_version("Gtk", "4.0")
+gi.require_version("Adw", "1")
+from gi.repository import Adw, GLib, Gdk, Gtk  # noqa: E402
+
+TARGET = "/target"
+STEPS = ["الترحيب واللغة", "القرص والتقسيم", "حساب المستخدم", "الملخص", "التثبيت", "تم"]
+AR_DIGITS = str.maketrans("0123456789", "٠١٢٣٤٥٦٧٨٩")
+
+CSS = b"""
+window, .ather-bg { background-color: #07070c; }
+.ather-card { background-color: rgba(24,24,32,0.92); border-radius: 22px;
+              border: 1px solid rgba(255,255,255,0.07); padding: 30px 34px; }
+.ather-title { font-size: 30px; font-weight: 700; }
+.ather-sub { font-size: 15px; color: #9a9aa8; }
+.ather-note { font-size: 13px; color: #8a8a98; }
+.ather-hr { background-color: rgba(255,255,255,0.08); min-height: 1px; }
+.ather-rail-title { font-size: 12px; color: #7d7d8c; letter-spacing: 1px; }
+.ather-step { padding: 12px 16px; border-radius: 12px; color: #7d7d8c; }
+.ather-step-active { background-color: rgba(255,255,255,0.10); color: #f2f2f7; font-weight: 700;
+                     border-right: 3px solid #ffffff; border-top-right-radius: 2px;
+                     border-bottom-right-radius: 2px; }
+.ather-primary { background-color: #f2f2f7; color: #101018; border-radius: 999px;
+                 padding: 10px 26px; font-weight: 700; }
+.ather-secondary { background-color: transparent; color: #e6e6ef; border-radius: 999px;
+                   border: 1px solid rgba(255,255,255,0.28); padding: 10px 26px; }
+.ather-option { background-color: rgba(255,255,255,0.03); border-radius: 12px; padding: 14px 18px; }
+.ather-option-title { font-size: 16px; font-weight: 700; }
+.ather-option-sub { font-size: 13px; color: #9a9aa8; }
+.ather-summary-key { color: #9a9aa8; font-size: 13px; }
+.ather-summary-val { font-size: 16px; font-weight: 700; }
+progressbar trough { min-height: 6px; border-radius: 3px; }
+progressbar progress { min-height: 6px; border-radius: 3px; background-color: #f2f2f7; }
+"""
+
+
+LRI, PDI = "\u2066", "\u2069"
+
+
+def iso(text):
+    """Wrap a number in LTR isolation so bidi cannot reorder its digits."""
+    return f"{LRI}{text}{PDI}"
+
+
+def ar(n):
+    return iso(str(n).translate(AR_DIGITS))
+
+
+def sh(cmd, check=True, timeout=3600):
+    p = subprocess.run(cmd, shell=isinstance(cmd, str), capture_output=True, text=True, timeout=timeout)
+    if check and p.returncode != 0:
+        raise RuntimeError(f"{cmd}\n{p.stdout[-400:]}\n{p.stderr[-400:]}")
+    return p
+
+
+def sudo(cmd, **kw):
+    return sh(["sudo", "-n", "sh", "-c", cmd], **kw)
+
+
+def human(size):
+    for unit in ("بايت", "كيلو", "ميجا", "جيجا", "تيرا"):
+        if size < 1024 or unit == "تيرا":
+            return f"{ar(round(size))} {unit}"
+        size /= 1024
+
+
+def list_disks():
+    out = sh(["lsblk", "-J", "-b", "-o", "NAME,SIZE,TYPE,MODEL,TRAN,ROTA,MOUNTPOINTS"]).stdout
+    import json
+    data = json.loads(out or "{}")
+    live = live_device()
+    disks = []
+    for d in data.get("blockdevices", []):
+        if d.get("type") != "disk":
+            continue
+        name = d["name"]
+        if live and name and live.endswith(name):
+            continue
+        model = (d.get("model") or "").strip()
+        kind = "SSD" if str(d.get("rota")) == "0" else "HDD"
+        label = f"{human(int(d['size']))} {kind}" + (f" — {model}" if model else "")
+        disks.append({"dev": f"/dev/{name}", "label": label, "size": int(d["size"])})
+    return disks
+
+
+def live_device():
+    try:
+        src = sh(["findmnt", "-no", "SOURCE", "/run/live/medium"], check=False).stdout.strip()
+        if src:
+            base = re.sub(r"\[.*\]$", "", src)
+            name = os.path.basename(base)
+            return re.sub(r"p?\d+$", "", name)
+    except Exception:
+        pass
+    return ""
+
+
+def free_space(disk):
+    out = sh(["parted", "-s", disk, "unit", "MiB", "print", "free"], check=False).stdout
+    best = 0
+    for line in out.splitlines():
+        m = re.match(r"\s*(\d+\.?\d*)\s+(\d+\.?\d*)\s+(\d+\.?\d*)\s+free", line)
+        if m:
+            best = max(best, float(m.group(3)))
+    return int(best)
+
+
+def existing_efi(disk):
+    out = sh(["sgdisk", "-p", disk], check=False).stdout
+    for line in out.splitlines():
+        if "EF00" in line or "C12A7328" in line.upper():
+            m = re.search(r"^\s*(\d+)", line)
+            if m:
+                return f"{disk}{'p' if disk[-1].isdigit() else ''}{m.group(1)}"
+    return ""
+
+
+def run_install(cfg, progress):
+    """cfg: disk, mode (wipe|alongside|manual), root_part, user, password, hostname, lang"""
+    disk, mode = cfg["disk"], cfg["mode"]
+    # the guard lives in the backend, not only in the window: nothing may
+    # touch the disk unless the wipe was confirmed by typing the disk's name
+    if mode == "wipe" and (cfg.get("confirm") or "").strip() != disk:
+        raise RuntimeError("التأكيد مش مطابق لاسم القرص — مفيش حاجة اتغيرت")
+    progress("بيتجهّز", 2)
+    sudo(f"swapoff -a || true")
+    for m in sh(["findmnt", "-Rno", "TARGET", disk], check=False).stdout.split():
+        sudo(f"umount -R {m} || true")
+
+    suffix = "p" if disk[-1].isdigit() else ""
+    if mode == "wipe":
+        progress("بيقسم القرص", 6)
+        sudo(f"sgdisk --zap-all {disk}")
+        sudo(f"sgdisk -n1:0:+512M -t1:ef00 -n2:0:+2M -t2:ef02 -n3:0:0 -t3:8300 {disk}")
+        esp, root = f"{disk}{suffix}1", f"{disk}{suffix}3"
+    elif mode == "alongside":
+        progress("بيحجز مكان جنب النظام", 6)
+        esp = existing_efi(disk)
+        if not esp:
+            raise RuntimeError("مفيش قسم EFI على القرص دا")
+        free = free_space(disk)
+        if free < 20 * 1024:
+            raise RuntimeError("مفيش مساحة فاضية كفاية (محتاج ٢٠ جيجا على الأقل)")
+        start = None
+        out = sh(["parted", "-s", disk, "unit", "MiB", "print", "free"], check=False).stdout
+        for line in out.splitlines():
+            m = re.match(r"\s*(\d+\.?\d*)\s+(\d+\.?\d*)\s+(\d+\.?\d*)\s+free", line)
+            if m and float(m.group(3)) >= 20480:
+                start = m.group(1)
+        sudo(f"parted -s {disk} mkpart primary ext4 {start}MiB 100%")
+        sudo("partprobe " + disk)
+        num = sh(["sgdisk", "-p", disk]).stdout
+        parts = sorted(int(x) for x in re.findall(r"^\s*(\d+)\s+\d+", num, re.M))
+        root = f"{disk}{suffix}{max(parts)}"
+    else:  # manual
+        esp, root = cfg["efi"], cfg["root_part"]
+
+    progress("بيفرمت الأقسام", 10)
+    sudo(f"mkfs.ext4 -F -L ATHER {root}")
+    if not cfg.get("keep_efi"):
+        sudo(f"mkfs.vfat -F32 -n ATHER_EFI {esp}")
+
+    sudo(f"mkdir -p {TARGET}")
+    sudo(f"mount {root} {TARGET}")
+    sudo(f"mkdir -p {TARGET}/boot/efi")
+    sudo(f"mount {esp} {TARGET}/boot/efi")
+
+    progress("بينسخ الملفات", 16)
+    squash = "/run/live/rootfs/filesystem.squashfs"
+    p = subprocess.Popen(["sudo", "-n", "unsquashfs", "-f", "-d", TARGET, squash],
+                         stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    total, done = 1, 0
+    for line in p.stdout:
+        m = re.search(r"file (\d+) of (\d+)", line)
+        if m:
+            done, total = int(m.group(1)), int(m.group(2))
+            progress("بينسخ الملفات", 16 + int(60 * done / max(total, 1)), f"{ar(done)} من {ar(total)} ملف")
+    if p.wait() != 0:
+        raise RuntimeError("فشل نسخ ملفات النظام")
+
+    progress("بيظبط الإقلاع", 80)
+    for d in ("dev", "proc", "sys", "run"):
+        sudo(f"mount --bind /{d} {TARGET}/{d}")
+    uuid_root = sh(["blkid", "-s", "UUID", "-o", "value", root]).stdout.strip()
+    uuid_esp = sh(["blkid", "-s", "UUID", "-o", "value", esp]).stdout.strip()
+    fstab = (f"UUID={uuid_root} / ext4 defaults,noatime 0 1\n"
+             f"UUID={uuid_esp} /boot/efi vfat umask=0077 0 1\n")
+    with open("/tmp/ather-fstab", "w") as f:
+        f.write(fstab)
+    sudo(f"install -m 644 /tmp/ather-fstab {TARGET}/etc/fstab")
+
+    host = cfg["hostname"] or "ather"
+    user = cfg["user"] or "ahmed"
+    script = f"""
+set -e
+echo {host} > /etc/hostname
+printf '127.0.0.1 localhost\\n127.0.1.1 {host}\\n' > /etc/hosts
+useradd -m -s /bin/bash -G sudo,audio,video,cdrom,plugdev,netdev,lp,dip {user} || true
+echo '{user}:{cfg["password"]}' | chpasswd
+printf '{user} ALL=(ALL:ALL) ALL\\n' > /etc/sudoers.d/90-{user}
+chmod 440 /etc/sudoers.d/90-{user}
+printf 'LANG=ar_EG.UTF-8\\n' > /etc/default/locale
+cp /etc/default/locale /etc/locale.conf
+ln -sf /usr/share/zoneinfo/Africa/Cairo /etc/localtime
+systemctl enable gdm3 NetworkManager ather-lab.service 2>/dev/null || true
+grub-install --target=x86_64-efi --efi-directory=/boot/efi --bootloader-id=Ather --recheck
+grub-install --target=i386-pc --recheck {disk} || true
+sed -i 's/^GRUB_CMDLINE_LINUX_DEFAULT=.*/GRUB_CMDLINE_LINUX_DEFAULT="quiet splash console=ttyS0,115200n8"/' /etc/default/grub
+sed -i 's/^GRUB_TIMEOUT=.*/GRUB_TIMEOUT=3/' /etc/default/grub
+update-grub
+update-initramfs -u -k all
+"""
+    p = subprocess.run(["sudo", "-n", "chroot", TARGET, "bash", "-c", script],
+                       capture_output=True, text=True)
+    if p.returncode != 0:
+        raise RuntimeError("فشل إعداد النظام: " + (p.stderr or p.stdout)[-300:])
+
+    progress("بينضّف", 95)
+    for d in ("run", "sys", "proc", "dev"):
+        sudo(f"umount -R {TARGET}/{d} || true")
+    sudo(f"umount -R {TARGET} || true")
+    sudo("sync")
+    progress("خلص", 100)
+
+
+# --------------------------------------------------------------------------- ui
+class Installer(Adw.Application):
+    def __init__(self):
+        super().__init__(application_id="os.ather.Installer", flags=0)
+        Gtk.Widget.set_default_direction(Gtk.TextDirection.RTL)
+        self.step = 0
+        self.cfg = {"mode": "alongside", "lang": "ar", "keep_efi": False}
+        self.disks = []
+
+    def do_activate(self):
+        prov = Gtk.CssProvider()
+        prov.load_from_data(CSS)
+        Gtk.StyleContext.add_provider_for_display(
+            Gdk.Display.get_default(), prov, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+
+        self.win = Adw.ApplicationWindow(application=self, title="التثبيت")
+        self.win.set_default_size(1280, 800)
+        header = Adw.HeaderBar()
+        lockup = Gtk.Label(label="(•) أثر")
+        lockup.add_css_class("ather-title")
+        header.pack_start(lockup)
+        header.set_title_widget(Gtk.Label(label="التثبيت"))
+        self.win.set_titlebar(header)
+
+        bg = Gtk.Overlay()
+        pic = Gtk.Picture.new_for_filename("/usr/share/backgrounds/ather/galaxy.png")
+        pic.set_content_fit(Gtk.ContentFit.COVER)
+        bg.set_child(pic)
+
+        row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=18)
+        for side in ("top", "bottom", "start", "end"):
+            getattr(row, f"set_margin_{side}")(22)
+        bg.add_overlay(row)
+
+        self.card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14)
+        self.card.add_css_class("ather-card")
+        self.card.set_hexpand(True)
+        row.append(self.card)
+
+        rail_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        rail_box.set_size_request(250, -1)
+        rail_box.set_valign(Gtk.Align.CENTER)
+        t = Gtk.Label(label="الخطوات", xalign=1.0)
+        t.add_css_class("ather-rail-title")
+        rail_box.append(t)
+        self.rail = []
+        for i, name in enumerate(STEPS):
+            lbl = Gtk.Label(label=f"{ar(i + 1)}   {name}", xalign=1.0)
+            lbl.add_css_class("ather-step")
+            rail_box.append(lbl)
+            self.rail.append(lbl)
+        row.append(rail_box)
+
+        self.win.set_content(bg)
+        self.win.present()
+        self.render()
+
+    # ---------------- shell of a step ----------------
+    def clear(self):
+        child = self.card.get_first_child()
+        while child is not None:
+            nxt = child.get_next_sibling()
+            self.card.remove(child)
+            child = nxt
+
+    def head(self, title, sub=None):
+        t = Gtk.Label(label=title, xalign=1.0)
+        t.add_css_class("ather-title")
+        self.card.append(t)
+        if sub:
+            s = Gtk.Label(label=sub, xalign=1.0, wrap=True)
+            s.add_css_class("ather-sub")
+            self.card.append(s)
+        hr = Gtk.Box()
+        hr.add_css_class("ather-hr")
+        self.card.append(hr)
+
+    def footer(self, primary="التالي", primary_cb=None, secondary="رجوع", secondary_cb=None,
+               note=None, primary_icon="go-next-symbolic"):
+        spacer = Gtk.Box()
+        spacer.set_vexpand(True)
+        self.card.append(spacer)
+        hr = Gtk.Box()
+        hr.add_css_class("ather-hr")
+        self.card.append(hr)
+        if note:
+            n = Gtk.Label(label=note, xalign=1.0)
+            n.add_css_class("ather-note")
+            self.card.append(n)
+        bar = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+        p = Gtk.Button()
+        p.add_css_class("ather-primary")
+        pb = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        pb.append(Gtk.Image.new_from_icon_name(primary_icon))
+        pb.append(Gtk.Label(label=primary))
+        p.set_child(pb)
+        p.connect("clicked", lambda *_: (primary_cb or self.next)())
+        bar.append(p)
+        if secondary:
+            s = Gtk.Button(label=secondary)
+            s.add_css_class("ather-secondary")
+            s.connect("clicked", lambda *_: (secondary_cb or self.prev)())
+            bar.append(s)
+        self.card.append(bar)
+
+    def option(self, title, sub, group, value, on_select, active=False):
+        b = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+        b.add_css_class("ather-option")
+        txt = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        txt.set_hexpand(True)
+        tl = Gtk.Label(label=title, xalign=1.0)
+        tl.add_css_class("ather-option-title")
+        txt.append(tl)
+        sl = Gtk.Label(label=sub, xalign=1.0)
+        sl.add_css_class("ather-option-sub")
+        txt.append(sl)
+        b.append(txt)
+        r = Gtk.CheckButton()
+        r.set_group(group)
+        r.set_active(active)
+        r.connect("toggled", lambda w: w.get_active() and on_select(value))
+        b.append(r)
+        return b, r
+
+    # ---------------- steps ----------------
+    def render(self):
+        self.clear()
+        for i, lbl in enumerate(self.rail):
+            lbl.remove_css_class("ather-step-active")
+            if i == self.step:
+                lbl.add_css_class("ather-step-active")
+        getattr(self, f"step_{self.step}")()
+
+    def next(self):
+        self.step = min(self.step + 1, len(STEPS) - 1)
+        self.render()
+
+    def prev(self):
+        self.step = max(self.step - 1, 0)
+        self.render()
+
+    def step_0(self):
+        self.head("أهلًا بك في أثر", "اختار لغة التثبيت. تقدر تغيّرها بعدين من الإعدادات.")
+        group = None
+        for code, title, sub in (("ar", "العربية", "لوحة المفاتيح: عربي (مصر)"),
+                                 ("en", "English", "Keyboard: English (US)")):
+            box, radio = self.option(title, sub, group, code,
+                                     lambda v: self.cfg.update(lang=v), active=(code == "ar"))
+            group = group or radio
+            self.card.append(box)
+        self.footer(note="النظام بيشتغل على أجهزة ٦٤ بت بذاكرة ٤ جيجا أو أكثر")
+
+    def step_1(self):
+        self.head("فين تثبّت أثر؟", "التثبيت هيمسح كل حاجة على القرص المختار. اتأكد إن مفيش ملفات مهمة عليه.")
+        self.disks = list_disks()
+        group = None
+        for d in self.disks:
+            box, radio = self.option(d["label"], d["dev"], group, d["dev"],
+                                     lambda v: self.cfg.update(disk=v),
+                                     active=(d["dev"] == self.cfg.get("disk")))
+            group = group or radio
+            self.card.append(box)
+            self.cfg.setdefault("disk", d["dev"])
+        mode_title = Gtk.Label(label="طريقة التقسيم", xalign=1.0)
+        mode_title.add_css_class("ather-option-title")
+        self.card.append(mode_title)
+        mgroup = None
+        for key, title, sub in (("alongside", "ثبّت جنب نظام موجود", "هيفضّلك تختار نظام عند التشغيل"),
+                                ("manual", "تقسيم يدوي", "للناس اللي عارفه هي عاملة إيه"),
+                                ("wipe", "امسح القرص بالكامل", "الأسرع — بس هيمسح كل حاجة عليه")):
+            box, radio = self.option(title, sub, mgroup, key,
+                                     lambda v: (self.cfg.update(mode=v), self.render()),
+                                     active=(key == self.cfg.get("mode")))
+            mgroup = mgroup or radio
+            self.card.append(box)
+        self.error = Gtk.Label(label="", xalign=1.0, wrap=True)
+        self.error.add_css_class("ather-option-sub")
+        self._confirm = None
+        if self.cfg.get("mode") == "wipe":
+            warn = Gtk.Label(
+                label=f"هتمسح كل حاجة على {self.cfg.get('disk', '')}. عشان تأكيد، اكتب اسم القرص بالظبط:",
+                xalign=1.0, wrap=True)
+            warn.add_css_class("ather-option-sub")
+            self.card.append(warn)
+            self._confirm = Gtk.Entry()
+            self._confirm.set_placeholder_text(self.cfg.get("disk", ""))
+            self.card.append(self._confirm)
+        elif self.cfg.get("mode") == "manual":
+            self.card.append(self._manual_pickers())
+        self.card.append(self.error)
+        self.footer(primary_cb=self.guard_next,
+                    note="الافتراضي هو التثبيت جنب نظام موجود — المسح الكامل مش هيحصل غير بعد ما تكتب اسم القرص")
+
+    def _manual_pickers(self):
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        disk = self.cfg.get("disk", "")
+        out = sh(["lsblk", "-J", "-b", "-o", "NAME,SIZE,TYPE,FSTYPE,PARTTYPENAME", disk],
+                 check=False).stdout
+        import json
+        parts = []
+        try:
+            for d in json.loads(out or "{}").get("blockdevices", []):
+                for c in d.get("children", []) or []:
+                    parts.append((f"/dev/{c['name']}", c))
+        except Exception:
+            pass
+        for label, key in (("قسم الجذر (هيتفرمت)", "root_part"), ("قسم الإقلاع EFI", "efi")):
+            lbl = Gtk.Label(label=label, xalign=1.0)
+            lbl.add_css_class("ather-option-sub")
+            box.append(lbl)
+            group = None
+            for dev, info in parts:
+                desc = f"{dev} — {human(int(info.get('size', 0)))} — {info.get('fstype') or 'بدون'}"
+                b, r = self.option(desc, info.get("parttypename") or "", group, dev,
+                                   lambda v, k=key: self.cfg.update({k: v}))
+                group = group or r
+                box.append(b)
+        return box
+
+    def guard_next(self):
+        if self.cfg.get("mode") == "wipe":
+            typed = (self._confirm.get_text() or "").strip() if self._confirm else ""
+            self.cfg["confirm"] = typed
+            if typed != self.cfg.get("disk"):
+                self.error.set_text("اسم القرص مش مطابق — المسح مش هيبدأ غير لما تكتبه صح.")
+                return
+        if self.cfg.get("mode") == "manual" and not (self.cfg.get("root_part") and self.cfg.get("efi")):
+            self.error.set_text("اختار قسم الجذر وقسم EFI الأول.")
+            return
+        if not self.cfg.get("disk"):
+            self.error.set_text("اختار قرص الأول.")
+            return
+        self.error.set_text("")
+        self.next()
+
+    def step_2(self):
+        self.head("حساب المستخدم", "الحساب اللي هتستخدمه جوه أثر.")
+        grid = Gtk.Grid(column_spacing=18, row_spacing=12)
+        grid.set_hexpand(True)
+        self.entries = {}
+
+        def field(key, label, row, col, width=1, password=False):
+            box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+            lbl = Gtk.Label(label=label, xalign=1.0)
+            lbl.add_css_class("ather-option-sub")
+            e = Gtk.Entry()
+            e.set_text(self.cfg.get(key, ""))
+            e.set_visibility(not password)
+            e.set_hexpand(True)
+            e.connect("changed", lambda w, k=key: self.cfg.update({k: w.get_text()}))
+            box.append(lbl)
+            box.append(e)
+            grid.attach(box, col, row, width, 1)
+            self.entries[key] = e
+
+        field("fullname", "الاسم الكامل", 0, 0)
+        field("username", "اسم المستخدم", 0, 1)
+        field("password", "كلمة السر", 1, 0, password=True)
+        field("password2", "تأكيد كلمة السر", 1, 1, password=True)
+        field("hostname", "اسم الجهاز", 2, 0, width=2)
+        self.card.append(grid)
+        self.footer()
+
+    def step_3(self):
+        self.head("راجع قبل ما نبدأ")
+        rows = [("النظام", f"أثر {iso('٠٫٤')} — {iso('٦٤')} بت"),
+                ("القرص", f"{self.cfg.get('disk', '—')} — {self.mode_label()}"),
+                ("اللغة", "العربية (مصر)" if self.cfg.get("lang") == "ar" else "English (US)"),
+                ("المستخدم", f"{self.cfg.get('fullname') or '—'} — {self.cfg.get('username') or '—'}"),
+                ("الجهاز", self.cfg.get("hostname") or "ather"),
+                ("المنطقة الزمنية", "القاهرة • ت ع م+٢"),
+                ("التمهيد", "UEFI • شاشة بوت أثر")]
+        for i, (k, v) in enumerate(rows):
+            line = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+            key = Gtk.Label(label=k, xalign=1.0)
+            key.add_css_class("ather-summary-key")
+            key.set_size_request(140, -1)
+            val = Gtk.Label(label=v, xalign=1.0)
+            val.add_css_class("ather-summary-val")
+            val.set_hexpand(True)
+            edit = Gtk.Button(label="تعديل")
+            edit.add_css_class("ather-secondary")
+            edit.connect("clicked", lambda _w, idx=i: self.jump(idx))
+            line.append(key)
+            line.append(val)
+            line.append(edit)
+            self.card.append(line)
+            if i < len(rows) - 1:
+                hr = Gtk.Box()
+                hr.add_css_class("ather-hr")
+                self.card.append(hr)
+        self.footer(primary="ابدأ التثبيت", primary_cb=self.start_install)
+
+    def jump(self, idx):
+        self.step = {0: 0, 1: 1, 2: 2, 3: 2, 4: 2, 5: 2, 6: 1}.get(idx, 0)
+        self.render()
+
+    def mode_label(self):
+        return {"wipe": "مسح كامل", "alongside": "جنب نظام موجود", "manual": "تقسيم يدوي"}.get(
+            self.cfg.get("mode"), "—")
+
+    def step_4(self):
+        self.head("بيثبّت…")
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14)
+        box.set_valign(Gtk.Align.CENTER)
+        box.set_vexpand(True)
+        loader = Gtk.Label(label="(•)")
+        loader.add_css_class("ather-title")
+        box.append(loader)
+        self.status = Gtk.Label(label="بيبدأ…")
+        self.status.add_css_class("ather-option-title")
+        box.append(self.status)
+        self.detail = Gtk.Label(label="")
+        self.detail.add_css_class("ather-option-sub")
+        box.append(self.detail)
+        self.bar = Gtk.ProgressBar()
+        self.bar.set_show_text(True)
+        box.append(self.bar)
+        self.card.append(box)
+
+    def step_5(self):
+        self.head("خلصنا")
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+        box.set_valign(Gtk.Align.CENTER)
+        box.set_vexpand(True)
+        loader = Gtk.Label(label="(•)")
+        loader.add_css_class("ather-title")
+        box.append(loader)
+        t = Gtk.Label(label="أثر اتثبت على الجهاز")
+        t.add_css_class("ather-title")
+        box.append(t)
+        s = Gtk.Label(label="شيل الفلاشة الأول، وبعدها اعمل restart.")
+        s.add_css_class("ather-sub")
+        box.append(s)
+        c = Gtk.Label(label="أثر © أحمد عبد الحافظ")
+        c.add_css_class("ather-note")
+        box.append(c)
+        self.card.append(box)
+        self.footer(primary="إعادة التشغيل", primary_cb=lambda: sudo("reboot"),
+                    secondary="إخراج الفلاشة", secondary_cb=lambda: sudo("eject -a /run/live/medium || true"))
+
+    def start_install(self):
+        self.step = 4
+        self.render()
+        cfg = dict(self.cfg)
+
+        def progress(status, pct, detail=""):
+            def upd():
+                self.status.set_text(status)
+                self.bar.set_fraction(pct / 100.0)
+                self.bar.set_text(f"{ar(int(pct))}٪")
+                self.detail.set_text(detail)
+            GLib.idle_add(upd)
+
+        def work():
+            try:
+                run_install(cfg, progress)
+                GLib.idle_add(self.finish, None)
+            except Exception as exc:
+                GLib.idle_add(self.finish, str(exc))
+
+        threading.Thread(target=work, daemon=True).start()
+
+    def finish(self, error):
+        if error:
+            self.status.set_text("التثبيت وقف")
+            self.detail.set_text(error[-300:])
+            return
+        self.step = 5
+        self.render()
+
+
+if __name__ == "__main__":
+    if len(sys.argv) > 1 and sys.argv[1] == "--auto":
+        # headless install for the test lab
+        import json
+        cfg = json.loads(sys.argv[2])
+        run_install(cfg, lambda s, p, d="": print(f"ATHER-INSTALL|{p}|{s}|{d}", flush=True))
+        sys.exit(0)
+    Installer().run(None)

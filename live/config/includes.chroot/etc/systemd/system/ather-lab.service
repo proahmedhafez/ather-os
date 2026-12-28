@@ -6,7 +6,7 @@ Description=Ather OS test lab (only runs with ather.lab=1)
 
 [Service]
 Type=oneshot
-ExecStart=/bin/bash -c 'grep -q "ather.lab=1" /proc/cmdline && exec /usr/bin/ather-lab || true'
+ExecStart=/bin/bash -c 'grep -q "ather.lab=" /proc/cmdline && exec /usr/bin/ather-lab || true'
 StandardOutput=journal
 TimeoutStartSec=3600
 

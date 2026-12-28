@@ -104,7 +104,7 @@ jobs:
           path: |
             ci-out/install/*.png
             ci-out/install/install-results.json
-            ci-out/install/serial.log
+            ci-out/install/serial-*.log
             ci-out/install/qemu-*.log
           if-no-files-found: ignore
           retention-days: 30

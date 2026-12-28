@@ -49,6 +49,10 @@ def run(args, timeout=900):
         return 124, "", "انتهت المهلة"
 
 
+def iso(text):
+    return "\u2066" + text + "\u2069"
+
+
 def short(text, limit=110):
     text = (text or "").strip()
     if len(text) <= limit:

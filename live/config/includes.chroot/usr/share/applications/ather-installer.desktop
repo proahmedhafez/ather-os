@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=ثبّت أثر
+Name[en]=Install Ather OS
+Comment=تثبيت أثر على القرص
+Comment[en]=Install Ather OS to disk
+Exec=ather-installer
+Icon=ather-icon
+Terminal=false
+Categories=System;

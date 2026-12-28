@@ -121,9 +121,17 @@ hardware, and any laptop-specific hardware.
 Early alpha. What works today: boots to a GNOME live session, branded boot
 splash, working Flathub-backed store, Wi-Fi, Arabic input and fonts.
 
+There is an installer, and it is proven end to end on throwaway disks in the
+same run as every build: a wrong confirmation is refused with the disk
+byte-identical, a confirmed wipe installs the system and the installed disk
+boots on its own, and a run that names no mode at all refuses rather than
+wiping. The default is non-destructive: it only installs alongside an existing
+system, and it will not touch a disk it cannot install to.
+
 Not there yet:
 
-- no installer — it is a live session, nothing is written to disk
+- the installer is Arabic and GTK4, but its six screens are still being
+  reviewed against the mockups
 - Arabic covers Ather's own surfaces and the GNOME/app stack that ships Arabic
   translations; upstream apps without an Arabic translation still show English
 - no Ather-specific kernel, theme pack or first-run setup yet

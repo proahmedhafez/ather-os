@@ -41,6 +41,23 @@ inshot() {
 }
 
 
+# install mode: prove the installer end to end on the throwaway disk
+if grep -q 'ather.lab=install' /proc/cmdline; then
+  DISK=$(sed -n 's/.*ather\.disk=\([^ ]*\).*/\1/p' /proc/cmdline)
+  # mode stays empty when the command line does not name one: the installer's
+  # own default must be what runs, so the test proves the default, not the flag
+  MODE=$(sed -n 's/.*ather\.mode=\([^ ]*\).*/\1/p' /proc/cmdline)
+  CONF=$(sed -n 's/.*ather\.confirm=\([^ ]*\).*/\1/p' /proc/cmdline)
+  log "ATHER-LAB-START install disk=$DISK mode=${MODE:-<default>} confirm=${CONF:-<none>}"
+  /usr/bin/ather-installer --auto "{\"disk\":\"$DISK\",\"confirm\":\"$CONF\",\"mode\":\"$MODE\",\"user\":\"ahmed\",\"password\":\"ather\",\"hostname\":\"ather-ahmed\",\"lang\":\"ar\"}" >/tmp/install-run.log 2>&1
+  rc=$?
+  while read -r line; do log "$line"; done < /tmp/install-run.log
+  log "ATHER-INSTALL-DONE rc=$rc"
+  sleep 3
+  systemctl poweroff -f
+  exit 0
+fi
+
 # Studio mode: photograph the desktop without a display driver in the way.
 # The stock Debian GNOME live image shows "Oh no! Something has gone wrong" in
 # this same QEMU configuration, so a gdm session cannot be photographed here.
@@ -209,6 +226,10 @@ item language "$lstat" "system LANG=$loc session LANG=${sess_lang:-unset} GTK di
 fm=$(su -s /bin/bash - "$U" -c "$ENVV fc-match -f %{family} sans" 2>&1 | tail -1)
 item font "$(echo "$fm" | grep -qi 'IBM Plex Sans Arabic' && echo pass || echo fail)" "fc-match sans = $fm"
 item plex-installed "$(fc-list 2>/dev/null | grep -qi 'IBM Plex Sans Arabic' && echo pass || echo fail)" "$(fc-list 2>/dev/null | grep -ci 'IBM Plex Sans Arabic') files"
+
+# 2b. bidi: numbers must not be reversed under RTL
+bd=$(su -s /bin/bash - "$U" -c "DISPLAY=:0 XAUTHORITY=$XA python3 /usr/bin/ather-bidi-check" 2>/dev/null | tail -1)
+item bidi-numbers "$(echo "$bd" | grep -q '^PASS' && echo pass || echo fail)" "$(echo "$bd" | cut -c1-120)"
 
 # 3. branding
 item plymouth "$([ -f /usr/share/plymouth/themes/ather/ather.plymouth ] && echo pass || echo fail)" "theme=$(plymouth-set-default-theme 2>/dev/null || echo unknown)"

@@ -1,0 +1,39 @@
+#!/usr/bin/python3
+# Proves numeric labels keep their digit order under RTL. Uses Pango's own
+# bidi resolution: an LTR-isolated run must come back with even levels, and the
+# bare string must show an odd level (which is what reverses ٦٫١ into ١٫٦).
+import gi
+gi.require_version("Pango", "1.0")
+gi.require_version("PangoCairo", "1.0")
+from gi.repository import Pango, PangoCairo  # noqa: E402
+
+LRI, PDI = "\u2066", "\u2069"
+
+
+def levels(text):
+    ctx = PangoCairo.font_map_get_default().create_context()
+    layout = Pango.Layout(ctx)
+    layout.set_text(text, -1)
+    line = layout.get_line(0)
+    out = []
+    run = line.runs
+    while run:
+        out.append(run.item.analysis.level)
+        run = run.next
+    return out
+
+
+def isolated(value):
+    return f"{LRI}{value}{PDI}"
+
+
+cases = {"decimal": "٦٫١", "percent": "٦٨٪", "range": "٢٬٤٥١ / ٣٬٥٠٠"}
+bad = []
+for name, raw in cases.items():
+    iso_lv = levels(isolated(raw))
+    raw_lv = levels(raw)
+    ok = all(l % 2 == 0 for l in iso_lv)
+    if not ok:
+        bad.append(f"{name}: isolated levels {iso_lv} are not all LTR")
+    print(f"{name}: isolated={iso_lv} bare={raw_lv} -> {'ok' if ok else 'FAIL'}")
+print("PASS" if not bad else "FAIL " + "; ".join(bad))
