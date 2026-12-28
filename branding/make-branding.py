@@ -23,14 +23,14 @@ HINT = "اضغط Enter للتشغيل"
 COPYRIGHT = "© Ahmed Abdelhafez"
 
 # the rows syslinux highlights, so the labels sit on them
-ENTRY_CENTRES = [505, 588, 668]
-HINT_CENTRE = 730
-COPYRIGHT_CENTRE = 772
+ENTRY_CENTRES = [524, 584, 648]
+HINT_CENTRE = 726
+COPYRIGHT_CENTRE = 766
 
-ENTRY_SIZE = 54          # was Light at ~44: bigger and heavier, as asked
-HINT_SIZE = 22
-COPYRIGHT_SIZE = 22
-ENTRY_FONT = f"{FONTS}/IBMPlexSansArabic-SemiBold.ttf"
+ENTRY_SIZE = 34          # quiet, not shouty: smaller than the first attempt
+HINT_SIZE = 17
+COPYRIGHT_SIZE = 17
+ENTRY_FONT = f"{FONTS}/IBMPlexSansArabic-Medium.ttf"
 HINT_FONT = f"{FONTS}/IBMPlexSansArabic-Regular.ttf"
 COPYRIGHT_FONT = f"{FONTS}/IBMPlexSansArabic-Light.ttf"
 
