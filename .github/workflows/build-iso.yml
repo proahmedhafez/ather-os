@@ -10,7 +10,7 @@ on:
 
 concurrency:
   group: iso-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 permissions:
   contents: write
@@ -41,8 +41,8 @@ jobs:
           # Debian's live-build (bookworm). Ubuntu's is far older and rejects
           # --bootloaders / --firmware-chroot / --iso-volume.
           curl -fsSL -o /tmp/lb.deb http://ftp.debian.org/debian/pool/main/l/live-build/live-build_20230502_all.deb
-          sudo dpkg -i /tmp/lb.deb || sudo apt-get -f install -y
-          lb --version
+          sudo dpkg -x /tmp/lb.deb /     # files only: no apt resolution, no keyring games
+          command -v lb && lb --version
 
       - name: Build the ISO
         run: |
