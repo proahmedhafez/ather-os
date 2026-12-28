@@ -83,7 +83,7 @@ def qemu(args, log):
     for p in (QMP,):
         if os.path.exists(p):
             os.unlink(p)
-    for video in (["-device", "VGA,edid=on,xres=1920,yres=1200"], ["-vga", "std"]):
+    for video in (["-device", "virtio-vga"], ["-device", "VGA,edid=on,xres=1920,yres=1200"], ["-vga", "std"]):
         open(SERIAL, "w").close()
         proc = subprocess.Popen(["qemu-system-x86_64"] + BASE + video
                                 + (["-virtfs", f"local,path={SHARE},security_model=none,mount_tag=athershots"]

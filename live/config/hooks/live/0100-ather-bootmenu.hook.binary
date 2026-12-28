@@ -35,8 +35,12 @@ menu rows 3
 menu helpmsgrow 0
 menu cmdlinerow 0
 menu timeoutrow 0
-menu tabmsgrow 0
 menu tabmsg
+menu timeoutmsg 
+menu color timeout * #00000000 #00000000 nonerow 0
+menu tabmsg
+menu timeoutmsg 
+menu color timeout * #00000000 #00000000 none
 STD
 sed -i 's/^menu title.*/menu title/' "$SYSL/menu.cfg" 2>/dev/null || true
 for f in "$SYSL"/live.cfg "$SYSL"/menu.cfg "$SYSL"/stdmenu.cfg; do
