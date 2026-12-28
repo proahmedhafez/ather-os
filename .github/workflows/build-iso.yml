@@ -97,6 +97,7 @@ jobs:
             build.log
             ci-out/serial.log
             ci-out/qemu-lab.log
+            ci-out/qemu-visual.log
           if-no-files-found: ignore
           retention-days: 14
 

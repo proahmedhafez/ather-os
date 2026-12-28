@@ -69,7 +69,7 @@ class Qmp:
 BASE = ["-machine", "q35", "-cpu", "max", "-m", "4096", "-smp", "4",
         "-display", "none", "-serial", f"file:{SERIAL}",
         "-qmp", f"unix:{QMP},server=on,wait=off", "-no-reboot",
-        "-device", "ich9-intel-hda", "-device", "hda-duplex"]
+        "-device", "ich9-intel-hda"]
 
 
 def qemu(args, log):

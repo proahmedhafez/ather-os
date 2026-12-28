@@ -41,6 +41,9 @@ lb config noauto \
 
 # repo config over the live-build skeleton
 cp -a "$ROOT/live/config/." config/
+# binary hooks need real paths to the brand assets
+sed -i "s|@BRAND@|$ROOT/branding|g" config/hooks/live/*.hook.binary 2>/dev/null || true
+chmod +x config/hooks/live/*.hook.binary 2>/dev/null || true
 
 # brand kit goes into the chroot
 mkdir -p config/includes.chroot/usr/share/ather-kit

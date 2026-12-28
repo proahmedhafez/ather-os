@@ -1,0 +1,16 @@
+#!/bin/sh
+# Brand the syslinux/GRUB boot menu: Ather OS, our background, 10s autoboot.
+set -e
+SYSL=boot/syslinux
+if [ -d "$SYSL" ]; then
+  if ! grep -q '^timeout' "$SYSL/stdmenu.cfg" 2>/dev/null; then
+    printf '\ntimeout 100\nprompt 0\n' >> "$SYSL/stdmenu.cfg"
+  fi
+  sed -i 's/^menu background.*/menu background splash.png/' "$SYSL/stdmenu.cfg" 2>/dev/null || true
+  [ -f @BRAND@/bootmenu.png ] && cp @BRAND@/bootmenu.png "$SYSL/splash.png"
+  sed -i 's/^menu title.*/menu title  Ather OS/' "$SYSL/menu.cfg" 2>/dev/null || true
+  sed -i 's/Debian GNU\/Linux/Ather OS/g' "$SYSL"/*.cfg 2>/dev/null || true
+fi
+if [ -d boot/grub ]; then
+  sed -i 's/Debian GNU\/Linux/Ather OS/g' boot/grub/*.cfg 2>/dev/null || true
+fi
