@@ -27,7 +27,9 @@ window, .ather-bg { background-color: #07070c; }
 .ather-hr { background-color: rgba(255,255,255,0.08); min-height: 1px; }
 .ather-rail-title { font-size: 12px; color: #7d7d8c; letter-spacing: 1px; }
 .ather-step { padding: 12px 16px; border-radius: 12px; color: #7d7d8c; }
-.ather-step-active { background-color: rgba(255,255,255,0.10); color: #f2f2f7; font-weight: 700; }
+.ather-step-active { background-color: rgba(255,255,255,0.10); color: #f2f2f7; font-weight: 700;
+                     border-right: 3px solid #ffffff; border-top-right-radius: 2px;
+                     border-bottom-right-radius: 2px; }
 .ather-primary { background-color: #f2f2f7; color: #101018; border-radius: 999px;
                  padding: 10px 26px; font-weight: 700; }
 .ather-secondary { background-color: transparent; color: #e6e6ef; border-radius: 999px;
@@ -201,6 +203,8 @@ ln -sf /usr/share/zoneinfo/Africa/Cairo /etc/localtime
 systemctl enable gdm3 NetworkManager ather-lab.service 2>/dev/null || true
 grub-install --target=x86_64-efi --efi-directory=/boot/efi --bootloader-id=Ather --recheck
 grub-install --target=i386-pc --recheck {disk} || true
+sed -i 's/^GRUB_CMDLINE_LINUX_DEFAULT=.*/GRUB_CMDLINE_LINUX_DEFAULT="quiet splash console=ttyS0,115200n8"/' /etc/default/grub
+sed -i 's/^GRUB_TIMEOUT=.*/GRUB_TIMEOUT=3/' /etc/default/grub
 update-grub
 update-initramfs -u -k all
 """
@@ -550,7 +554,7 @@ class Installer(Adw.Application):
         s = Gtk.Label(label="شيل الفلاشة الأول، وبعدها اعمل restart.")
         s.add_css_class("ather-sub")
         box.append(s)
-        c = Gtk.Label(label="أثر © Ahmed Abdelhafez")
+        c = Gtk.Label(label="أثر © أحمد عبد الحافظ")
         c.add_css_class("ather-note")
         box.append(c)
         self.card.append(box)
