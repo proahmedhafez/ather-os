@@ -27,29 +27,8 @@ SHARE=/mnt/athershots
 mkdir -p "$SHARE"
 mount -t 9p -o trans=virtio,version=9p2000.L athershots "$SHARE" 2>/dev/null || true
 chmod 777 "$SHARE" 2>/dev/null || true
-shot() {
-  rm -f "$SHARE/$1.png"
-  how=""
-  # 1. GNOME's own screenshot API over the session bus: works on Wayland and X11
-  out=$(su -s /bin/bash - "$U" -c "$ENVV gdbus call --session --dest org.gnome.Shell.Screenshot --object-path /org/gnome/Shell/Screenshot --method org.gnome.Shell.Screenshot.Screenshot false false '$SHARE/$1.png'" 2>&1 | tail -1)
-  [ -s "$SHARE/$1.png" ] && how="gnome-shell-screenshot"
-  # 2. gnome-screenshot, 3. grim (wlroots only)
-  if [ -z "$how" ]; then
-    su -s /bin/bash - "$U" -c "$ENVV gnome-screenshot -f '$SHARE/$1.png'" >/dev/null 2>&1
-    [ -s "$SHARE/$1.png" ] && how="gnome-screenshot"
-  fi
-  if [ -z "$how" ]; then
-    su -s /bin/bash - "$U" -c "$ENVV grim '$SHARE/$1.png'" >/dev/null 2>&1
-    [ -s "$SHARE/$1.png" ] && how="grim"
-  fi
-  if [ -n "$how" ]; then
-    log "ATHER-LAB-SHOT|$1|ok|$how $(stat -c%s "$SHARE/$1.png") bytes"
-  else
-    diag="runtime=$(ls /run/user/$UIDN 2>/dev/null | tr '\n' ' ') shells=$(pgrep -a gnome-shell 2>/dev/null | head -2 | tr '\n' ';')"
-    log "ATHER-LAB-SHOT|$1|fail|no capture (user=$U): $out | $diag"
-  fi
-  mark "$1"
-}
+shot() { mark "$1"; }
+
 
 log "ATHER-LAB-START"
 

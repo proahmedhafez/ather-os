@@ -14,6 +14,7 @@ gnome-tweaks
 file-roller
 evince
 gnome-shell-extension-dashtodock
+plank
 xserver-xorg
 libgl1-mesa-dri
 xwayland
