@@ -235,8 +235,19 @@ ln -sf /usr/share/zoneinfo/Africa/Cairo /etc/localtime
 systemctl enable gdm3 NetworkManager ather-lab.service 2>/dev/null || true
 grub-install --target=x86_64-efi --efi-directory=/boot/efi --bootloader-id=Ather --recheck
 grub-install --target=i386-pc --recheck {disk} || true
-sed -i 's/^GRUB_CMDLINE_LINUX_DEFAULT=.*/GRUB_CMDLINE_LINUX_DEFAULT="quiet splash console=ttyS0,115200n8"/' /etc/default/grub
-sed -i 's/^GRUB_TIMEOUT=.*/GRUB_TIMEOUT=3/' /etc/default/grub
+# the installed system gets a normal command line; only a lab install adds a
+# serial console, because only the lab reads the boot over serial
+if grep -q 'ather.lab=install' /proc/cmdline; then
+  CMDLINE='quiet splash console=ttyS0,115200n8'
+else
+  CMDLINE='quiet splash'
+fi
+if [ -f /etc/default/grub ]; then
+  sed -i "s|^GRUB_CMDLINE_LINUX_DEFAULT=.*|GRUB_CMDLINE_LINUX_DEFAULT=\"$CMDLINE\"|" /etc/default/grub
+  sed -i 's/^GRUB_TIMEOUT=.*/GRUB_TIMEOUT=3/' /etc/default/grub
+else
+  printf 'GRUB_CMDLINE_LINUX_DEFAULT="%s"\nGRUB_TIMEOUT=3\nGRUB_DISTRIBUTOR="Ather OS"\n' "$CMDLINE" > /etc/default/grub
+fi
 update-grub
 update-initramfs -u -k all
 """
