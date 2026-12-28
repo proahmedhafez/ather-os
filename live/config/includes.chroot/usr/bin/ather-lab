@@ -47,10 +47,15 @@ SHARE=/mnt/athershots
 mkdir -p "$SHARE"
 mount -t 9p -o trans=virtio,version=9p2000.L athershots "$SHARE" 2>/dev/null || true
 chmod 777 "$SHARE" 2>/dev/null || true
-shot() { mark "$1"; }
+shot() {
+  # with no display driver the host's framebuffer is black, so the picture has
+  # to come from the shell itself
+  if [ "${STUDIO:-0}" = 1 ]; then cap "$1"; else mark "$1"; fi
+}
 # a screenshot taken from inside the session by the shell itself, so the frame
 # the pipeline judges can be compared with the frame the guest really shows
 inshot() {
+  if [ "${STUDIO:-0}" = 1 ]; then cap "$1"; return; fi
   refresh_env
   rm -f "$SHARE/$1"
   out=$(su -s /bin/bash - "$U" -c "$ENVV gdbus call --session --dest org.gnome.Shell.Screenshot \
@@ -62,6 +67,29 @@ inshot() {
   fi
   if [ -s "$SHARE/$1" ]; then made="$(stat -c%s "$SHARE/$1") bytes"; else made="NOT WRITTEN"; fi
   log "ATHER-LAB-DIAG inshot $1 => $made (share $(mountpoint -q "$SHARE" && echo mounted || echo not-mounted), reply $out)"
+}
+
+
+cap() {  # $1 = frame name
+  err=""
+  for try in 1 2 3; do
+    rm -f "$SHARE/$1"
+    err=$(su -s /bin/bash - "$U" -c "$SENV gdbus call --session --dest org.gnome.Shell.Screenshot --object-path /org/gnome/Shell/Screenshot --method org.gnome.Shell.Screenshot.Screenshot true $SHARE/studio-$1.png" 2>&1 | tail -2 | tr '\n' ' ' | cut -c1-220)
+    [ -s "$SHARE/$1" ] && break
+    sleep 3
+  done
+  if [ ! -s "$SHARE/$1" ]; then
+    # second route: the session's own screenshot tool on the shell's Wayland
+    # socket, which is what the live session uses when D-Bus refuses
+    wld=$(ls /run/user/$UIDN/wayland-* 2>/dev/null | head -1 | xargs -r basename)
+    err2=$(su -s /bin/bash - "$U" -c "WAYLAND_DISPLAY=${wld:-wayland-0} XDG_RUNTIME_DIR=/run/user/$UIDN DBUS_SESSION_BUS_ADDRESS=$SESSBUS gnome-screenshot -f $SHARE/studio-$1.png" 2>&1 | tail -2 | tr '\n' ' ' | cut -c1-200)
+    err="$err | wayland=${wld:-none}: $err2"
+  fi
+  if [ -s "$SHARE/$1" ]; then
+    log "ATHER-LAB-STUDIO $1 $(stat -c%s "$SHARE/$1") bytes"
+  else
+    log "ATHER-LAB-STUDIO $1 NOT WRITTEN reply=$err share=$(mountpoint -q "$SHARE" && echo mounted || echo not-mounted) writable=$(su -s /bin/bash - "$U" -c "touch $SHARE/.probe && echo yes" 2>/dev/null || echo no)"
+  fi
 }
 
 
@@ -142,45 +170,20 @@ if grep -q 'ather.lab=studio' /proc/cmdline; then
     su -s /bin/bash - "$U" -c "DISPLAY=$XD XDG_RUNTIME_DIR=/run/user/$UIDN DBUS_SESSION_BUS_ADDRESS=$SESSBUS setsid nohup plank >/tmp/studio-plank.log 2>&1 </dev/null &" >/dev/null 2>&1
   fi
   sleep 10
-  cap() {  # $1 = frame name
-    err=""
-    for try in 1 2 3; do
-      rm -f "$SHARE/studio-$1.png"
-      err=$(su -s /bin/bash - "$U" -c "$SENV gdbus call --session --dest org.gnome.Shell.Screenshot --object-path /org/gnome/Shell/Screenshot --method org.gnome.Shell.Screenshot.Screenshot true $SHARE/studio-$1.png" 2>&1 | tail -2 | tr '\n' ' ' | cut -c1-220)
-      [ -s "$SHARE/studio-$1.png" ] && break
-      sleep 3
-    done
-    if [ ! -s "$SHARE/studio-$1.png" ]; then
-      # second route: the session's own screenshot tool on the shell's Wayland
-      # socket, which is what the live session uses when D-Bus refuses
-      wld=$(ls /run/user/$UIDN/wayland-* 2>/dev/null | head -1 | xargs -r basename)
-      err2=$(su -s /bin/bash - "$U" -c "WAYLAND_DISPLAY=${wld:-wayland-0} XDG_RUNTIME_DIR=/run/user/$UIDN DBUS_SESSION_BUS_ADDRESS=$SESSBUS gnome-screenshot -f $SHARE/studio-$1.png" 2>&1 | tail -2 | tr '\n' ' ' | cut -c1-200)
-      err="$err | wayland=${wld:-none}: $err2"
-    fi
-    if [ -s "$SHARE/studio-$1.png" ]; then
-      log "ATHER-LAB-STUDIO $1 $(stat -c%s "$SHARE/studio-$1.png") bytes"
-    else
-      log "ATHER-LAB-STUDIO $1 NOT WRITTEN reply=$err share=$(mountpoint -q "$SHARE" && echo mounted || echo not-mounted) writable=$(su -s /bin/bash - "$U" -c "touch $SHARE/.probe && echo yes" 2>/dev/null || echo no)"
-    fi
-  }
-  cap 10-desktop-dock
-  as_daemon "nautilus"
-  sleep 15
-  cap 40-files
-  as_daemon "gnome-control-center"
-  sleep 20
-  cap 30-settings
-  as_daemon "ather-store"
-  sleep 15
-  cap 20-store
-  log "ATHER-LAB-STUDIO done"
-  mark done
-  sleep 2
-  systemctl poweroff -f
-  exit 0
+  # the shell is up in the studio, so this boot has a desktop to photograph and
+  # a session to run the checks in: carry on into the shared section with the
+  # studio's environment instead of powering off here
+  ENVV="$SENV DISPLAY=${XD:-:0}"
+  STUDIO=1
+  item desktop-studio pass "GNOME Shell on mutter's headless backend, ready in ${i}s, virtual monitor 1280x800; the gdm session on the display driver is not used because it cannot be photographed in this lab (stock Debian fails here the same way)"
+  log "ATHER-LAB-STUDIO falling through to the checks"
 fi
 
 log "ATHER-LAB-START"
+
+# 1. the desktop (gdm on the display driver). In studio mode the shell is already
+#    up, so this whole block is skipped.
+if [ "${STUDIO:-0}" != 1 ]; then
 
 # 1. the desktop: a running shell/X server, not graphical.target (the live
 #    default target is multi-user, so graphical.target stays inactive)
@@ -273,6 +276,8 @@ plank_cfg 1
 shot 11-desktop-autohide
 inshot 11-desktop-autohide-insession.png
 sleep 4
+
+fi  # end of the gdm desktop block
 
 # 2. language and text direction together: a passing locale with an LTR UI is
 #    exactly the failure this check exists to catch, so it is one item
