@@ -120,8 +120,16 @@ def render_splash_assets():
         logo = Image.merge("RGBA", (Image.new("L", logo.size, 255),) * 3 + (_a,))
         logo.save(f"{HERE}/plymouth/ather/logo-{w}.png")
 
-        glow = Image.open(f"{HERE}/plymouth/ather/glow-master.png").convert("RGBA")
-        glow.resize((logo_w, logo_h), Image.LANCZOS).save(f"{HERE}/plymouth/ather/glow-{w}.png")
+        # the halo around the lockup is light, not dark. The master's shape is
+        # right but its colour is near-black, and drawn over the logo it pulled
+        # pure white down to 240; drawn behind the logo a dark halo reads as a
+        # smudge. White with a low alpha, behind the lockup.
+        gsrc = Image.open(f"{HERE}/plymouth/ather/glow-master.png").convert("RGBA")
+        ga = gsrc.split()[3]
+        gmax = max(ga.getdata()) or 1
+        ga = ga.point(lambda v: int(round(v * 34.0 / gmax)))
+        gimg = Image.merge("RGBA", (Image.new("L", gsrc.size, 255),) * 3 + (ga,))
+        gimg.resize((logo_w, logo_h), Image.LANCZOS).save(f"{HERE}/plymouth/ather/glow-{w}.png")
 
         bar_w = int(round(w * 0.203))
         bar_h = max(2, int(round(h * 0.005)))
@@ -132,12 +140,21 @@ def render_splash_assets():
         ImageDraw.Draw(track).rounded_rectangle((0, 0, bar_w - 1, bar_h - 1), radius=radius,
                                                 fill=(255, 255, 255, 33))
         track.save(f"{HERE}/plymouth/ather/bar-bg-{w}.png")
-        fill = Image.new("RGBA", (bar_w, bar_h), (0, 0, 0, 0))
-        ImageDraw.Draw(fill).rounded_rectangle((0, 0, bar_w - 1, bar_h - 1), radius=radius,
-                                               fill=(207, 207, 218, 255))
-        fill.save(f"{HERE}/plymouth/ather/bar-fill-{w}.png")
-        Image.new("RGBA", (bar_w, bar_h), (0, 0, 0, 255)).save(
-            f"{HERE}/plymouth/ather/bar-cover-{w}.png")
+        # The fill is drawn at every percent, 0 to 100. Plymouth cannot scale an
+        # image, and the old way of faking a partial bar — a full fill with a
+        # black cover sliding over it — punched a black block through the glow
+        # past the bar's end, and put black under the track so the track read 33
+        # instead of 53. A pre-drawn fill has neither problem.
+        for pct in range(0, 101):
+            fw = max(1, int(round(bar_w * pct / 100.0)))
+            f = Image.new("RGBA", (fw, bar_h), (0, 0, 0, 0))
+            if pct > 0:
+                ImageDraw.Draw(f).rounded_rectangle(
+                    (0, 0, fw - 1, bar_h - 1), radius=radius, fill=(207, 207, 218, 255))
+                if pct < 100:      # square right edge while it is still growing
+                    ImageDraw.Draw(f).rectangle((fw - radius, 0, fw - 1, bar_h - 1),
+                                                fill=(207, 207, 218, 255))
+            f.save(f"{HERE}/plymouth/ather/bar-fill-{w}-{pct:03d}.png")
         sweep = Image.new("RGBA", (max(8, bar_w // 3), bar_h), (0, 0, 0, 0))
         ImageDraw.Draw(sweep).rounded_rectangle((0, 0, sweep.width - 1, bar_h - 1), radius=radius,
                                                 fill=(255, 255, 255, 90))

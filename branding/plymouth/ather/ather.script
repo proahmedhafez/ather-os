@@ -17,8 +17,7 @@ if (screen.w >= 1600) {
     logo.image = Image ("logo-1920.png");
     glow.image = Image ("glow-1920.png");
     bar.track = Image ("bar-bg-1920.png");
-    bar.fill = Image ("bar-fill-1920.png");
-    bar.cover_image = Image ("bar-cover-1920.png");
+    for (i = 0; i <= 100; i++) { bar.fills[i] = Image ("bar-fill-1920-" + i + ".png"); }
     bar.sweep = Image ("bar-sweep-1920.png");
     footer.image = Image ("footer-1920.png");
 } else {
@@ -27,8 +26,7 @@ if (screen.w >= 1600) {
         logo.image = Image ("logo-1280.png");
         glow.image = Image ("glow-1280.png");
         bar.track = Image ("bar-bg-1280.png");
-        bar.fill = Image ("bar-fill-1280.png");
-        bar.cover_image = Image ("bar-cover-1280.png");
+        for (i = 0; i <= 100; i++) { bar.fills[i] = Image ("bar-fill-1280-" + i + ".png"); }
         bar.sweep = Image ("bar-sweep-1280.png");
         footer.image = Image ("footer-1280.png");
     } else {
@@ -36,8 +34,7 @@ if (screen.w >= 1600) {
         logo.image = Image ("logo-1024.png");
         glow.image = Image ("glow-1024.png");
         bar.track = Image ("bar-bg-1024.png");
-        bar.fill = Image ("bar-fill-1024.png");
-        bar.cover_image = Image ("bar-cover-1024.png");
+        for (i = 0; i <= 100; i++) { bar.fills[i] = Image ("bar-fill-1024-" + i + ".png"); }
         bar.sweep = Image ("bar-sweep-1024.png");
         footer.image = Image ("footer-1024.png");
     }
@@ -51,35 +48,35 @@ background.sprite.SetX (0);
 background.sprite.SetY (0);
 
 logo.cy = screen.h * 0.4375;
-logo.sprite = Sprite (logo.image);
-logo.sprite.SetX (screen.cx - logo.image.GetWidth () / 2);
-logo.sprite.SetY (logo.cy - logo.image.GetHeight () / 2);
-
+# the halo first, so the lockup is painted over it and stays pure white
 glow.sprite = Sprite (glow.image);
 glow.sprite.SetX (screen.cx - glow.image.GetWidth () / 2);
 glow.sprite.SetY (logo.cy - glow.image.GetHeight () / 2);
 glow.sprite.SetOpacity (0.12);
 
-# The bar is three sprites: the full fill, a black cover that slides over its
-# right-hand part, and the translucent track on top. Moving the cover is what
-# makes the bar continuous — the script language cannot scale an image, but it
-# can move one, so there are no steps to see.
+logo.sprite = Sprite (logo.image);
+logo.sprite.SetX (screen.cx - logo.image.GetWidth () / 2);
+logo.sprite.SetY (logo.cy - logo.image.GetHeight () / 2);
+
+# The bar is two sprites: the translucent track, and the fill drawn at each
+# percent from 0 to 100. Plymouth cannot scale an image, so the fill is a set of
+# pre-drawn widths and the sprite swaps image; nothing slides past the bar's end
+# and the track keeps the glow behind it instead of sitting on a black cover.
 bar.cy = screen.h * 0.589;
-bar.w = bar.fill.GetWidth ();
+bar.w = bar.track.GetWidth ();
 bar.x = screen.cx - bar.w / 2;
-bar.y = bar.cy - bar.fill.GetHeight () / 2;
-
-bar.fill_sprite = Sprite (bar.fill);
-bar.fill_sprite.SetX (bar.x);
-bar.fill_sprite.SetY (bar.y);
-
-bar.cover_sprite = Sprite (bar.cover_image);
-bar.cover_sprite.SetX (bar.x + bar.w);
-bar.cover_sprite.SetY (bar.y);
+bar.y = bar.cy - bar.track.GetHeight () / 2;
 
 bar.track_sprite = Sprite (bar.track);
 bar.track_sprite.SetX (bar.x);
 bar.track_sprite.SetY (bar.y);
+
+# the fill is drawn over the track and only ever inside the bar: its image is
+# the filled part at the current percent
+bar.fill_sprite = Sprite (bar.fills[0]);
+bar.fill_sprite.SetX (bar.x);
+bar.fill_sprite.SetY (bar.y);
+bar.shown = -1;
 
 # his name, dim, under the bar
 footer.cy = screen.h * 0.651;
@@ -135,7 +132,12 @@ fun refresh () {
         bar.last_target = bar.target;
     }
 
-    bar.cover_sprite.SetX (bar.x + bar.cur * bar.w);
+    # swap in the fill drawn for this percent; nothing slides past the bar's end
+    pct = Math.Int (bar.cur * 100 + 0.5);
+    if (pct != bar.shown) {
+        bar.shown = pct;
+        bar.fill_sprite.SetImage (bar.fills[pct]);
+    }
 
     if (bar.cur > 0.004) {
         bar.sweep_sprite.SetOpacity (0);
