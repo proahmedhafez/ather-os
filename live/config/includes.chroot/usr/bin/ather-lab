@@ -79,11 +79,13 @@ sleep 5
 shot 11-desktop-autohide
 sleep 8
 
-# 2. language, RTL, font
+# 2. language and text direction together: a passing locale with an LTR UI is
+#    exactly the failure this check exists to catch, so it is one item
 loc=$(grep -h '^LANG=' /etc/default/locale | cut -d= -f2)
-item language "$([ "$loc" = "ar_EG.UTF-8" ] && echo pass || echo fail)" "LANG=$loc"
+sess_lang=$(su -s /bin/bash - "$U" -c "$ENVV printenv LANG" 2>/dev/null | tail -1)
 gdir=$(su -s /bin/bash - "$U" -c "$ENVV python3 /usr/bin/ather-rtl-check" 2>&1 | tail -1)
-item rtl "$([ "$gdir" = rtl ] && echo pass || echo fail)" "GTK default text direction = ${gdir:-unknown}"
+if [ "$loc" = "ar_EG.UTF-8" ] && [ "$gdir" = "rtl" ]; then lstat=pass; else lstat=fail; fi
+item language "$lstat" "system LANG=$loc session LANG=${sess_lang:-unset} GTK direction=${gdir:-unknown}"
 fm=$(su -s /bin/bash - "$U" -c "$ENVV fc-match -f %{family} sans" 2>&1 | tail -1)
 item font "$(echo "$fm" | grep -qi 'IBM Plex Sans Arabic' && echo pass || echo fail)" "fc-match sans = $fm"
 item plex-installed "$(fc-list 2>/dev/null | grep -qi 'IBM Plex Sans Arabic' && echo pass || echo fail)" "$(fc-list 2>/dev/null | grep -ci 'IBM Plex Sans Arabic') files"
@@ -134,8 +136,9 @@ flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/fl
 flatpak update --appstream --user >/dev/null 2>&1
 remotes=$(flatpak remote-list --system --columns=name 2>/dev/null | tr '\n' ' ')
 item flatpak-remotes "$(echo "$remotes" | grep -q flathub && echo pass || echo fail)" "$remotes"
+total=$(timeout 240 flatpak remote-ls --user --app --columns=application flathub 2>/dev/null | wc -l)
 hits=$(timeout 90 flatpak search --user --columns=application gimp 2>/dev/null | head -3 | tr '\n' ' ')
-item flathub-catalogue "$([ -n "$hits" ] && echo pass || echo fail)" "$hits"
+item flathub-catalogue "$([ "$total" -gt 1000 ] && echo pass || echo fail)" "$total apps listed by flathub; search gimp: $hits"
 
 # 10. a real install (runtime only — the smallest real download)
 mark install
