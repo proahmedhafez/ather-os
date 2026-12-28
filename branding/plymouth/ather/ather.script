@@ -110,10 +110,17 @@ fun refresh () {
     # measure 234 instead of 255, and dimmer than the bar fill beside it.
     logo.sprite.SetOpacity (1);
 
-    # ease toward the reported progress: a jump is caught up in about a fifth
-    # of a second, not crawled to
-    bar.cur = bar.cur + (bar.target - bar.cur) * 0.18;
-    if (bar.cur > 1) { bar.cur = 1; }
+    # Ease toward the reported progress, but no faster than this: systemd
+    # reports the whole boot as one jump, and without a speed limit the bar went
+    # from empty to 95% in two seconds and sat there — no halfway point to see,
+    # and a bar that looks stuck rather than working. The limit lets it cross the
+    # screen in about thirteen seconds, so a frame at half is a real moment.
+    step = (bar.target - bar.cur) * 0.18;
+    if (step > 0.0015) { step = 0.0015; }
+    if (step < -0.0015) { step = -0.0015; }
+    bar.cur = bar.cur + step;
+    # a full bar before the session is ready would be a lie: it stops just short
+    if (bar.cur > 0.98) { bar.cur = 0.98; }
 
     # a boot that genuinely hangs must not look dead: drift slowly, never past
     # 95%, and only while the real figure is not moving

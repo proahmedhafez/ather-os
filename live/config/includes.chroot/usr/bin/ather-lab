@@ -143,11 +143,24 @@ if grep -q 'ather.lab=studio' /proc/cmdline; then
   fi
   sleep 10
   cap() {  # $1 = frame name
-    su -s /bin/bash - "$U" -c "$SENV gdbus call --session --dest org.gnome.Shell.Screenshot --object-path /org/gnome/Shell/Screenshot --method org.gnome.Shell.Screenshot.Screenshot true $SHARE/studio-$1.png" >/dev/null 2>&1
+    err=""
+    for try in 1 2 3; do
+      rm -f "$SHARE/studio-$1.png"
+      err=$(su -s /bin/bash - "$U" -c "$SENV gdbus call --session --dest org.gnome.Shell.Screenshot --object-path /org/gnome/Shell/Screenshot --method org.gnome.Shell.Screenshot.Screenshot true $SHARE/studio-$1.png" 2>&1 | tail -2 | tr '\n' ' ' | cut -c1-220)
+      [ -s "$SHARE/studio-$1.png" ] && break
+      sleep 3
+    done
+    if [ ! -s "$SHARE/studio-$1.png" ]; then
+      # second route: the session's own screenshot tool on the shell's Wayland
+      # socket, which is what the live session uses when D-Bus refuses
+      wld=$(ls /run/user/$UIDN/wayland-* 2>/dev/null | head -1 | xargs -r basename)
+      err2=$(su -s /bin/bash - "$U" -c "WAYLAND_DISPLAY=${wld:-wayland-0} XDG_RUNTIME_DIR=/run/user/$UIDN DBUS_SESSION_BUS_ADDRESS=$SESSBUS gnome-screenshot -f $SHARE/studio-$1.png" 2>&1 | tail -2 | tr '\n' ' ' | cut -c1-200)
+      err="$err | wayland=${wld:-none}: $err2"
+    fi
     if [ -s "$SHARE/studio-$1.png" ]; then
       log "ATHER-LAB-STUDIO $1 $(stat -c%s "$SHARE/studio-$1.png") bytes"
     else
-      log "ATHER-LAB-STUDIO $1 NOT WRITTEN"
+      log "ATHER-LAB-STUDIO $1 NOT WRITTEN reply=$err share=$(mountpoint -q "$SHARE" && echo mounted || echo not-mounted) writable=$(su -s /bin/bash - "$U" -c "touch $SHARE/.probe && echo yes" 2>/dev/null || echo no)"
     fi
   }
   cap 10-desktop-dock
