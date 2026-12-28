@@ -26,8 +26,8 @@ menu background splash.png
 menu resolution 1280 800
 menu color title	* #00000000 #00000000 none
 menu color border	* #00000000 #00000000 none
-menu color sel		* #1a1a1aff #333333ff *
-menu color hotsel	1;7;37;40 #1a1a1aff #333333ff *
+menu color sel		* #00000000 #00000000 none
+menu color hotsel	1;7;37;40 #00000000 #00000000 none
 menu color tabmsg	* #8a8a98ff #00000000 none
 menu color help		37;40 #8a8a98ff #00000000 none
 menu color timeout	* #00000000 #00000000 none
@@ -46,6 +46,33 @@ for f in "$SYSL"/live.cfg "$SYSL"/menu.cfg "$SYSL"/stdmenu.cfg; do
   sed -i 's/^\([[:space:]]*menu label\).*/\1 /' "$f"
 done
 sed -i 's/Debian GNU\/Linux/Ather OS/g' "$SYSL"/*.cfg 2>/dev/null || true
+
+# Three entries, each with its own background image, so the selection is
+# visible: syslinux sizes its own highlight to the label text, and the labels
+# are blank because the Arabic lives in the image. Switching the background per
+# entry is the honest way to show which row is selected.
+for i in 1 2 3; do
+  [ -f "@BRAND@/bootmenu-$i.png" ] && cp "@BRAND@/bootmenu-$i.png" "$SYSL/bootmenu-$i.png"
+done
+if [ -f "$SYSL/live.cfg" ] && [ -f "$SYSL/bootmenu-1.png" ]; then
+  APPEND=$(grep -m1 -iE '^[[:space:]]*append[[:space:]]' "$SYSL/live.cfg" | sed 's/^[[:space:]]*[Aa]ppend[[:space:]]*//')
+  KERNEL=$(grep -m1 -iE '^[[:space:]]*(linux|kernel)[[:space:]]' "$SYSL/live.cfg" | awk '{print $2}')
+  [ -n "$KERNEL" ] || KERNEL=/live/vmlinuz
+  if [ -n "$APPEND" ]; then
+    {
+      printf 'default ather-live\n'
+      printf 'label ather-live\n\tmenu label \n\tmenu background bootmenu-1.png\n\tmenu default\n'
+      printf '\tkernel %s\n\tappend %s\n\n' "$KERNEL" "$APPEND"
+      printf 'label ather-safe\n\tmenu label \n\tmenu background bootmenu-2.png\n'
+      printf '\tkernel %s\n\tappend %s failsafe\n\n' "$KERNEL" "$APPEND"
+      printf 'label ather-tools\n\tmenu label \n\tmenu background bootmenu-3.png\n'
+      printf '\tkernel %s\n\tappend %s single\n' "$KERNEL" "$APPEND"
+    } > "$SYSL/live.cfg"
+    echo "ather-bootmenu: three entries, one background each"
+  else
+    echo "ather-bootmenu: no append line found, left live.cfg alone"
+  fi
+fi
 # the main config wins over included files, so set the autoboot last
 for main in "$SYSL/syslinux.cfg" "$SYSL/isolinux.cfg"; do
   [ -f "$main" ] || continue

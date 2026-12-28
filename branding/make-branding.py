@@ -22,10 +22,16 @@ ENTRIES = ["التشغيل العادي", "التشغيل الآمن", "أدوا
 HINT = "اضغط Enter للتشغيل"
 COPYRIGHT = "© Ahmed Abdelhafez"
 
-# the rows syslinux highlights, so the labels sit on them
-ENTRY_CENTRES = [524, 584, 648]
-HINT_CENTRE = 726
-COPYRIGHT_CENTRE = 766
+# Composition, measured rather than eyeballed. The lockup is part of the
+# artwork at ink rows 178-261; everything below it is placed by ink box so the
+# vertical rhythm is exact and the top and bottom margins come out equal
+# (178 above, 167 below). Each block's numbers are printed when this runs.
+LOCKUP_BOTTOM = 261
+GAP_AFTER_LOCKUP = 90      # the one deliberate breath on the screen
+ENTRY_TOP = LOCKUP_BOTTOM + GAP_AFTER_LOCKUP   # 351
+ENTRY_PITCH = 68
+GAP_AFTER_ENTRIES = 56
+GAP_AFTER_HINT = 26
 
 ENTRY_SIZE = 34          # quiet, not shouty: smaller than the first attempt
 HINT_SIZE = 17
@@ -100,41 +106,69 @@ def render_footer():
     print(f"footer: wrote {path} {im.size[0]}x{im.size[1]}")
 
 
-def main():
-    entry_font = check("entry", ENTRY_FONT)
+def compose(selected=None):
+    """Draw the menu. selected=None draws no highlight; 1..3 highlights that row."""
     entry_font = ImageFont.truetype(ENTRY_FONT, ENTRY_SIZE)
     hint_font = ImageFont.truetype(HINT_FONT, HINT_SIZE)
     copy_font = ImageFont.truetype(COPYRIGHT_FONT, COPYRIGHT_SIZE)
 
     im = Image.open(BASE).convert("RGB")
     px = im.load()
-    # wipe every band this script owns before drawing, so re-runs are clean
-    clear_band(px, 470, 700)     # the three entries
-    clear_band(px, 700, 750)     # the hint
-    clear_band(px, 750, 795)     # the copyright
-    d = ImageDraw.Draw(im)
+    clear_band(px, LOCKUP_BOTTOM + 2, 795)
+    d = ImageDraw.Draw(im, "RGBA")
 
-    for text, cy in zip(ENTRIES, ENTRY_CENTRES):
+    boxes = []
+    top = ENTRY_TOP
+    for i, text in enumerate(ENTRIES, 1):
         b = d.textbbox((0, 0), text, font=entry_font)
         x = (W - (b[2] - b[0])) // 2 - b[0]
-        y = cy - (b[3] - b[1]) // 2 - b[1]
-        d.text((x, y), text, font=entry_font, fill=ENTRY_COLOUR)
-        print(f"bootmenu: entry '{text}' size {ENTRY_SIZE} at y={cy} "
-              f"width {b[2] - b[0]} word gaps {word_gaps(d, text, entry_font)}")
+        y = top - b[1]
+        if selected == i:
+            band_top = top - 16
+            band_h = (b[3] - b[1]) + 32
+            d.rounded_rectangle((W // 2 - 300, band_top, W // 2 + 300, band_top + band_h),
+                                radius=14, fill=(255, 255, 255, 14),
+                                outline=(255, 255, 255, 26), width=1)
+            d.text((x, y), text, font=entry_font, fill=(238, 238, 244))
+        else:
+            d.text((x, y), text, font=entry_font, fill=ENTRY_COLOUR)
+        boxes.append((text, b[2] - b[0], top, top + (b[3] - b[1])))
+        top += ENTRY_PITCH
 
+    entry_bottom = boxes[-1][3]
     b = d.textbbox((0, 0), HINT, font=hint_font)
-    d.text(((W - (b[2] - b[0])) // 2 - b[0], HINT_CENTRE - (b[3] - b[1]) // 2 - b[1]),
-           HINT, font=hint_font, fill=HINT_COLOUR)
-    print(f"bootmenu: hint size {HINT_SIZE} width {b[2] - b[0]} "
-          f"word gaps {word_gaps(d, HINT, hint_font)}")
+    hint_top = entry_bottom + GAP_AFTER_ENTRIES
+    d.text(((W - (b[2] - b[0])) // 2 - b[0], hint_top - b[1]), HINT,
+           font=hint_font, fill=HINT_COLOUR)
+    hint_bottom = hint_top + (b[3] - b[1])
 
     b = d.textbbox((0, 0), COPYRIGHT, font=copy_font)
-    d.text(((W - (b[2] - b[0])) // 2 - b[0], COPYRIGHT_CENTRE - (b[3] - b[1]) // 2 - b[1]),
-           COPYRIGHT, font=copy_font, fill=COPYRIGHT_COLOUR)
-    print(f"bootmenu: copyright '{COPYRIGHT}' size {COPYRIGHT_SIZE} width {b[2] - b[0]}")
+    copy_top = hint_bottom + GAP_AFTER_HINT
+    d.text(((W - (b[2] - b[0])) // 2 - b[0], copy_top - b[1]), COPYRIGHT,
+           font=copy_font, fill=COPYRIGHT_COLOUR)
+    copy_bottom = copy_top + (b[3] - b[1])
 
-    im.save(BASE)
-    print(f"bootmenu: wrote {BASE} {im.size[0]}x{im.size[1]}")
+    if selected is None:
+        print(f"bootmenu: lockup ink 178-{LOCKUP_BOTTOM}, first entry ink top {boxes[0][2]}, "
+              f"entry pitch {ENTRY_PITCH}, entries end {entry_bottom}, hint {hint_top}-{hint_bottom}, "
+              f"copyright {copy_top}-{copy_bottom}")
+        print(f"bootmenu: margins — above lockup 178, below copyright {H - copy_bottom}, "
+              f"gap lockup->entries {boxes[0][2] - LOCKUP_BOTTOM}")
+        for text, w, t, b_ in boxes:
+            print(f"bootmenu: entry '{text}' ink {t}-{b_} width {w} centre {W / 2:.1f}")
+    return im
+
+
+def main():
+    check("entry", ENTRY_FONT)
+    check("hint", HINT_FONT)
+    check("copyright", COPYRIGHT_FONT)
+    compose(None).save(BASE)
+    print(f"bootmenu: wrote {BASE} {W}x{H} (no highlight)")
+    for i in (1, 2, 3):
+        path = f"{HERE}/bootmenu-{i}.png"
+        compose(i).save(path)
+        print(f"bootmenu: wrote {path} (row {i} highlighted)")
     render_footer()
 
 
