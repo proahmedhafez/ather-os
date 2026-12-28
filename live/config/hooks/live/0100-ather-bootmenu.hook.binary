@@ -1,16 +1,42 @@
 #!/bin/sh
-# Brand the syslinux/GRUB boot menu: Ather OS, our background, 10s autoboot.
+# Replace live-build's stock Debian boot menu with the Ather boot screen.
+# syslinux cannot shape Arabic, so the menu labels are baked into the
+# background image and the text entries are blanked: the screen the user sees
+# is the image, and the entries stay functional (arrow keys + Enter, or 1/2/3).
 set -e
 SYSL=boot/syslinux
 if [ -d "$SYSL" ]; then
-  if ! grep -q '^timeout' "$SYSL/stdmenu.cfg" 2>/dev/null; then
-    printf '\ntimeout 100\nprompt 0\n' >> "$SYSL/stdmenu.cfg"
-  fi
-  sed -i 's/^menu background.*/menu background splash.png/' "$SYSL/stdmenu.cfg" 2>/dev/null || true
   [ -f @BRAND@/bootmenu.png ] && cp @BRAND@/bootmenu.png "$SYSL/splash.png"
-  sed -i 's/^menu title.*/menu title  Ather OS/' "$SYSL/menu.cfg" 2>/dev/null || true
+  cat > "$SYSL/stdmenu.cfg" <<'STD'
+menu background splash.png
+menu resolution 1024 768
+menu color title	* #00000000 #00000000 none
+menu color border	* #00000000 #00000000 none
+menu color sel		* #00000000 #00000000 none
+menu color hotsel	1;7;37;40 #00000000 #00000000 none
+menu color tabmsg	* #8a8a98ff #00000000 none
+menu color help		37;40 #8a8a98ff #00000000 none
+menu vshift 0
+menu rows 3
+menu helpmsgrow 0
+menu cmdlinerow 0
+menu timeoutrow 0
+menu tabmsgrow 0
+menu tabmsg
+STD
+  printf '\ntimeout 30\nprompt 0\n' >> "$SYSL/stdmenu.cfg"
+  sed -i 's/^menu title.*/menu title/' "$SYSL/menu.cfg" 2>/dev/null || true
+  for f in "$SYSL"/live.cfg "$SYSL"/menu.cfg "$SYSL"/stdmenu.cfg; do
+    [ -f "$f" ] || continue
+    sed -i 's/^\([[:space:]]*menu label\).*/\1 /' "$f"
+  done
   sed -i 's/Debian GNU\/Linux/Ather OS/g' "$SYSL"/*.cfg 2>/dev/null || true
 fi
 if [ -d boot/grub ]; then
-  sed -i 's/Debian GNU\/Linux/Ather OS/g' boot/grub/*.cfg 2>/dev/null || true
+  [ -f @BRAND@/bootmenu.png ] && cp @BRAND@/bootmenu.png boot/grub/ather.png
+  sed -i 's/^set timeout=.*/set timeout=3/' boot/grub/grub.cfg 2>/dev/null || true
+  sed -i 's/^\([[:space:]]*menuentry "[^"]*"\)/menuentry " "/' boot/grub/grub.cfg 2>/dev/null || true
+  sed -i 's/Debian GNU\/Linux/Ather OS/g' boot/grub/grub.cfg 2>/dev/null || true
+  grep -q 'background_image' boot/grub/grub.cfg 2>/dev/null || \
+    sed -i '0,/^set /s//background_image \/boot\/grub\/ather.png\nset /' boot/grub/grub.cfg 2>/dev/null || true
 fi

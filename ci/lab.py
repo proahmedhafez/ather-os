@@ -107,9 +107,9 @@ def visual_pass():
     proc = qemu(["-cdrom", ISO, "-boot", "d"], os.path.join(OUT, "qemu-visual.log"))
     try:
         q = Qmp(QMP)
-        for at, name in ((6, "01-boot-menu.png"), (14, "02-boot-menu-later.png"),
-                         (25, "03-splash.png"), (40, "04-splash-later.png"),
-                         (60, "05-splash-final.png")):
+        for at, name in ((2, "01-boot-menu.png"), (12, "03-splash.png"),
+                         (22, "04-splash-later.png"), (35, "05-splash-final.png"),
+                         (50, "06-splash-late.png")):
             while time.time() - t0 < at:
                 time.sleep(1)
             q.shot(name)
