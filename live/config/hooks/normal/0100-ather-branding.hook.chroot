@@ -145,7 +145,7 @@ echo 'ahmed:live' | chpasswd
 install -d -o ahmed -g ahmed -m 755 /home/ahmed
 
 # ---------- dock (plank: an app, not a shell extension, so it cannot take the shell down) ----------
-install -d /etc/xdg/plank/dock1 /etc/xdg/autostart
+install -d /etc/xdg/plank/dock1/launchers /etc/xdg/autostart
 cat > /etc/xdg/plank/dock1/settings <<'PLANK'
 [Dock1]
 Position=3
