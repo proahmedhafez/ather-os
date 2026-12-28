@@ -46,7 +46,21 @@ def cmd(obj):
         if "return" in msg or "error" in msg: return msg
 cmd({"execute": "qmp_capabilities"})
 time.sleep(1)
-print(cmd({"execute": "screendump", "arguments": {"filename": f"{out}/screen.png", "format": "png"}}))
+print("desktop:", cmd({"execute": "screendump", "arguments": {"filename": f"{out}/screen.png", "format": "png"}}))
+
+# open the store through GNOME's search and screenshot it
+def key(k):
+    cmd({"execute": "send-key", "arguments": {"keys": [{"type": "qcode", "data": k}]}, "id": "k"})
+    time.sleep(0.25)
+
+key("meta_l")
+time.sleep(3)
+for ch in "ather":
+    key(ch)
+time.sleep(3)
+key("ret")
+time.sleep(20)
+print("store:", cmd({"execute": "screendump", "arguments": {"filename": f"{out}/store.png", "format": "png"}}))
 PY
 
 kill "$(cat "$OUT/qemu.pid")" 2>/dev/null || true

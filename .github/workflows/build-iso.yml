@@ -42,6 +42,7 @@ jobs:
 
       - name: Build the ISO
         run: |
+          set -o pipefail
           sudo env VERSION="$VERSION" ./build.sh 2>&1 | tee build.log
           sudo chown -R "$(id -u):$(id -g)" build
 
@@ -83,7 +84,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: desktop-screenshot
-          path: ci-out/screen.png
+          path: |
+            ci-out/screen.png
+            ci-out/store.png
           if-no-files-found: ignore
           retention-days: 14
 
