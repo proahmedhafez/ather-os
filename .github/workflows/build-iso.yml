@@ -36,8 +36,12 @@ jobs:
         run: |
           sudo apt-get update
           sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-            live-build debootstrap xorriso squashfs-tools mtools dosfstools \
+            debootstrap xorriso squashfs-tools mtools dosfstools \
             qemu-system-x86 qemu-utils python3 curl
+          # Debian's live-build (bookworm). Ubuntu's is far older and rejects
+          # --bootloaders / --firmware-chroot / --iso-volume.
+          curl -fsSL -o /tmp/lb.deb http://ftp.debian.org/debian/pool/main/l/live-build/live-build_20230502_all.deb
+          sudo dpkg -i /tmp/lb.deb || sudo apt-get -f install -y
           lb --version
 
       - name: Build the ISO
