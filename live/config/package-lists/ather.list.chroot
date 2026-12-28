@@ -52,6 +52,18 @@ firmware-iwlwifi
 firmware-atheros
 firmware-realtek
 firmware-brcm80211
+# ---- installer -------------------------------------------------------------
+parted
+gdisk
+e2fsprogs
+dosfstools
+squashfs-tools
+grub2-common
+grub-efi-amd64-bin
+grub-pc-bin
+efibootmgr
+os-prober
+eject
 # ---- system ----------------------------------------------------------------
 sudo
 locales
