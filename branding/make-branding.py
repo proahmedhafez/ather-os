@@ -94,25 +94,60 @@ def word_gaps(draw, text, font):
     return gaps
 
 
-def render_bar():
-    """The splash progress bar, as three sprites: a full-width fill, a black
-    cover that slides over its right-hand part, and a translucent track drawn on
-    top. Plymouth's script language cannot scale an image, but it can move one,
-    so sliding the cover is what makes the bar continuous instead of stepped."""
-    track_w, track_h = 420, 6
-    track = Image.new("RGBA", (track_w, track_h), (0, 0, 0, 0))
-    ImageDraw.Draw(track).rounded_rectangle((0, 0, track_w - 1, track_h - 1), radius=3,
-                                            fill=(255, 255, 255, 26))
-    track.save(f"{HERE}/plymouth/ather/bar-bg.png")
+# The approved mockup, measured as fractions of the screen:
+#   lockup  43.75% of width, centred at 43.75% of height
+#   bar     20.3% of width, 0.5% of height thick, centred at 58.9% of height
+#   name    1.5% of height, peak luminance ~108, centred at 65.1% of height
+# Plymouth cannot scale an image, so each supported screen size is drawn.
+SCREENS = (1024, 1280, 1920)
 
-    fill = Image.new("RGBA", (track_w, track_h), (0, 0, 0, 0))
-    ImageDraw.Draw(fill).rounded_rectangle((0, 0, track_w - 1, track_h - 1), radius=3,
-                                           fill=(207, 207, 218, 255))
-    fill.save(f"{HERE}/plymouth/ather/bar-fill.png")
 
-    cover = Image.new("RGBA", (track_w, track_h), (0, 0, 0, 255))
-    cover.save(f"{HERE}/plymouth/ather/bar-cover.png")
-    print(f"bar: track {track_w}x{track_h}, fill, and a sliding cover")
+def render_splash_assets():
+    for w in SCREENS:
+        h = {1024: 768, 1280: 800, 1920: 1080}[w]
+        # the mockup measures the lockup's ink, not its transparent margin, so
+        # size the image until the ink lands on 43.75% of the width
+        src = Image.open(f"{HERE}/plymouth/ather/logo-master.png").convert("RGBA")
+        ink = src.split()[3].getbbox()
+        ink_ratio = (ink[2] - ink[0]) / src.width
+        logo_w = int(round((w * 0.4375) / ink_ratio))
+        logo_h = int(round(src.height * logo_w / src.width))
+        logo = src.resize((logo_w, logo_h), Image.LANCZOS)
+        logo.save(f"{HERE}/plymouth/ather/logo-{w}.png")
+
+        glow = Image.open(f"{HERE}/plymouth/ather/glow-master.png").convert("RGBA")
+        glow.resize((logo_w, logo_h), Image.LANCZOS).save(f"{HERE}/plymouth/ather/glow-{w}.png")
+
+        bar_w = int(round(w * 0.203))
+        bar_h = max(2, int(round(h * 0.005)))
+        radius = max(1, bar_h // 2)
+        track = Image.new("RGBA", (bar_w, bar_h), (0, 0, 0, 0))
+        ImageDraw.Draw(track).rounded_rectangle((0, 0, bar_w - 1, bar_h - 1), radius=radius,
+                                                fill=(255, 255, 255, 26))
+        track.save(f"{HERE}/plymouth/ather/bar-bg-{w}.png")
+        fill = Image.new("RGBA", (bar_w, bar_h), (0, 0, 0, 0))
+        ImageDraw.Draw(fill).rounded_rectangle((0, 0, bar_w - 1, bar_h - 1), radius=radius,
+                                               fill=(207, 207, 218, 255))
+        fill.save(f"{HERE}/plymouth/ather/bar-fill-{w}.png")
+        Image.new("RGBA", (bar_w, bar_h), (0, 0, 0, 255)).save(
+            f"{HERE}/plymouth/ather/bar-cover-{w}.png")
+        sweep = Image.new("RGBA", (max(8, bar_w // 3), bar_h), (0, 0, 0, 0))
+        ImageDraw.Draw(sweep).rounded_rectangle((0, 0, sweep.width - 1, bar_h - 1), radius=radius,
+                                                fill=(255, 255, 255, 90))
+        sweep.save(f"{HERE}/plymouth/ather/bar-sweep-{w}.png")
+
+        # the name: 1.5% of the screen height, dim (peak ~108), not white
+        px = max(10, int(round(h * 0.017)))
+        font = ImageFont.truetype(COPYRIGHT_FONT, px * 2)
+        probe = ImageDraw.Draw(Image.new("RGBA", (1, 1)))
+        b = probe.textbbox((0, 0), COPYRIGHT, font=font)
+        im = Image.new("RGBA", (b[2] - b[0] + 2, b[3] - b[1] + 2), (0, 0, 0, 0))
+        ImageDraw.Draw(im).text((1 - b[0], 1 - b[1]), COPYRIGHT, font=font,
+                                fill=(108, 108, 112, 255))
+        im = im.resize((max(1, im.width // 2), max(1, im.height // 2)), Image.LANCZOS)
+        im.save(f"{HERE}/plymouth/ather/footer-{w}.png")
+        print(f"splash {w}x{h}: logo {logo_w}x{logo_h}, bar {bar_w}x{bar_h}, "
+              f"name {im.width}x{im.height}")
 
 
 def render_footer():
@@ -172,7 +207,7 @@ def main():
     print(f"bootmenu: wrote {BASE} {W}x{H} (no highlight)")
     # the menu is hidden, so there is one background and no selection states
     render_footer()
-    render_bar()
+    render_splash_assets()
 
 
 if __name__ == "__main__":

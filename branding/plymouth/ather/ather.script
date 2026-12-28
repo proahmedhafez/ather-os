@@ -1,6 +1,9 @@
-# Ather OS boot splash
-# Logo above, a smooth progress bar under it, his name under that. Nothing else.
-# Opacity and position only: no blur, no shaders, no GPU-specific code.
+# Ather OS boot splash — built to the approved mockup, in fractions of the screen
+#   lockup  43.75% of width, centred at 43.75% of height
+#   bar     20.3% of width, 0.5% of height thick, centred at 58.9% of height
+#   name    1.5% of height, dim, centred at 65.1% of height
+# Plymouth's script language cannot scale an image, so each supported screen
+# size has its own set of assets and the closest one is chosen here.
 
 Window.SetBackgroundTopColor (0.0, 0.0, 0.0);
 Window.SetBackgroundBottomColor (0.0, 0.0, 0.0);
@@ -8,30 +11,53 @@ Window.SetBackgroundBottomColor (0.0, 0.0, 0.0);
 screen.w = Window.GetWidth ();
 screen.h = Window.GetHeight ();
 screen.cx = screen.w / 2;
-screen.cy = screen.h * 44 / 100;
 
-logo.image = Image ("logo.png");
+if (screen.w >= 1600) {
+    logo.image = Image ("logo-1920.png");
+    glow.image = Image ("glow-1920.png");
+    bar.track = Image ("bar-bg-1920.png");
+    bar.fill = Image ("bar-fill-1920.png");
+    bar.cover_image = Image ("bar-cover-1920.png");
+    bar.sweep = Image ("bar-sweep-1920.png");
+    footer.image = Image ("footer-1920.png");
+} else {
+    if (screen.w >= 1152) {
+        logo.image = Image ("logo-1280.png");
+        glow.image = Image ("glow-1280.png");
+        bar.track = Image ("bar-bg-1280.png");
+        bar.fill = Image ("bar-fill-1280.png");
+        bar.cover_image = Image ("bar-cover-1280.png");
+        bar.sweep = Image ("bar-sweep-1280.png");
+        footer.image = Image ("footer-1280.png");
+    } else {
+        logo.image = Image ("logo-1024.png");
+        glow.image = Image ("glow-1024.png");
+        bar.track = Image ("bar-bg-1024.png");
+        bar.fill = Image ("bar-fill-1024.png");
+        bar.cover_image = Image ("bar-cover-1024.png");
+        bar.sweep = Image ("bar-sweep-1024.png");
+        footer.image = Image ("footer-1024.png");
+    }
+}
+
+logo.cy = screen.h * 0.4375;
 logo.sprite = Sprite (logo.image);
 logo.sprite.SetX (screen.cx - logo.image.GetWidth () / 2);
-logo.sprite.SetY (screen.cy - logo.image.GetHeight () / 2);
+logo.sprite.SetY (logo.cy - logo.image.GetHeight () / 2);
 
-glow.image = Image ("glow.png");
 glow.sprite = Sprite (glow.image);
 glow.sprite.SetX (screen.cx - glow.image.GetWidth () / 2);
-glow.sprite.SetY (screen.cy - glow.image.GetHeight () / 2);
+glow.sprite.SetY (logo.cy - glow.image.GetHeight () / 2);
 glow.sprite.SetOpacity (0.12);
 
-# The progress bar is three sprites: the full fill, a black cover that slides
-# over its right-hand part, and the translucent track drawn on top. Moving the
-# cover is what makes the bar continuous — the script language cannot scale an
-# image, but it can move one, so there are no steps to see.
-bar.track = Image ("bar-bg.png");
-bar.fill = Image ("bar-fill.png");
-bar.cover_image = Image ("bar-cover.png");
-
-bar.x = screen.cx - bar.fill.GetWidth () / 2;
-bar.y = screen.cy + 118;
+# The bar is three sprites: the full fill, a black cover that slides over its
+# right-hand part, and the translucent track on top. Moving the cover is what
+# makes the bar continuous — the script language cannot scale an image, but it
+# can move one, so there are no steps to see.
+bar.cy = screen.h * 0.589;
 bar.w = bar.fill.GetWidth ();
+bar.x = screen.cx - bar.w / 2;
+bar.y = bar.cy - bar.fill.GetHeight () / 2;
 
 bar.fill_sprite = Sprite (bar.fill);
 bar.fill_sprite.SetX (bar.x);
@@ -45,24 +71,22 @@ bar.track_sprite = Sprite (bar.track);
 bar.track_sprite.SetX (bar.x);
 bar.track_sprite.SetY (bar.y);
 
-# footer: "© Ahmed Abdelhafez" baked as an image, so it uses the exact type
-# and tracking regardless of which fonts the initramfs has.
-footer.image = Image ("footer.png");
+# his name, dim, under the bar
+footer.cy = screen.h * 0.651;
 footer.sprite = Sprite (footer.image);
 footer.sprite.SetX (screen.cx - footer.image.GetWidth () / 2);
-footer.sprite.SetY (bar.y + 30);
+footer.sprite.SetY (footer.cy - footer.image.GetHeight () / 2);
 
 # a soft sweep says the machine is alive while there is no real progress yet
-bar.sweep = Image ("bar-sweep.png");
 bar.sweep_sprite = Sprite (bar.sweep);
 bar.sweep_w = bar.sweep.GetWidth ();
 bar.sweep_sprite.SetY (bar.y);
 bar.span = bar.w + bar.sweep_w;
 bar.pos = 0;
 
-bar.target = 0;      # what plymouth last reported
-bar.cur = 0;         # what the bar is showing, eased toward the target
-bar.stall = 0;       # frames since the target last moved
+bar.target = 0;
+bar.cur = 0;
+bar.stall = 0;
 bar.last_target = -1;
 
 frame = 0;
