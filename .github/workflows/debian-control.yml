@@ -1,18 +1,22 @@
 name: Debian control — does stock GNOME survive this lab
 
 # One question, asked once: is a black desktop our image's fault or the lab's?
-# Boots the official Debian 12 GNOME live image with the same QEMU arguments
-# the Ather lab uses and photographs it at fixed intervals.
+# Boots an official Debian GNOME live image with the same QEMU arguments the
+# Ather lab uses and photographs it at fixed intervals.
+#
+# This branch asks the same question of Debian 11 (bullseye, GNOME 3.38) instead
+# of Debian 12 (bookworm, GNOME 43): if the base release is the variable, an
+# older one should paint where ours does not.
 on:
   push:
-    branches: [main]
+    branches: [main, "control/**"]
     paths:
       - "ci/control.py"
       - ".github/workflows/debian-control.yml"
   workflow_dispatch:
 
 concurrency:
-  group: control
+  group: control-bullseye
   cancel-in-progress: true
 
 jobs:
@@ -37,7 +41,7 @@ jobs:
       - name: Fetch the official Debian GNOME live image
         run: |
           set -o pipefail
-          DIR=https://cdimage.debian.org/debian-cd/current-live/amd64/iso-hybrid/
+          DIR=https://cdimage.debian.org/mirror/cdimage/archive/11.11.0-live/amd64/iso-hybrid/
           URL=$(curl -fsSL "$DIR" | grep -o 'debian-live-[0-9.]*-amd64-gnome\.iso' | head -1)
           test -n "$URL" || { echo "::error::no gnome live image in $DIR"; exit 1; }
           echo "control image: $URL"
@@ -55,7 +59,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: debian-control
+          name: debian-control-bullseye
           path: |
             ci-out/control/shots/*.png
             ci-out/control/console.log
