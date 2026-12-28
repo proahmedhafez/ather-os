@@ -1,13 +1,22 @@
 #!/bin/sh
 # Replace live-build's stock Debian boot menu with the Ather boot screen.
-# syslinux cannot shape Arabic, so the menu labels are baked into the
-# background image and the text entries are blanked: the screen the user sees
-# is the image, and the entries stay functional (arrow keys + Enter, or 1/2/3).
+# syslinux cannot shape Arabic, so the labels are baked into the background
+# image and the text entries are blanked: the screen is the image, and the
+# entries stay functional (arrows + Enter, or 1/2/3).
 set -e
-SYSL=boot/syslinux
-if [ -d "$SYSL" ]; then
-  [ -f @BRAND@/bootmenu.png ] && cp @BRAND@/bootmenu.png "$SYSL/splash.png"
-  cat > "$SYSL/stdmenu.cfg" <<'STD'
+BIN=""
+for d in binary ./binary ../binary; do
+  if [ -d "$d/boot/syslinux" ]; then BIN="$d"; break; fi
+done
+if [ -z "$BIN" ]; then
+  BIN=$(find . -maxdepth 4 -type d -path '*/boot/syslinux' 2>/dev/null | head -1 | sed 's|/boot/syslinux$||')
+fi
+echo "ather-bootmenu: binary root = ${BIN:-NOT FOUND} (cwd $PWD)"
+[ -n "$BIN" ] || exit 0
+
+SYSL="$BIN/boot/syslinux"
+[ -f @BRAND@/bootmenu.png ] && cp @BRAND@/bootmenu.png "$SYSL/splash.png"
+cat > "$SYSL/stdmenu.cfg" <<'STD'
 menu background splash.png
 menu resolution 1024 768
 menu color title	* #00000000 #00000000 none
@@ -24,23 +33,25 @@ menu timeoutrow 0
 menu tabmsgrow 0
 menu tabmsg
 STD
-  # the main config wins over anything set in an included file, so set these last
-  for main in "$SYSL/syslinux.cfg" "$SYSL/isolinux.cfg"; do
-    [ -f "$main" ] || continue
-    grep -q '^timeout' "$main" || printf '\ntimeout 30\nprompt 0\n' >> "$main"
-  done
-  sed -i 's/^menu title.*/menu title/' "$SYSL/menu.cfg" 2>/dev/null || true
-  for f in "$SYSL"/live.cfg "$SYSL"/menu.cfg "$SYSL"/stdmenu.cfg; do
-    [ -f "$f" ] || continue
-    sed -i 's/^\([[:space:]]*menu label\).*/\1 /' "$f"
-  done
-  sed -i 's/Debian GNU\/Linux/Ather OS/g' "$SYSL"/*.cfg 2>/dev/null || true
-fi
-if [ -d boot/grub ]; then
-  [ -f @BRAND@/bootmenu.png ] && cp @BRAND@/bootmenu.png boot/grub/ather.png
-  sed -i 's/^set timeout=.*/set timeout=3/' boot/grub/grub.cfg 2>/dev/null || true
-  sed -i 's/^\([[:space:]]*menuentry "[^"]*"\)/menuentry " "/' boot/grub/grub.cfg 2>/dev/null || true
-  sed -i 's/Debian GNU\/Linux/Ather OS/g' boot/grub/grub.cfg 2>/dev/null || true
-  grep -q 'background_image' boot/grub/grub.cfg 2>/dev/null || \
-    sed -i '0,/^set /s//background_image \/boot\/grub\/ather.png\nset /' boot/grub/grub.cfg 2>/dev/null || true
+sed -i 's/^menu title.*/menu title/' "$SYSL/menu.cfg" 2>/dev/null || true
+for f in "$SYSL"/live.cfg "$SYSL"/menu.cfg "$SYSL"/stdmenu.cfg; do
+  [ -f "$f" ] || continue
+  sed -i 's/^\([[:space:]]*menu label\).*/\1 /' "$f"
+done
+sed -i 's/Debian GNU\/Linux/Ather OS/g' "$SYSL"/*.cfg 2>/dev/null || true
+# the main config wins over included files, so set the autoboot last
+for main in "$SYSL/syslinux.cfg" "$SYSL/isolinux.cfg"; do
+  [ -f "$main" ] || continue
+  sed -i '/^timeout/d; /^prompt/d' "$main"
+  printf '\ntimeout 30\nprompt 0\n' >> "$main"
+  echo "ather-bootmenu: patched $main"
+done
+ls -la "$SYSL" | head -20
+
+if [ -d "$BIN/boot/grub" ]; then
+  [ -f @BRAND@/bootmenu.png ] && cp @BRAND@/bootmenu.png "$BIN/boot/grub/ather.png"
+  sed -i 's/^set timeout=.*/set timeout=3/' "$BIN/boot/grub/grub.cfg" 2>/dev/null || true
+  sed -i 's/^\([[:space:]]*menuentry "[^"]*"\)/menuentry " "/' "$BIN/boot/grub/grub.cfg" 2>/dev/null || true
+  sed -i 's/Debian GNU\/Linux/Ather OS/g' "$BIN/boot/grub/grub.cfg" 2>/dev/null || true
+  echo "ather-bootmenu: patched grub"
 fi

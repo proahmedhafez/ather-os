@@ -9,6 +9,7 @@ mark() { log "ATHER-LAB-MARK $1"; }
 item() { log "ATHER-LAB-ITEM|$1|$2|$3"; }   # id | pass/fail | detail
 
 U=ahmed
+id -u ahmed >/dev/null 2>&1 || U=user
 UIDN=$(id -u "$U" 2>/dev/null || echo 1000)
 export DISPLAY=:0
 XA=$(ls /run/user/$UIDN/gdm/Xauthority /run/user/$UIDN/.mutter-Xwaylandauth.* 2>/dev/null | head -1)

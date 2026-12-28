@@ -84,6 +84,7 @@ def qemu(args, log):
                                 stdout=open(log, "w"), stderr=subprocess.STDOUT)
         time.sleep(3)
         if proc.poll() is None:
+            print(f"  qemu running with {video}", flush=True)
             return proc
         print(f"  qemu rejected video option {video}, trying next", flush=True)
         try:
@@ -175,6 +176,7 @@ def write_report(items, shots):
     failed_required = [i for i in items if i["status"] != "pass" and i["id"] in REQUIRED]
     missing = sorted({i for i in REQUIRED if not any(x["id"] == i for x in items)})
     data = {"items": items, "screenshots": sorted(os.listdir(SHOTS)),
+            "iso": os.path.basename(ISO),
             "required_failed": [i["id"] for i in failed_required],
             "required_missing": missing, "ok": not failed_required and not missing}
     with open(os.path.join(OUT, "results.json"), "w") as f:
