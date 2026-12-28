@@ -36,20 +36,28 @@ hybrid ISO with syslinux and GRUB-EFI).
 |---|---|
 | **Base** | Debian GNU/Linux 12 "bookworm", amd64, live-build |
 | **Desktop** | GNOME, dark by default, bottom dock, Papirus-Dark icons |
-| **Boot** | Ather plymouth splash — logo, breathing glow, hairline bar, `© Ahmed Abdelhafez` |
+| **Boot** | Ather plymouth splash — logo, breathing glow, hairline bar, `© أحمد عبد الحافظ` |
 | **Wallpaper** | Ather galaxy |
-| **Store** | Ather Store (GNOME Software) with the **Flathub** remote preinstalled |
+| **Store** | Ather Store — «تطبيقات أثر» first, backed by his own Flatpak repo, then **Flathub** |
 | **Apps** | Firefox, Files, Terminal, Text Editor, Calculator, Disk Utility, Archive Manager, Document Viewer |
-| **Language** | English and Arabic (Noto Sans + Arabic), US/Arabic keyboard toggle with Alt+Shift |
+| **Language** | Arabic (ar_EG) is the system language out of the box — RTL, Arabic keyboard first, English one Alt+Shift away. System font: IBM Plex Sans Arabic |
 | **Firmware** | Intel, Atheros, Realtek and Broadcom Wi-Fi firmware included |
 | **Boot entry** | Live user `ahmed`, autologin, timezone Africa/Cairo |
 
 ## The store
 
-**Ather Store** is a real store, not a mockup. It is GNOME Software with the
-Flathub remote baked into the image at build time
-(`/etc/flatpak/remotes.d/flathub.flatpakrepo`), so the catalogue is live on
-first boot and installs run through Flatpak with real sandboxing.
+**Ather Store** is a real store, not a mockup — its own GTK4 app, Arabic UI.
+It has two sections:
+
+1. **تطبيقات أثر** — his own apps, read from his Flatpak repository
+   ([ather-apps](https://github.com/proahmedhafez/ather-apps), served from
+   GitHub Pages). It is the first thing on screen and refreshes its catalogue
+   every time the store opens, so a freshly published build shows up by itself.
+2. **من فلاهَب** — the Flathub catalogue, searchable.
+
+Flathub is baked into the image at build time
+(`/etc/flatpak/remotes.d/flathub.flatpakrepo`), and installs run as user-level
+Flatpak — real sandboxed installs, no root prompt.
 
 ```sh
 flatpak remote-list --system     # flathub
@@ -91,6 +99,8 @@ splash, working Flathub-backed store, Wi-Fi, Arabic input and fonts.
 Not there yet:
 
 - no installer — it is a live session, nothing is written to disk
+- Arabic covers Ather's own surfaces and the GNOME/app stack that ships Arabic
+  translations; upstream apps without an Arabic translation still show English
 - no Ather-specific kernel, theme pack or first-run setup yet
 - UEFI boot is produced but only the BIOS path is exercised in CI
 - no persistence partition

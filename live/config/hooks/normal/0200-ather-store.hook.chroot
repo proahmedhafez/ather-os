@@ -1,5 +1,5 @@
 #!/bin/sh
-# Ather Store: GNOME Software (Ather-branded) backed by Flathub.
+# Ather Store: Flathub + his own repo wired in system-wide.
 set -e
 export FLATPAK_SYSTEM_DIR=/var/lib/flatpak
 install -d /var/lib/flatpak /etc/flatpak/remotes.d

@@ -37,6 +37,8 @@ xdg-desktop-portal
 xdg-desktop-portal-gnome
 # ---- apps ------------------------------------------------------------------
 firefox-esr
+firefox-esr-l10n-ar
+fonts-noto-naskh-arabic
 # ---- branding and boot -----------------------------------------------------
 plymouth
 plymouth-themes
