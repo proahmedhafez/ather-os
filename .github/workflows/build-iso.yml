@@ -147,10 +147,12 @@ jobs:
           TAG="v${VERSION}"
           SIZE=$(du -h "$ISO" | cut -f1)
           SHA=$(sha256sum "$ISO" | cut -d' ' -f1)
-          if [ -f ci/install-test.py ]; then
+          if [ -f ci-out/install/install-results.json ] && [ "$(jq -r '.ok' ci-out/install/install-results.json)" = "true" ]; then
             INSTALLER="included, and tested end to end on throwaway disks in the same run as this build: a wrong confirmation is refused with the disk untouched, a confirmed wipe installs, and the installed disk boots on its own."
+          elif [ -f ci-out/install/install-results.json ]; then
+            INSTALLER="in the image but NOT proven in this build: the install test ran and did not pass ($(jq -r '[.cases[] | select(.status!="pass") | .id] | join(", ")' ci-out/install/install-results.json)). Do not rely on it."
           else
-            INSTALLER="NOT in this build. It is not finished, so the live session does not ship one, and nothing here pretends otherwise."
+            INSTALLER="in the image but NOT tested in this build: the install test did not run."
           fi
           cat > /tmp/notes.md <<NOTES
           Ather OS ${VERSION} (alpha) — first public build.

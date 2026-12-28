@@ -322,10 +322,10 @@ else
 fi
 
 # 11. installer
-if command -v calamares >/dev/null 2>&1 || [ -f /usr/share/applications/calamares.desktop ]; then
-  item installer pass "calamares present"
+if command -v ather-installer >/dev/null 2>&1; then
+  item installer pass "ather-installer present ($(ather-installer --version 2>/dev/null || echo version unset))"
 else
-  item installer fail "no installer in this build"
+  item installer fail "ather-installer is not in the image"
 fi
 
 mark done
