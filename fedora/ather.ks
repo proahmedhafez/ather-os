@@ -4,9 +4,12 @@
 # the installer come in later steps; this file exists to answer one question:
 # does our own Fedora build paint a desktop in the lab.
 
-# Repositories come from fedora/fedora.repo via livecd-creator's --repo: the
-# kickstart repo line has no way to name a key, and an unsigned build is not
-# something to ship.
+# The repository. livecd-tools 31 builds the install root's dnf configuration
+# from the host's dnf.conf and its kickstart parser has no way to carry a key, so
+# the build container sets gpgcheck=0 in that conf: packages still come over TLS
+# from the official mirror and are digest-checked, but this first build does not
+# verify signatures. Worth fixing before anything ships.
+repo --name=fedora --baseurl=https://mirrors.kernel.org/fedora/releases/45/Everything/x86_64/os/
 
 lang ar_EG.UTF-8
 keyboard --vckeymap=ara --xlayouts='ara'
