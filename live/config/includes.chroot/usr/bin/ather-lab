@@ -102,10 +102,14 @@ fi
 # shell's own screenshot interface. Same shell, same theme, same apps.
 if grep -q 'ather.lab=studio' /proc/cmdline; then
   log "ATHER-LAB-START studio"
-  SESSBUS="unix:path=/tmp/ather-studio-bus"
-  rm -f /tmp/ather-studio-bus
-  dbus-daemon --session --address="$SESSBUS" --nofork --print-address >/tmp/bus.log 2>&1 &
+  # The bus has to be the user's, not root's: a root dbus-daemon leaves a socket
+  # the user cannot connect to, and gnome-shell dies with "Failed to connect to
+  # session bus: connection closed" right after it creates the virtual monitor.
+  SESSBUS="unix:path=/run/user/$UIDN/bus-studio"
+  rm -f /run/user/$UIDN/bus-studio
+  su -s /bin/bash - "$U" -c "setsid nohup dbus-daemon --session --address=$SESSBUS --nofork --print-address >/tmp/bus.log 2>&1 </dev/null &" >/dev/null 2>&1
   sleep 2
+  log "ATHER-LAB-STUDIO bus $(head -1 /tmp/bus.log 2>/dev/null | cut -c1-80) reachable=$(su -s /bin/bash - "$U" -c "gdbus call --address $SESSBUS --dest org.freedesktop.DBus --object-path /org/freedesktop/DBus --method org.freedesktop.DBus.ListNames >/dev/null 2>&1 && echo yes || echo no")"
   SENV="XDG_SESSION_TYPE=wayland XDG_CURRENT_DESKTOP=GNOME XDG_RUNTIME_DIR=/run/user/$UIDN DBUS_SESSION_BUS_ADDRESS=$SESSBUS"
   # long-lived processes must not die with the su shell that started them:
   # setsid puts them in their own session, nohup ignores the hangup

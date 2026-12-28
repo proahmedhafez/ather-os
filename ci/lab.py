@@ -168,7 +168,9 @@ def visual_pass():
         # is around half: the reviewer checks the empty track against the fill at
         # the proportion the mockup shows, and a frame at 95% cannot show it
         schedule = [(2, "01-boot-menu.png")]
-        schedule += [(t, f"splashseq-{t:02d}.png") for t in range(8, 57, 2)]
+        # the name starts with 0 so the lab pass, which clears the frames of a
+        # failed attempt, does not delete the splash burst
+        schedule += [(t, f"05-splashseq-{t:02d}.png") for t in range(8, 57, 2)]
         schedule += [(58, "07-boot-later.png")]
         for at, name in schedule:
             while time.time() - t0 < at:
@@ -353,7 +355,7 @@ def mid_splash_frame():
     """Pick the splash frame closest to half-filled and keep it as
     06-splash-mid.png, with the figure it was chosen on."""
     import shutil
-    seq = sorted(f for f in os.listdir(SHOTS) if f.startswith("splashseq-") and f.endswith(".png"))
+    seq = sorted(f for f in os.listdir(SHOTS) if "splashseq-" in f and f.endswith(".png"))
     if not seq:
         return {"id": "splash-mid", "status": "fail",
                 "detail": "no splash burst was captured, so the track cannot be checked at half progress"}
