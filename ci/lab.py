@@ -23,7 +23,9 @@ QMP = os.path.join(OUT, "qmp.sock")
 open(SERIAL, "w").close()
 
 REQUIRED = {"desktop", "language", "font", "rtl", "store-opens", "network",
-            "flatpak-remotes", "flathub-catalogue", "plymouth"}
+            "flatpak-remotes", "flathub-catalogue", "plymouth",
+            "frame-10-desktop-dock", "frame-20-store", "frame-30-settings",
+            "capture-10-desktop-dock", "capture-20-store"}
 APPEND = ("boot=live components quiet splash systemd.show_status=1 "
           "console=ttyS0,115200n8 hostname=ather username=ahmed "
           "locales=ar_EG.UTF-8,en_US.UTF-8 keyboard-layouts=ara,us "
@@ -66,10 +68,13 @@ class Qmp:
         return ok
 
 
-BASE = ["-machine", "q35", "-cpu", "max", "-m", "4096", "-smp", "4",
+BASE = ["-machine", "q35", "-cpu", "max", "-m", "8192", "-smp", "4",
         "-display", "none", "-serial", f"file:{SERIAL}",
         "-qmp", f"unix:{QMP},server=on,wait=off", "-no-reboot",
-        "-device", "ich9-intel-hda", "-device", "hda-duplex"]
+        "-device", "ich9-intel-hda", "-device", "hda-output"]
+
+
+SHARE = None
 
 
 def qemu(args, log):
@@ -78,12 +83,15 @@ def qemu(args, log):
     for p in (QMP,):
         if os.path.exists(p):
             os.unlink(p)
-    for video in (["-device", "VGA,edid=on,xres=1920,yres=1200"], ["-vga", "std"]):
+    for video in (["-device", "virtio-vga"], ["-device", "VGA,edid=on,xres=1920,yres=1200"], ["-vga", "std"]):
         open(SERIAL, "w").close()
-        proc = subprocess.Popen(["qemu-system-x86_64"] + BASE + video + args,
+        proc = subprocess.Popen(["qemu-system-x86_64"] + BASE + video
+                                + (["-virtfs", f"local,path={SHARE},security_model=none,mount_tag=athershots"]
+                                   if SHARE else []) + args,
                                 stdout=open(log, "w"), stderr=subprocess.STDOUT)
         time.sleep(3)
         if proc.poll() is None:
+            print(f"  qemu running with {video}", flush=True)
             return proc
         print(f"  qemu rejected video option {video}, trying next", flush=True)
         try:
@@ -107,9 +115,9 @@ def visual_pass():
     proc = qemu(["-cdrom", ISO, "-boot", "d"], os.path.join(OUT, "qemu-visual.log"))
     try:
         q = Qmp(QMP)
-        for at, name in ((6, "01-boot-menu.png"), (14, "02-boot-menu-later.png"),
-                         (25, "03-splash.png"), (40, "04-splash-later.png"),
-                         (60, "05-splash-final.png")):
+        for at, name in ((2, "01-boot-menu.png"), (12, "03-splash.png"),
+                         (22, "04-splash-later.png"), (35, "05-splash-final.png"),
+                         (50, "06-splash-late.png")):
             while time.time() - t0 < at:
                 time.sleep(1)
             q.shot(name)
@@ -131,6 +139,8 @@ def lab_pass():
                     "-extract", "/live/vmlinuz", os.path.join(kdir, "vmlinuz"),
                     "-extract", "/live/initrd.img", os.path.join(kdir, "initrd.img")],
                    check=True, capture_output=True)
+    global SHARE
+    SHARE = SHOTS
     proc = qemu(["-kernel", os.path.join(kdir, "vmlinuz"),
                  "-initrd", os.path.join(kdir, "initrd.img"),
                  "-append", APPEND, "-cdrom", ISO], os.path.join(OUT, "qemu-lab.log"))
@@ -164,17 +174,46 @@ def lab_pass():
         print("  timeout — killing qemu", flush=True)
         proc.kill()
     items = []
-    for line in serial_text().splitlines():
-        if line.startswith("ATHER-LAB-ITEM|"):
-            _, ident, status, detail = (line.split("|", 3) + ["", ""])[:4]
-            items.append({"id": ident, "status": status, "detail": detail})
+    for m in re.finditer(r"ATHER-LAB-SHOT\|([^|\s]*)\|([^|\s]*)\|([^\r\n]*)", serial_text()):
+        items.append({"id": f"capture-{m.group(1)}", "status": m.group(2),
+                      "detail": m.group(3).strip()})
+    for m in re.finditer(r"ATHER-LAB-ITEM\|([^|\s]*)\|([^|\s]*)\|([^\r\n]*)", serial_text()):
+        items.append({"id": m.group(1), "status": m.group(2), "detail": m.group(3).strip()})
     return items, done
 
 
+def frame_checks():
+    """Every screenshot must be a real picture, not one flat colour."""
+    try:
+        from PIL import Image
+    except ImportError:
+        return [{"id": "frame-check", "status": "fail",
+                 "detail": "PIL missing on the runner: frames were not verified"}]
+    items = []
+    for name in sorted(os.listdir(SHOTS)):
+        if not name.endswith(".png"):
+            continue
+        path = os.path.join(SHOTS, name)
+        try:
+            im = Image.open(path).convert("RGB")
+            colours = im.getcolors(maxcolors=1_000_000) or []
+            distinct = len(colours)
+            share = (max(c[0] for c in colours) / (im.width * im.height)) if colours else 1.0
+            ok = distinct >= 50 and share <= 0.99
+            items.append({"id": f"frame-{name[:-4]}", "status": "pass" if ok else "fail",
+                          "detail": f"{im.width}x{im.height}, {distinct} distinct colours, "
+                                    f"largest colour {share * 100:.1f}% of the frame"})
+        except Exception as exc:
+            items.append({"id": f"frame-{name[:-4]}", "status": "fail", "detail": str(exc)[:120]})
+    return items
+
+
 def write_report(items, shots):
+    items = items + frame_checks()
     failed_required = [i for i in items if i["status"] != "pass" and i["id"] in REQUIRED]
     missing = sorted({i for i in REQUIRED if not any(x["id"] == i for x in items)})
     data = {"items": items, "screenshots": sorted(os.listdir(SHOTS)),
+            "iso": os.path.basename(ISO),
             "required_failed": [i["id"] for i in failed_required],
             "required_missing": missing, "ok": not failed_required and not missing}
     with open(os.path.join(OUT, "results.json"), "w") as f:

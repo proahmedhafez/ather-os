@@ -32,7 +32,7 @@ lb config noauto \
   --iso-publisher "Ahmed Abdelhafez" \
   --iso-volume "ATHER_OS" \
   --bootappend-live "boot=live components quiet splash systemd.show_status=1 console=ttyS0,115200n8 hostname=ather username=ahmed locales=ar_EG.UTF-8,en_US.UTF-8 keyboard-layouts=ara,us timezone=Africa/Cairo" \
-  --compression xz --compression-level 6 \
+  --compression xz \
   --mirror-bootstrap http://deb.debian.org/debian \
   --mirror-chroot http://deb.debian.org/debian \
   --mirror-chroot-security http://security.debian.org/debian-security \
@@ -41,6 +41,9 @@ lb config noauto \
 
 # repo config over the live-build skeleton
 cp -a "$ROOT/live/config/." config/
+# binary hooks need real paths to the brand assets
+sed -i "s|@BRAND@|$ROOT/branding|g" config/hooks/live/*.hook.binary 2>/dev/null || true
+chmod +x config/hooks/live/*.hook.binary 2>/dev/null || true
 
 # brand kit goes into the chroot
 mkdir -p config/includes.chroot/usr/share/ather-kit
@@ -51,5 +54,5 @@ chmod +x config/hooks/normal/*.hook.chroot
 
 lb build
 
-mv -v live-image-amd64.hybrid.iso "$ROOT/$ISO_NAME"
-echo "built: $ROOT/$ISO_NAME ($(du -h "$ROOT/$ISO_NAME" | cut -f1))"
+mv -v live-image-amd64.hybrid.iso "$WORK/$ISO_NAME"
+echo "built: $WORK/$ISO_NAME ($(du -h "$WORK/$ISO_NAME" | cut -f1))"

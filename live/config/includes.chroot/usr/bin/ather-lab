@@ -8,12 +8,40 @@ log()  { printf '%s\n' "$*" >> "$SER"; }
 mark() { log "ATHER-LAB-MARK $1"; }
 item() { log "ATHER-LAB-ITEM|$1|$2|$3"; }   # id | pass/fail | detail
 
-U=ahmed
+U=$(loginctl list-sessions --no-legend 2>/dev/null | awk '{print $3}' | grep -v '^$' | head -1)
+[ -n "$U" ] || U=ahmed
+id -u "$U" >/dev/null 2>&1 || U=ahmed
 UIDN=$(id -u "$U" 2>/dev/null || echo 1000)
+log "ATHER-LAB-USER $U $UIDN"
 export DISPLAY=:0
 XA=$(ls /run/user/$UIDN/gdm/Xauthority /run/user/$UIDN/.mutter-Xwaylandauth.* 2>/dev/null | head -1)
 export XAUTHORITY="$XA"
-run_user() { su -s /bin/bash - "$U" -c "DISPLAY=:0 XAUTHORITY=$XA $1" >/dev/null 2>&1 & }
+BUS="unix:path=/run/user/$UIDN/bus"
+WAY=$(ls /run/user/$UIDN/wayland-* 2>/dev/null | head -1 | xargs -r basename)
+[ -n "$WAY" ] || WAY=wayland-0
+ENVV="DISPLAY=:0 WAYLAND_DISPLAY=$WAY XAUTHORITY=$XA DBUS_SESSION_BUS_ADDRESS=$BUS XDG_RUNTIME_DIR=/run/user/$UIDN"
+run_user() { su -s /bin/bash - "$U" -c "$ENVV $1" >/dev/null 2>&1 & }
+# screenshots come from inside the session (grim on the Wayland socket) and
+# land in a 9p share the host reads, so what we judge is what the user sees
+SHARE=/mnt/athershots
+mkdir -p "$SHARE"
+mount -t 9p -o trans=virtio,version=9p2000.L athershots "$SHARE" 2>/dev/null || true
+shot() {
+  rm -f "$SHARE/$1.png"
+  how=""
+  if su -s /bin/bash - "$U" -c "$ENVV gnome-screenshot -f '$SHARE/$1.png'" >/dev/null 2>&1 && [ -s "$SHARE/$1.png" ]; then
+    how=gnome-screenshot
+  elif su -s /bin/bash - "$U" -c "$ENVV grim '$SHARE/$1.png'" >/dev/null 2>&1 && [ -s "$SHARE/$1.png" ]; then
+    how=grim
+  fi
+  if [ -n "$how" ]; then
+    log "ATHER-LAB-SHOT|$1|ok|$how $(stat -c%s "$SHARE/$1.png") bytes"
+  else
+    err=$(su -s /bin/bash - "$U" -c "$ENVV gnome-screenshot -f '$SHARE/$1.png'" 2>&1 | tail -1)
+    log "ATHER-LAB-SHOT|$1|fail|no capture (user=$U WAYLAND_DISPLAY=$WAY XDG_RUNTIME_DIR=/run/user/$UIDN): $err"
+  fi
+  mark "$1"
+}
 
 # install mode: prove the installer end to end on the throwaway disk
 if grep -q 'ather.lab=install' /proc/cmdline; then
@@ -28,34 +56,48 @@ fi
 
 log "ATHER-LAB-START"
 
-# 1. graphical target
-ok=fail; for i in $(seq 1 120); do
-  [ "$(systemctl is-active graphical.target)" = active ] && { ok=pass; break; }
-  sleep 5
+# 1. the desktop: a running shell/X server, not graphical.target (the live
+#    default target is multi-user, so graphical.target stays inactive)
+ok=fail
+for i in $(seq 1 150); do
+  if pgrep -x gnome-shell >/dev/null || pgrep -x Xorg >/dev/null || pgrep -x Xwayland >/dev/null; then
+    ok=pass; break
+  fi
+  sleep 4
 done
-item desktop "$ok" "graphical.target=$(systemctl is-active graphical.target)"
-[ "$ok" = pass ] || { mark done; sleep 3; systemctl poweroff -f; exit 0; }
-sleep 6
+shells=$(pgrep -c -x gnome-shell 2>/dev/null || echo 0)
+xs=$(pgrep -c -x Xorg 2>/dev/null || echo 0)
+item desktop "$ok" "gnome-shell=$shells xorg=$xs graphical.target=$(systemctl is-active graphical.target)"
+if [ "$ok" != pass ]; then
+  item desktop-diag fail "$(systemctl status gdm --no-pager 2>&1 | tail -3 | tr '\n' ' ' | cut -c1-200)"
+  mark done
+  sleep 3
+  systemctl poweroff -f
+  exit 0
+fi
+sleep 12
 
-# dock: show it for the desktop proof, then prove autohide hides it again
-gset() { su -s /bin/bash - "$U" -c "DISPLAY=:0 XAUTHORITY=$XA gsettings set org.gnome.shell.extensions.dash-to-dock $1 $2"; }
+# 1b. the dock: show it for the desktop proof, then prove autohide hides it
+gset() { su -s /bin/bash - "$U" -c "$ENVV gsettings set org.gnome.shell.extensions.dash-to-dock $1 $2" >/dev/null 2>&1; }
 gset autohide false
 gset intellihide false
 sleep 5
-mark dock-shown
+shot 10-desktop-dock
 sleep 10
 gset autohide true
 gset intellihide true
 sleep 5
-mark dock-hidden
+shot 11-desktop-autohide
 sleep 8
 
-# 2. language, RTL, font
+# 2. language and text direction together: a passing locale with an LTR UI is
+#    exactly the failure this check exists to catch, so it is one item
 loc=$(grep -h '^LANG=' /etc/default/locale | cut -d= -f2)
-item language "$([ "$loc" = "ar_EG.UTF-8" ] && echo pass || echo fail)" "LANG=$loc"
-gdir=$(su -s /bin/bash - "$U" -c "DISPLAY=:0 XAUTHORITY=$XA python3 /usr/bin/ather-rtl-check" 2>/dev/null | tail -1)
-item rtl "$([ "$gdir" = rtl ] && echo pass || echo fail)" "GTK default text direction = ${gdir:-unknown}"
-fm=$(su -s /bin/bash - "$U" -c "DISPLAY=:0 XAUTHORITY=$XA fc-match -f '%{family}\n' sans" 2>/dev/null)
+sess_lang=$(su -s /bin/bash - "$U" -c "$ENVV printenv LANG" 2>/dev/null | tail -1)
+gdir=$(su -s /bin/bash - "$U" -c "$ENVV python3 /usr/bin/ather-rtl-check" 2>&1 | tail -1)
+if [ "$loc" = "ar_EG.UTF-8" ] && [ "$gdir" = "rtl" ]; then lstat=pass; else lstat=fail; fi
+item language "$lstat" "system LANG=$loc session LANG=${sess_lang:-unset} GTK direction=${gdir:-unknown}"
+fm=$(su -s /bin/bash - "$U" -c "$ENVV fc-match -f %{family} sans" 2>&1 | tail -1)
 item font "$(echo "$fm" | grep -qi 'IBM Plex Sans Arabic' && echo pass || echo fail)" "fc-match sans = $fm"
 item plex-installed "$(fc-list 2>/dev/null | grep -qi 'IBM Plex Sans Arabic' && echo pass || echo fail)" "$(fc-list 2>/dev/null | grep -ci 'IBM Plex Sans Arabic') files"
 
@@ -72,7 +114,7 @@ item arabic-boot-footer "$(cmp -s /usr/share/plymouth/themes/ather/footer.png /u
 run_user "nohup ather-store >/tmp/store.log 2>&1 &"
 sleep 6
 if pgrep -u "$U" -f 'ather-store' >/dev/null; then item store-opens pass "ather-store running"; else item store-opens fail "$(tail -3 /tmp/store.log 2>/dev/null | tr '\n' ' ')"; fi
-mark store
+shot 20-store
 sleep 10
 pkill -f ather-store 2>/dev/null
 sleep 2
@@ -81,7 +123,7 @@ sleep 2
 run_user "nohup gnome-control-center >/dev/null 2>&1 &"
 sleep 5
 pgrep -u "$U" -f gnome-control-center >/dev/null && item settings pass "gnome-control-center running" || item settings fail "did not start"
-mark settings
+shot 30-settings
 sleep 10
 pkill -f gnome-control-center 2>/dev/null
 sleep 2
@@ -90,7 +132,7 @@ sleep 2
 run_user "nohup nautilus >/dev/null 2>&1 &"
 sleep 6
 pgrep -u "$U" -f nautilus >/dev/null && item files pass "nautilus running" || item files fail "did not start"
-mark files
+shot 40-files
 sleep 8
 pkill -f nautilus 2>/dev/null
 sleep 2
@@ -103,11 +145,15 @@ item network "$(echo "$net" | grep -qE '200|301|302' && echo pass || echo fail)"
 card=$(aplay -l 2>/dev/null | grep -c '^card')
 item sound "$([ "$card" -gt 0 ] && echo pass || echo fail)" "$card sound card(s)"
 
-# 9. flatpak remotes + catalogue
+# 9. flatpak remotes + catalogue (mirror what the store does at start-up)
+flatpak remote-add --user --if-not-exists --no-gpg-verify ather https://proahmedhafez.github.io/ather-apps/repo >/dev/null 2>&1
+flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo >/dev/null 2>&1
+flatpak update --appstream --user >/dev/null 2>&1
 remotes=$(flatpak remote-list --system --columns=name 2>/dev/null | tr '\n' ' ')
 item flatpak-remotes "$(echo "$remotes" | grep -q flathub && echo pass || echo fail)" "$remotes"
+total=$(timeout 240 flatpak remote-ls --user --app --columns=application flathub 2>/dev/null | wc -l)
 hits=$(timeout 90 flatpak search --user --columns=application gimp 2>/dev/null | head -3 | tr '\n' ' ')
-item flathub-catalogue "$([ -n "$hits" ] && echo pass || echo fail)" "$hits"
+item flathub-catalogue "$([ "$total" -gt 1000 ] && echo pass || echo fail)" "$total apps listed by flathub; search gimp: $hits"
 
 # 10. a real install (runtime only — the smallest real download)
 mark install

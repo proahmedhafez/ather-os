@@ -1,7 +1,8 @@
 [Unit]
 Description=Ather OS test lab (only runs with ather.lab=1)
-After=graphical.target
-Wants=graphical.target
+# no ordering against graphical.target: the script waits for it itself,
+# and After=graphical.target plus WantedBy=multi-user.target is a cycle
+
 
 [Service]
 Type=oneshot
