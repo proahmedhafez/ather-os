@@ -99,13 +99,11 @@ class StoreApp(Adw.Application):
         self.toasts = Adw.ToastOverlay()
         self.win.set_content(self.toasts)
 
-        toolbar = Adw.ToolbarView()
         header = Adw.HeaderBar()
         header.set_title_widget(Gtk.Label(label="متجر أثر"))
         self.spinner = Gtk.Spinner()
         header.pack_end(self.spinner)
-        toolbar.add_top_bar(header)
-        self.toasts.set_child(toolbar)
+        self.win.set_titlebar(header)
 
         scroll = Gtk.ScrolledWindow(vexpand=True)
         page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=18)
@@ -114,7 +112,7 @@ class StoreApp(Adw.Application):
         page.set_margin_start(28)
         page.set_margin_end(28)
         scroll.set_child(page)
-        toolbar.set_content(scroll)
+        self.toasts.set_child(scroll)
 
         # ---- section 1: تطبيقات أثر ----
         page.append(self.section_title("تطبيقات أثر"))
