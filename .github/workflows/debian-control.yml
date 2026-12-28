@@ -32,7 +32,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-            qemu-system-x86 qemu-utils python3 python3-pil curl
+            qemu-system-x86 qemu-utils python3 python3-pil curl xorriso
 
       - name: Fetch the official Debian GNOME live image
         run: |

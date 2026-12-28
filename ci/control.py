@@ -68,8 +68,20 @@ def main():
     if os.path.exists(QMP):
         os.unlink(QMP)
     open(SERIAL, "w").close()
+    # the stock live ISO waits at its boot menu, so boot its kernel directly:
+    # the same way the Ather lab boots ours, which is the point of a control
+    kdir = os.path.join(OUT, "kernel")
+    os.makedirs(kdir, exist_ok=True)
+    k, i = os.path.join(kdir, "vmlinuz"), os.path.join(kdir, "initrd.img")
+    if not (os.path.exists(k) and os.path.exists(i)):
+        subprocess.run(["xorriso", "-osirrox", "on", "-indev", ISO,
+                        "-extract", "/live/vmlinuz", k,
+                        "-extract", "/live/initrd.img", i],
+                       check=True, capture_output=True)
     proc = subprocess.Popen(["qemu-system-x86_64"] + BASE + VIDEO
-                            + ["-cdrom", ISO, "-boot", "d"],
+                            + ["-kernel", k, "-initrd", i,
+                               "-append", "boot=live components quiet splash console=tty0",
+                               "-cdrom", ISO],
                             stdout=open(os.path.join(OUT, "qemu.log"), "w"),
                             stderr=subprocess.STDOUT)
     time.sleep(3)
