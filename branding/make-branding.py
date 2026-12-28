@@ -9,6 +9,7 @@ as a menu rather than as a caption.
 The script refuses to draw with any other family: a silent fallback to DejaVu
 or Noto is exactly the bug this exists to prevent.
 """
+import math
 import sys
 
 from PIL import Image, ImageDraw, ImageFont, features
@@ -113,6 +114,10 @@ def render_splash_assets():
         logo_w = int(round((w * 0.4375) / ink_ratio))
         logo_h = int(round(src.height * logo_w / src.width))
         logo = src.resize((logo_w, logo_h), Image.LANCZOS)
+        # the lockup is pure white: keep the antialiasing in alpha, make the ink
+        # #FFFFFF, so a measured peak is 255 and not 234
+        _r, _g, _b, _a = logo.split()
+        logo = Image.merge("RGBA", (Image.new("L", logo.size, 255),) * 3 + (_a,))
         logo.save(f"{HERE}/plymouth/ather/logo-{w}.png")
 
         glow = Image.open(f"{HERE}/plymouth/ather/glow-master.png").convert("RGBA")
@@ -122,8 +127,10 @@ def render_splash_assets():
         bar_h = max(2, int(round(h * 0.005)))
         radius = max(1, bar_h // 2)
         track = Image.new("RGBA", (bar_w, bar_h), (0, 0, 0, 0))
+        # the track reads 50-53 in the approved screen, not 26: at half progress
+        # the empty half has to be a track the fill is entering, not nothing
         ImageDraw.Draw(track).rounded_rectangle((0, 0, bar_w - 1, bar_h - 1), radius=radius,
-                                                fill=(255, 255, 255, 26))
+                                                fill=(255, 255, 255, 33))
         track.save(f"{HERE}/plymouth/ather/bar-bg-{w}.png")
         fill = Image.new("RGBA", (bar_w, bar_h), (0, 0, 0, 0))
         ImageDraw.Draw(fill).rounded_rectangle((0, 0, bar_w - 1, bar_h - 1), radius=radius,
@@ -143,11 +150,26 @@ def render_splash_assets():
         b = probe.textbbox((0, 0), COPYRIGHT, font=font)
         im = Image.new("RGBA", (b[2] - b[0] + 2, b[3] - b[1] + 2), (0, 0, 0, 0))
         ImageDraw.Draw(im).text((1 - b[0], 1 - b[1]), COPYRIGHT, font=font,
-                                fill=(108, 108, 112, 255))
+                                fill=(163, 163, 168, 255))
         im = im.resize((max(1, im.width // 2), max(1, im.height // 2)), Image.LANCZOS)
         im.save(f"{HERE}/plymouth/ather/footer-{w}.png")
+
+        # the same radial the boot screen has: 26 at the centre, 0 at the corners.
+        # Plymouth cannot scale an image, so it is drawn per screen size.
+        small = (max(2, w // 4), max(2, h // 4))
+        bg = Image.new("L", small)
+        bgp = bg.load()
+        scx, scy = (small[0] - 1) / 2.0, (small[1] - 1) / 2.0
+        dc = math.hypot(scx, scy)
+        for y in range(small[1]):
+            for x in range(small[0]):
+                d = math.hypot(x - scx, y - scy) / dc
+                bgp[x, y] = int(round(26 * max(0.0, 1.0 - d)))
+        bg = bg.resize((w, h), Image.BICUBIC)
+        bg.convert("RGB").save(f"{HERE}/plymouth/ather/background-{w}.png")
+
         print(f"splash {w}x{h}: logo {logo_w}x{logo_h}, bar {bar_w}x{bar_h}, "
-              f"name {im.width}x{im.height}")
+              f"name {im.width}x{im.height}, glow centre {max(bg.getdata())}")
 
 
 def render_footer():

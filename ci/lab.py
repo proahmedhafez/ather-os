@@ -164,9 +164,13 @@ def visual_pass():
         # sample it early and often instead of guessing one moment
         # the splash arrives late on this machine (the kernel, initramfs and
         # plymouth take ~20-40s), so sample well past it as well as early
-        for at, name in ((2, "01-boot-menu.png"), (8, "03-splash.png"),
-                         (16, "04-splash-later.png"), (26, "05-splash-final.png"),
-                         (40, "06-splash-late.png"), (55, "07-boot-later.png")):
+        # a burst through the splash, so there is a frame at the moment the bar
+        # is around half: the reviewer checks the empty track against the fill at
+        # the proportion the mockup shows, and a frame at 95% cannot show it
+        schedule = [(2, "01-boot-menu.png")]
+        schedule += [(t, f"splashseq-{t:02d}.png") for t in range(8, 57, 2)]
+        schedule += [(58, "07-boot-later.png")]
+        for at, name in schedule:
             while time.time() - t0 < at:
                 time.sleep(1)
             q.shot(name)
@@ -321,6 +325,53 @@ def frame_checks():
     return items
 
 
+def bar_fill_fraction(path):
+    """How much of the progress bar is filled in this frame, 0..1.
+
+    The bar sits at 58.9% of the height and is 20.3% of the width, centred; the
+    fill is bright and the track is not, so the run of bright pixels from the
+    bar's left edge is the filled part."""
+    from PIL import Image
+    im = Image.open(path).convert("L")
+    w, h = im.size
+    bar_w = int(round(w * 0.203))
+    x0 = (w - bar_w) // 2
+    y = int(round(h * 0.589))
+    best = 0.0
+    for yy in range(max(0, y - 5), min(h, y + 6)):
+        run = 0
+        for x in range(x0, x0 + bar_w):
+            if im.getpixel((x, yy)) >= 100:
+                run += 1
+            else:
+                break
+        best = max(best, run / bar_w)
+    return best
+
+
+def mid_splash_frame():
+    """Pick the splash frame closest to half-filled and keep it as
+    06-splash-mid.png, with the figure it was chosen on."""
+    import shutil
+    seq = sorted(f for f in os.listdir(SHOTS) if f.startswith("splashseq-") and f.endswith(".png"))
+    if not seq:
+        return {"id": "splash-mid", "status": "fail",
+                "detail": "no splash burst was captured, so the track cannot be checked at half progress"}
+    scored = []
+    for f in seq:
+        try:
+            scored.append((bar_fill_fraction(os.path.join(SHOTS, f)), f))
+        except Exception:
+            continue
+    if not scored:
+        return {"id": "splash-mid", "status": "fail", "detail": "the splash frames could not be measured"}
+    frac, name = min(scored, key=lambda t: abs(t[0] - 0.5))
+    shutil.copy(os.path.join(SHOTS, name), os.path.join(SHOTS, "06-splash-mid.png"))
+    return {"id": "splash-mid", "status": "pass" if abs(frac - 0.5) <= 0.25 else "fail",
+            "detail": f"{name} is the closest to half-filled: bar {frac * 100:.0f}% full, "
+                      f"kept as 06-splash-mid.png (needs to be within 25 points of 50)"}
+
+
 def host_checks():
     """Two facts only the host can see: the machine reached a login prompt, and
     the boot splash was drawn rather than left black."""
@@ -345,6 +396,7 @@ def host_checks():
     items.append({"id": "splash-drawn", "status": "pass" if best >= 100 else "fail",
                   "detail": f"best splash frame {name or 'none'}: {best} distinct colours "
                             f"(needs 100+; a text-mode or blank splash has one or two)"})
+    items.append(mid_splash_frame())
     return items
 
 

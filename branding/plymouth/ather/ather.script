@@ -13,6 +13,7 @@ screen.h = Window.GetHeight ();
 screen.cx = screen.w / 2;
 
 if (screen.w >= 1600) {
+    background.image = Image ("background-1920.png");
     logo.image = Image ("logo-1920.png");
     glow.image = Image ("glow-1920.png");
     bar.track = Image ("bar-bg-1920.png");
@@ -22,6 +23,7 @@ if (screen.w >= 1600) {
     footer.image = Image ("footer-1920.png");
 } else {
     if (screen.w >= 1152) {
+        background.image = Image ("background-1280.png");
         logo.image = Image ("logo-1280.png");
         glow.image = Image ("glow-1280.png");
         bar.track = Image ("bar-bg-1280.png");
@@ -30,6 +32,7 @@ if (screen.w >= 1600) {
         bar.sweep = Image ("bar-sweep-1280.png");
         footer.image = Image ("footer-1280.png");
     } else {
+        background.image = Image ("background-1024.png");
         logo.image = Image ("logo-1024.png");
         glow.image = Image ("glow-1024.png");
         bar.track = Image ("bar-bg-1024.png");
@@ -39,6 +42,13 @@ if (screen.w >= 1600) {
         footer.image = Image ("footer-1024.png");
     }
 }
+
+# the boot screen's radial glow, drawn behind everything: 26 at the centre,
+# 0 at the corners. A flat black splash next to it looked like a different
+# machine.
+background.sprite = Sprite (background.image);
+background.sprite.SetX (0);
+background.sprite.SetY (0);
 
 logo.cy = screen.h * 0.4375;
 logo.sprite = Sprite (logo.image);
@@ -96,7 +106,9 @@ fun refresh () {
     t = frame / period;
     s = 3 * t * t - 2 * t * t * t;
     glow.sprite.SetOpacity (0.12 + 0.73 * s);
-    logo.sprite.SetOpacity (0.88 + 0.12 * s);
+    # the lockup stays pure white. Fading its opacity was what made the ink
+    # measure 234 instead of 255, and dimmer than the bar fill beside it.
+    logo.sprite.SetOpacity (1);
 
     # ease toward the reported progress: a jump is caught up in about a fifth
     # of a second, not crawled to
