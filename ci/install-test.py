@@ -92,7 +92,7 @@ def serial():
         return ""
 
 
-def boot_iso(disk, label):
+def boot_iso(disk, label, extra=""):
     kdir = os.path.join(OUT, "kernel")
     os.makedirs(kdir, exist_ok=True)
     if not os.path.exists(os.path.join(kdir, "vmlinuz")):
@@ -101,7 +101,7 @@ def boot_iso(disk, label):
                         "-extract", "/live/initrd.img", os.path.join(kdir, "initrd.img")],
                        check=True, capture_output=True)
     proc = start(["-kernel", os.path.join(kdir, "vmlinuz"),
-                  "-initrd", os.path.join(kdir, "initrd.img"), "-append", BASE,
+                  "-initrd", os.path.join(kdir, "initrd.img"), "-append", BASE + extra,
                   "-cdrom", ISO, "-drive", f"file={disk},if=virtio,format=raw"],
                  os.path.join(OUT, f"qemu-{label}.log"))
     deadline = time.time() + 60 * 30
@@ -126,7 +126,7 @@ def make_disk(name):
 def case_guard():
     disk = make_disk("guard.raw")
     before = sha(disk)
-    rc = boot_iso(disk, "guard")
+    rc = boot_iso(disk, "guard", " ather.confirm=/dev/vdb")
     after = sha(disk)
     ok = rc not in (0, None) and before == after
     return {"id": "guard-blocks-wipe", "status": "pass" if ok else "fail",
@@ -135,7 +135,7 @@ def case_guard():
 
 def case_install():
     disk = make_disk("target.raw")
-    rc = boot_iso(disk, "install")
+    rc = boot_iso(disk, "install", " ather.confirm=/dev/vda")
     if rc != 0:
         return {"id": "install-to-disk", "status": "fail", "detail": f"installer rc={rc}"}
     proc = start(["-drive", f"file={disk},if=virtio,format=raw", "-boot", "c"],
@@ -166,7 +166,7 @@ def case_install():
 def case_default():
     disk = make_disk("default.raw")
     before = sha(disk)
-    rc = boot_iso(disk, "default")
+    rc = boot_iso(disk, "default", " ather.mode=alongside")
     after = sha(disk)
     ok = rc not in (0, None) and before == after
     return {"id": "default-does-not-wipe", "status": "pass" if ok else "fail",

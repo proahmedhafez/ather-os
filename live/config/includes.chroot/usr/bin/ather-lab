@@ -46,8 +46,10 @@ shot() {
 # install mode: prove the installer end to end on the throwaway disk
 if grep -q 'ather.lab=install' /proc/cmdline; then
   DISK=$(sed -n 's/.*ather\.disk=\([^ ]*\).*/\1/p' /proc/cmdline)
-  log "ATHER-LAB-START install disk=$DISK"
-  /usr/bin/ather-installer --auto "{\"disk\":\"$DISK\",\"confirm\":\"$(sed -n 's/.*ather\.confirm=\([^ ]*\).*/\1/p' /proc/cmdline)\",\"mode\":\"wipe\",\"user\":\"ahmed\",\"password\":\"ather\",\"hostname\":\"ather-ahmed\",\"lang\":\"ar\"}" 2>&1 | while read -r line; do log "$line"; done
+  MODE=$(sed -n 's/.*ather\.mode=\([^ ]*\).*/\1/p' /proc/cmdline); [ -n "$MODE" ] || MODE=wipe
+  CONF=$(sed -n 's/.*ather\.confirm=\([^ ]*\).*/\1/p' /proc/cmdline)
+  log "ATHER-LAB-START install disk=$DISK mode=$MODE confirm=$CONF"
+  /usr/bin/ather-installer --auto "{\"disk\":\"$DISK\",\"confirm\":\"$CONF\",\"mode\":\"$MODE\",\"user\":\"ahmed\",\"password\":\"ather\",\"hostname\":\"ather-ahmed\",\"lang\":\"ar\"}" 2>&1 | while read -r line; do log "$line"; done
   log "ATHER-INSTALL-DONE rc=$?"
   sleep 3
   systemctl poweroff -f
