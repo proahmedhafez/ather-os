@@ -112,10 +112,14 @@ VIDEO_USED = []
 # ready and then die by signal on both virtio-vga and VGA, so the third attempt
 # asks for an X11 session instead: if the crash is mutter's Wayland/EGL path on
 # a software renderer, X11 is the way to still get real frames.
+# The X11 session is the only configuration that has ever kept a shell up here
+# (twice, with the same image that crashed on the others), so it is tried first
+# and three times: the failure is a crash in mutter on a software renderer, and
+# a crash that comes and goes is worth retrying before falling back.
 ATTEMPTS = [
-    (["-device", "VGA,edid=on,xres=1280,yres=800,vgamem_mb=64"], ""),
-    (["-device", "virtio-vga,max_outputs=1"], ""),
     (["-device", "VGA,edid=on,xres=1280,yres=800,vgamem_mb=64"], " ather.session=x11"),
+    (["-device", "VGA,edid=on,xres=1280,yres=800,vgamem_mb=64"], " ather.session=x11"),
+    (["-device", "virtio-vga,max_outputs=1"], " ather.session=x11"),
     (["-device", "VGA,edid=on,xres=1280,yres=800,vgamem_mb=64"], " ather.lab=studio"),
 ]
 VIDEO_CANDIDATES = [a[0] for a in ATTEMPTS]

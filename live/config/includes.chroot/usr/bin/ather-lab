@@ -212,6 +212,16 @@ for i in $(seq 1 180); do
   sleep 4
 done
 ready_s=$(( $(date +%s) - t0 ))
+# photograph it while it is alive: this shell has been seen to answer and then
+# die, and a frame taken after the stability check is no good if the shell dies
+# during it. Four frames, five seconds apart, from the moment it answers.
+if [ "$ok" = pass ]; then
+  sleep 5
+  for e in 1 2 3 4; do
+    shot "09-desktop-early-$e"
+    sleep 5
+  done
+fi
 # being ready once is not being up: this shell has been seen to reach ready and
 # then die by signal. Ask again after a pause, and say which one happened.
 stable=no
