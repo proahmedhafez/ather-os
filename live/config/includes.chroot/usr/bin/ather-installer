@@ -388,11 +388,68 @@ class Installer(Adw.Application):
                                 ("manual", "تقسيم يدوي", "للناس اللي عارفه هي عاملة إيه"),
                                 ("wipe", "امسح القرص بالكامل", "الأسرع — بس هيمسح كل حاجة عليه")):
             box, radio = self.option(title, sub, mgroup, key,
-                                     lambda v: self.cfg.update(mode=v),
+                                     lambda v: (self.cfg.update(mode=v), self.render()),
                                      active=(key == self.cfg.get("mode")))
             mgroup = mgroup or radio
             self.card.append(box)
-        self.footer(note="الافتراضي هو التثبيت جنب نظام موجود — المسح الكامل محتاج تأكيد على الشاشة الجاية")
+        self.error = Gtk.Label(label="", xalign=1.0, wrap=True)
+        self.error.add_css_class("ather-option-sub")
+        self._confirm = None
+        if self.cfg.get("mode") == "wipe":
+            warn = Gtk.Label(
+                label=f"هتمسح كل حاجة على {self.cfg.get('disk', '')}. عشان تأكيد، اكتب اسم القرص بالظبط:",
+                xalign=1.0, wrap=True)
+            warn.add_css_class("ather-option-sub")
+            self.card.append(warn)
+            self._confirm = Gtk.Entry()
+            self._confirm.set_placeholder_text(self.cfg.get("disk", ""))
+            self.card.append(self._confirm)
+        elif self.cfg.get("mode") == "manual":
+            self.card.append(self._manual_pickers())
+        self.card.append(self.error)
+        self.footer(primary_cb=self.guard_next,
+                    note="الافتراضي هو التثبيت جنب نظام موجود — المسح الكامل مش هيحصل غير بعد ما تكتب اسم القرص")
+
+    def _manual_pickers(self):
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        disk = self.cfg.get("disk", "")
+        out = sh(["lsblk", "-J", "-b", "-o", "NAME,SIZE,TYPE,FSTYPE,PARTTYPENAME", disk],
+                 check=False).stdout
+        import json
+        parts = []
+        try:
+            for d in json.loads(out or "{}").get("blockdevices", []):
+                for c in d.get("children", []) or []:
+                    parts.append((f"/dev/{c['name']}", c))
+        except Exception:
+            pass
+        for label, key in (("قسم الجذر (هيتفرمت)", "root_part"), ("قسم الإقلاع EFI", "efi")):
+            lbl = Gtk.Label(label=label, xalign=1.0)
+            lbl.add_css_class("ather-option-sub")
+            box.append(lbl)
+            group = None
+            for dev, info in parts:
+                desc = f"{dev} — {human(int(info.get('size', 0)))} — {info.get('fstype') or 'بدون'}"
+                b, r = self.option(desc, info.get("parttypename") or "", group, dev,
+                                   lambda v, k=key: self.cfg.update({k: v}))
+                group = group or r
+                box.append(b)
+        return box
+
+    def guard_next(self):
+        if self.cfg.get("mode") == "wipe":
+            typed = (self._confirm.get_text() or "").strip() if self._confirm else ""
+            if typed != self.cfg.get("disk"):
+                self.error.set_text("اسم القرص مش مطابق — المسح مش هيبدأ غير لما تكتبه صح.")
+                return
+        if self.cfg.get("mode") == "manual" and not (self.cfg.get("root_part") and self.cfg.get("efi")):
+            self.error.set_text("اختار قسم الجذر وقسم EFI الأول.")
+            return
+        if not self.cfg.get("disk"):
+            self.error.set_text("اختار قرص الأول.")
+            return
+        self.error.set_text("")
+        self.next()
 
     def step_2(self):
         self.head("حساب المستخدم", "الحساب اللي هتستخدمه جوه أثر.")
