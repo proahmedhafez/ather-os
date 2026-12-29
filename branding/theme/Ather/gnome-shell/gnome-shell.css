@@ -17,11 +17,11 @@ stage {
 /* ---- top bar ---------------------------------------------------------- */
 #panel {
   height: 30px;
-  background-color: rgba(10, 10, 12, 0.72);
+  background-color: rgba(10, 10, 12, 0.45);
   /* an inset shadow rather than a border: the panel repaints its own background
      over a border-bottom, so the hairline never showed, while an inset shadow
      survives the repaint */
-  box-shadow: inset 0 -1px 0 0 rgba(255, 255, 255, 0.08);
+  box-shadow: inset 0 -1px 0 0 rgba(255, 255, 255, 0.045);
   border: none;
   box-shadow: none;
   color: #e9e9ee;
@@ -183,7 +183,7 @@ stage {
       rgba(44, 44, 48, 0.90) 0%,
       rgba(24, 24, 27, 0.89) 45%,
       rgba(9, 9, 10, 0.88) 100%);
-  border-top: 1px solid rgba(255, 255, 255, 0.34);
+  border-top: 1px solid rgba(255, 255, 255, 0.26);
   border-left: 1px solid rgba(255, 255, 255, 0.06);
   border-right: 1px solid rgba(255, 255, 255, 0.06);
   border-bottom: 1px solid rgba(255, 255, 255, 0.04);
