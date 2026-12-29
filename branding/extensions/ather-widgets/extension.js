@@ -7,6 +7,7 @@
 // refresh on a timer, so the numbers on screen are the machine's, not a picture.
 
 import Clutter from 'gi://Clutter';
+import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import GObject from 'gi://GObject';
 import St from 'gi://St';
@@ -334,7 +335,11 @@ class Chrome {
                 mode: Clutter.AnimationMode.EASE_OUT_QUAD,
             });
         }
-        this._dock?.showDock?.();
+        if (this._dock) {
+            this._dock.showDock?.();
+        } else {
+            this._dockAutohide(false);
+        }
 
         // when the hold is over, the pointer being elsewhere starts the delay
         this._after(hold * 1000, () => this._scheduleHide());
@@ -374,7 +379,29 @@ class Chrome {
                 onComplete: () => this._hairline?.hide(),
             });
         }
-        this._dock?.hideDock?.();
+        if (this._dock) {
+            this._dock.hideDock?.();
+        } else {
+            // no manager: the extension's own key is the only lever left, and it is
+            // the same visual result - the dock leaves the screen when a window opens
+            this._dockAutohide(true);
+        }
+    }
+
+    _dockAutohide(on) {
+        try {
+            if (!this._dockSettings) {
+                this._dockSettings = new Gio.Settings({
+                    schema_id: 'org.gnome.shell.extensions.dash-to-dock',
+                });
+            }
+            if (this._dockSettings.get_boolean('autohide') !== on) {
+                this._dockSettings.set_boolean('autohide', on);
+                console.log(`ather-widgets: dash-to-dock autohide ${on ? 'on' : 'off'}`);
+            }
+        } catch (e) {
+            logError(e, 'ather-widgets: the dock settings');
+        }
     }
 
     _after(ms, fn) {
@@ -519,13 +546,37 @@ export default class AtherWidgetsExtension extends Extension {
             }
             // dash-to-dock exports its manager; reach it without making our load
             // depend on its file existing
-            import(`file:///usr/share/gnome-shell/extensions/${DOCK_UUID}/extension.js`)
-                .then(module => {
-                    if (this._chrome && module.dockManager)
-                        this._chrome._dock = module.dockManager;
-                })
-                .catch(() => {});
+            // The dock has to follow the same model as the bar, and dash-to-dock
+            // exports its manager for exactly this. The import used to swallow its own
+            // failure, so a null dock looked identical to a dock that refused to hide;
+            // build 63's frame kept the dock on screen with nothing in the journal to
+            // say why. It reports now, retries once, and falls back to the extension's
+            // own autohide key if the manager never arrives.
+            this._findDock(0);
         }
+    }
+
+    _findDock(attempt) {
+        const path = `file:///usr/share/gnome-shell/extensions/${DOCK_UUID}/extension.js`;
+        import(path)
+            .then(module => {
+                if (module.dockManager && this._chrome) {
+                    this._chrome._dock = module.dockManager;
+                    console.log('ather-widgets: dash-to-dock manager found, the dock follows the bar');
+                    return;
+                }
+                throw new Error('the module has no dockManager export');
+            })
+            .catch(e => {
+                if (attempt < 2) {
+                    GLib.timeout_add(GLib.PRIORITY_DEFAULT, 3000, () => {
+                        this._findDock(attempt + 1);
+                        return GLib.SOURCE_REMOVE;
+                    });
+                } else {
+                    logError(e, 'ather-widgets: no dock manager, the dock uses its own autohide key');
+                }
+            });
     }
 
     _moveClock() {
