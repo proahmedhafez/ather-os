@@ -201,6 +201,39 @@ def menu_pass(iso):
             # so the seat that is on screen is not his desktop. Switch to it.
             q.chord("ctrl", "alt", "f2")
             print("  pressed ctrl+alt+f2 to look at the user session on tty2", flush=True)
+        if at == 480:
+            # the app grid is a designed surface and it cannot be judged from a
+            # bare desktop, so open it here and photograph it. Guarded: a key
+            # the guest ignores costs a frame, not the run.
+            try:
+                q.chord("meta_l", "a")
+                time.sleep(4)
+                if q.shot("grid-480.png", mdir):
+                    shots.append("grid-480.png")
+                print("  opened the app grid and photographed it", flush=True)
+            except Exception as exc:
+                print(f"  could not open the app grid: {exc}", flush=True)
+        if at == 540:
+            # a settings window, through the overview's own search, so the icon
+            # family is photographed inside a real application
+            try:
+                q.key("esc")
+                time.sleep(1)
+                q.key("esc")
+                time.sleep(2)
+                q.chord("meta_l")
+                time.sleep(2)
+                for c in "settings":
+                    q.key(c)
+                    time.sleep(0.2)
+                time.sleep(1)
+                q.enter()
+                time.sleep(8)
+                if q.shot("settings-540.png", mdir):
+                    shots.append("settings-540.png")
+                print("  opened settings and photographed it", flush=True)
+            except Exception as exc:
+                print(f"  could not open settings: {exc}", flush=True)
         if at == 90:
             # plymouth hides the kernel log. Escape puts it back, so the rest of
             # the window shows what dracut is actually doing instead of a
