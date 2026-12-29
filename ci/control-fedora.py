@@ -73,6 +73,16 @@ class Qmp:
             print(f"  could not press Enter: {exc}", flush=True)
 
 
+def boot_record_ok(iso):
+    """The image has to carry a boot record, or the machine boots the network."""
+    r = subprocess.run(["xorriso", "-indev", iso, "-report_el_torito", "plain"],
+                       capture_output=True, text=True)
+    text = (r.stdout + r.stderr).lower()
+    ok = "el torito" in text and "boot" in text and "no boot" not in text
+    print(f"  boot record: {'present' if ok else 'MISSING'}", flush=True)
+    return ok
+
+
 def menu_pass(iso):
     """Photograph the image's own boot menu, on the ISO itself.
 
@@ -80,6 +90,10 @@ def menu_pass(iso):
     the image rather than skipped by booting the kernel directly."""
     mdir = os.path.join(OUT, "menu")
     os.makedirs(mdir, exist_ok=True)
+    if not boot_record_ok(iso):
+        # photographing the firmware and calling it a menu is worse than nothing
+        print("  menu pass: the image has no boot record; not booting it", flush=True)
+        return []
     qmp = os.path.join(mdir, "qmp.sock")
     ser = os.path.join(mdir, "serial.log")
     if os.path.exists(qmp):

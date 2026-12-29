@@ -43,6 +43,11 @@ jobs:
           docker run --privileged --rm -v "$PWD:/work" -w /work fedora:45 \
             bash -c 'dnf -y install xorriso python3 && bash /work/fedora/iso-menu.sh "$(ls /work/out/*.iso | head -1)"'
 
+      - name: Refuse to upload an image that cannot boot
+        run: |
+          docker run --privileged --rm -v "$PWD:/work" -w /work fedora:45 \
+            bash -c 'dnf -y install xorriso >/dev/null && bash /work/fedora/check-iso.sh'
+
       - name: Upload the ISO
         uses: actions/upload-artifact@v4
         with:

@@ -47,8 +47,25 @@ echo "===== isolinux.cfg after ====="
 head -12 "$WORK/isolinux.cfg"
 
 OUT="$ISO.new"
+# -boot_image any keep is load-bearing: without it xorriso discards the image's
+# El Torito record, the ISO stops being bootable, and the machine falls through
+# to its network boot. That is exactly what happened once.
 xorriso -indev "$ISO" -outdev "$OUT" \
+  -boot_image any keep \
   -map "$WORK/isolinux.cfg" /isolinux/isolinux.cfg \
   -commit
 mv "$OUT" "$ISO"
 ls -lh "$ISO"
+
+echo "===== boot record ====="
+xorriso -indev "$ISO" -report_el_torito plain 2>&1 | grep -i "el torito" || true
+
+echo "===== the files a boot needs ====="
+for f in /isolinux/vmlinuz0 /isolinux/initrd0.img /isolinux/isolinux.bin; do
+  if xorriso -indev "$ISO" -find "$f" 2>/dev/null | grep -qx "'$f'"; then
+    echo "present: $f"
+  else
+    echo "MISSING: $f"
+    exit 1
+  fi
+done
