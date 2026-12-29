@@ -65,10 +65,15 @@ class SettingsWindow(Gtk.ApplicationWindow):
         # The page paints its own 26px corners. GTK4 has no set_opaque: the
         # surface is RGBA because everything the window paints is transparent,
         # which is the same thing GTK3 called set_app_paintable + draw.
+        opaque = bool(options.get("opaque"))
         provider = Gtk.CssProvider()
-        provider.load_from_data(
-            b"window.settings-window, window.settings-window > * { background: transparent; }"
-        )
+        # On a screen with no compositor a see-through window has nothing to
+        # show through it and photographs as black, so the frame path gives the
+        # window itself a colour and the page paints the desktop inside it.
+        rule = (b"window.settings-window, window.settings-window > * { background: #08080a; }"
+                if opaque else
+                b"window.settings-window, window.settings-window > * { background: transparent; }")
+        provider.load_from_data(rule)
         Gtk.StyleContext.add_provider_for_display(
             self.get_display(), provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
         )
@@ -106,8 +111,24 @@ class SettingsWindow(Gtk.ApplicationWindow):
         # its base, so nothing depends on how a file: URL with a hash is read.
         with open(UI, encoding="utf-8") as handle:
             page = handle.read()
+        self.view.connect("load-changed", self._on_load)
+        print("ATHER-SETTINGS: page handed to the web view", flush=True)
         self.view.load_html(page, "file://" + os.path.dirname(UI) + "/")
         self.set_child(self.view)
+
+    def _on_load(self, view, event):
+        print(f"ATHER-SETTINGS: load {event.value_nick} {view.get_uri()}", flush=True)
+        if event == WebKit.LoadEvent.FINISHED:
+            view.evaluate_javascript(
+                "document.title + ' | ' + document.body.children.length",
+                -1, None, None, None, self._after_load, None)
+
+    def _after_load(self, view, result, _data):
+        try:
+            value = view.evaluate_javascript_finish(result)
+            print(f"ATHER-SETTINGS: page says {value.to_string()}", flush=True)
+        except Exception as exc:  # noqa: BLE001
+            print(f"ATHER-SETTINGS: page check failed: {exc}", flush=True)
 
     # -- bridge ---------------------------------------------------------
     def _on_message(self, _manager, value):
