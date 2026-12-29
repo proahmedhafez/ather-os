@@ -12,6 +12,12 @@ rpm -q livecd-tools
 # signatures are not checked in this build. That has to be fixed before anything
 # ships.
 printf '%%_pkgverify_level digest\n' > /etc/rpm/macros.zz-ather-noverify
+# rpm installs only the languages in %_install_langs, and the default here is
+# English: the image came out with seven locale directories, all of them English,
+# and no Arabic message catalogues at all even though gtk4 carries 117 files under
+# /usr/share/locale. This is the transaction's language filter, not a missing package.
+printf '%%_install_langs ar:en\n' > /etc/rpm/macros.zz-ather-langs
+rpm --eval '%%{?_install_langs}'
 rpm --eval '%%{?_pkgverify_level}' || true
 sed -i 's/^gpgcheck=.*/gpgcheck=0/' /etc/dnf/dnf.conf
 grep -q '^gpgcheck=' /etc/dnf/dnf.conf || echo 'gpgcheck=0' >> /etc/dnf/dnf.conf
