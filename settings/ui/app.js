@@ -169,7 +169,7 @@ function renderDisplay(d) {
   const rows = (d.monitors || []).map(m => `
     <div class="split"><div class="split-l"><div class="split-n">${esc(m.product || m.connector)}</div>
       <div class="split-s">${esc(m.connector)}</div></div>
-      <div class="split-v">${ar(m.width)} × ${ar(m.height)} · ${ar(m.rate)} هرتز</div></div>`).join('');
+      <div class="split-v">${ar(m.width)} × ${ar(m.height)} · ${ar(String(m.rate).replace(/\.0+$/, ''))} هرتز</div></div>`).join('');
   return head('الشاشات', 'الدقة والمعدل والمقياس') + `<div class="cards">
     <div class="card"><div class="card-t" style="margin-bottom:4px">الشاشة الحالية</div>
       ${rows || `<div class="split"><div class="split-l"><div class="split-n">مفيش شاشة مقروءة</div>

@@ -62,10 +62,9 @@ class SettingsWindow(Gtk.ApplicationWindow):
         self.set_decorated(False)
         self.add_css_class("settings-window")
 
-        # The page paints its own 26px corners, so the window itself has to be
-        # see-through or the corners would be black squares.
-        self.set_opaque(False)
-
+        # The page paints its own 26px corners. GTK4 has no set_opaque: the
+        # surface is RGBA because everything the window paints is transparent,
+        # which is the same thing GTK3 called set_app_paintable + draw.
         provider = Gtk.CssProvider()
         provider.load_from_data(
             b"window.settings-window, window.settings-window > * { background: transparent; }"
