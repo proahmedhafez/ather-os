@@ -206,11 +206,14 @@ enabled-extensions=['user-theme@gnome-shell-extensions.gcampax.github.com', 'das
 [org/gnome/shell/extensions/user-theme]
 name='Ather'
 [org/gnome/shell/extensions/dash-to-dock]
-dock-position='LEFT'
+dock-position='BOTTOM'
 extend-height=false
 dock-fixed=true
 autohide=false
-intellihide=false
+intellihide=true
+require-pressure-to-show=false
+hide-delay=0
+show-delay=0
 icon-size=44
 dash-max-icon-size=44
 custom-background-color=true
