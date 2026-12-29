@@ -208,6 +208,37 @@ stage {
   margin: 6px 4px;
 }
 
+/* The mockup puts the app-grid button at the right end, after a vertical hairline:
+   six icons, a rule, then the grid. The shell builds the dash as [icons][grid], so
+   the button is already last in the container; it was at the left only because
+   dash-to-dock's show-apps-at-top was on, which is a setting and is now off. The
+   rule is the button's own left border, which puts it exactly where the mockup has
+   it without touching the shell's layout. */
+#dash .show-apps,
+#dashtodockContainer .show-apps {
+  border-left: 1px solid rgba(255, 255, 255, 0.18);
+  margin-left: 6px;
+  padding-left: 10px;
+}
+
+/* ... and the grid button carries no filled tile of its own: in the mockup it is a
+   glyph, not a button with a body, and a filled square at one end is what made the
+   row read as heavier on that side. */
+#dash .show-apps .overview-icon,
+#dashtodockContainer .show-apps .overview-icon {
+  background-color: transparent;
+  box-shadow: none;
+}
+#dash .show-apps:hover .overview-icon,
+#dash .show-apps:focus .overview-icon,
+#dash .show-apps:checked .overview-icon,
+#dashtodockContainer .show-apps:hover .overview-icon,
+#dashtodockContainer .show-apps:focus .overview-icon,
+#dashtodockContainer .show-apps:checked .overview-icon {
+  background-color: rgba(255, 255, 255, 0.08);
+  box-shadow: none;
+}
+
 #dash .app-well-app .overview-icon,
 #dash .app-grid-running-dot {
   color: #e9e9ee;
