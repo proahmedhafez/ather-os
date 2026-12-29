@@ -425,10 +425,17 @@ gsettings get org.gnome.shell.extensions.dash-to-dock autohide 2>&1
 gsettings get org.gnome.shell.extensions.dash-to-dock intellihide 2>&1
 ls /usr/share/gnome-shell/extensions 2>&1
 echo "--- dash-to-dock in detail"
-gnome-extensions info dash-to-dock@micxgx.gmail.com 2>&1 | head -14
-journalctl -b --no-pager 2>/dev/null | grep -iE 'dash-to-dock|docking' | head -12
-gnome-extensions info dash-to-dock@micxgx.gmail.com 2>&1 | head -12
-journalctl -b --no-pager 2>/dev/null | grep -i 'dash-to-dock' | head -10
+echo "uuid state: $(gnome-extensions info dash-to-dock@micxgx.gmail.com 2>&1 | tr '\n' ' ')"
+journalctl -b --no-pager 2>/dev/null | grep -i 'dash-to-dock@micxgx' | head -12
+echo "--- dock test: is it clipped at the bottom, or never drawn at all"
+UBUS=unix:path=/run/user/$(id -u ahmed 2>/dev/null)/bus
+dock_set () {
+  su - ahmed -c "DBUS_SESSION_BUS_ADDRESS=$UBUS gsettings set org.gnome.shell.extensions.dash-to-dock dock-position '$1'" 2>&1 && echo "dock-position -> $1"
+}
+dock_set LEFT
+sleep 45
+dock_set BOTTOM
+sleep 5
 ls -l /usr/share/gnome-shell/extensions/dash-to-dock@micxgx.gmail.com 2>&1 | head -12
 ls -l /usr/share/gnome-shell/extensions/dash-to-dock@micxgx.gmail.com/schemas/ 2>&1 | head -6
 gsettings list-schemas 2>/dev/null | grep -i dash
