@@ -75,6 +75,7 @@ mkdir -p "$S/usr/share/doc/ather"
 [ -d /work/branding/theme/Ather ] && cp -a /work/branding/theme/Ather "$S/usr/share/themes/Ather"
 [ -d /work/branding/icons ] && cp -a /work/branding/icons "$S/usr/share/ather/branding/icons"
 [ -f /work/branding/extensions/blur-my-shell-v81.zip ] && cp -a /work/branding/extensions/blur-my-shell-v81.zip "$S/usr/share/ather/branding/blur-my-shell-v81.zip"
+[ -f /work/branding/extensions/dash-to-dock-v111.zip ] && cp -a /work/branding/extensions/dash-to-dock-v111.zip "$S/usr/share/ather/branding/dash-to-dock-v111.zip"
 [ -f /work/branding/icons-theme/ather-icon-theme-01.tar.gz ] && cp -a /work/branding/icons-theme/ather-icon-theme-01.tar.gz "$S/usr/share/ather/branding/ather-icon-theme-01.tar.gz"
 ls -l "$S/usr/share/themes/Ather/gnome-shell/gnome-shell.css" "$S/usr/share/themes/Ather/gtk-4.0/gtk.css" || true
 ls -l "$S/usr/share/plymouth/themes/ather/ather.script" "$S/usr/share/backgrounds/ather/wallpaper.png" || true
@@ -293,6 +294,42 @@ if [ -f "$BMS/metadata.json" ]; then
   dconf update || true
 fi
 
+# ---- the dock -----------------------------------------------------------
+# The dock was enabled, configured and drawn nowhere, at any position. The reason
+# is not the theme and not the settings: Fedora 45 packages dash-to-dock 105, whose
+# metadata stops at shell 50, and this image runs gnome-shell 51, so the shell
+# refuses it and the extension never loads. Upstream 111 is the release that names
+# 51. It replaces the packaged copy whole (a mix of 105 and 111 files is worse than
+# either), its schema is compiled into both its own directory and the system
+# schemas, and the build prints the shell version beside the extension's own
+# declared versions so the next capture is the judge.
+DTD=/usr/share/gnome-shell/extensions/dash-to-dock@micxgx.gmail.com
+DTDZIP=/usr/share/ather/branding/dash-to-dock-v111.zip
+echo "ATHER: gnome-shell $(gnome-shell --version 2>&1)"
+if [ -f "$DTDZIP" ]; then
+  DTD_SHA=$(sha256sum "$DTDZIP" | awk '{print $1}')
+  echo "ATHER: dock archive sha256 $DTD_SHA"
+  if [ "$DTD_SHA" = "570c4f6ffffee71c13c6f97bc3beddf0f0edc3d0cef01dbc79473ffa3b2c92fb" ]; then
+    rm -rf "$DTD"
+    mkdir -p "$DTD"
+    if command -v unzip >/dev/null 2>&1; then
+      unzip -oq "$DTDZIP" -d "$DTD" && echo "ATHER: dock v111 installed from the repository" || echo "ATHER: dock unzip failed"
+    else
+      echo "ATHER: no unzip in the image"
+    fi
+  else
+    echo "ATHER: dock archive is not v111, refusing it" >&2
+  fi
+else
+  echo "ATHER: no dock archive in the tree"
+fi
+if [ -d "$DTD/schemas" ]; then
+  glib-compile-schemas "$DTD/schemas" && echo "ATHER: dock schemas compiled" || echo "ATHER: dock schema compile failed"
+  cp -f "$DTD/schemas/org.gnome.shell.extensions.dash-to-dock.gschema.xml" /usr/share/glib-2.0/schemas/ 2>/dev/null || true
+  glib-compile-schemas /usr/share/glib-2.0/schemas && echo "ATHER: system schemas recompiled" || echo "ATHER: system schema compile failed"
+fi
+echo "ATHER: dock declares: $(grep -A9 'shell-version' "$DTD/metadata.json" 2>/dev/null | tr -d ' \n')"
+
 # ---- Arabic has to reach the strings that are actually drawn. The locale was set and
 # the clock came up Arabic while every window still spoke English: the langpacks
 # meta package does not pull the per-package translations for the desktop stack.
@@ -425,7 +462,10 @@ gsettings get org.gnome.shell.extensions.dash-to-dock autohide 2>&1
 gsettings get org.gnome.shell.extensions.dash-to-dock intellihide 2>&1
 ls /usr/share/gnome-shell/extensions 2>&1
 echo "--- dash-to-dock in detail"
-echo "uuid state: $(gnome-extensions info dash-to-dock@micxgx.gmail.com 2>&1 | tr '\n' ' ')"
+echo "shell version: $(gnome-shell --version 2>&1)"
+echo "dock metadata: $(tr -d ' \n' < /usr/share/gnome-shell/extensions/dash-to-dock@micxgx.gmail.com/metadata.json 2>&1 | head -c 400)"
+UBUSX=unix:path=/run/user/$(id -u ahmed 2>/dev/null)/bus
+echo "uuid state: $(su - ahmed -c "DBUS_SESSION_BUS_ADDRESS=$UBUSX gnome-extensions info dash-to-dock@micxgx.gmail.com" 2>&1 | tr '\n' ' ')"
 journalctl -b --no-pager 2>/dev/null | grep -i 'dash-to-dock@micxgx' | head -12
 echo "--- dock test: is it clipped at the bottom, or never drawn at all"
 UBUS=unix:path=/run/user/$(id -u ahmed 2>/dev/null)/bus
