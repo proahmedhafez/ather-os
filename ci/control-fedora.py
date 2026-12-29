@@ -86,8 +86,10 @@ def main():
         print("qemu would not start", flush=True)
         return 1
     q = Qmp(QMP)
-    pressed = False
-    for at in (20, 45, 90, 150, 210, 270, 330, 420):
+    # No key is sent. Pressing Enter on the isolinux menu landed in its
+    # Troubleshooting submenu and stayed there for seven minutes; the image has
+    # its own timeout and boots the default entry by itself.
+    for at in (20, 45, 90, 150, 210, 270, 330, 420, 480, 540, 600):
         while time.time() - t0 < at:
             if proc.poll() is not None:
                 print(f"  guest exited before {at}s", flush=True)
@@ -95,10 +97,6 @@ def main():
             time.sleep(1)
         if proc.poll() is not None:
             break
-        if not pressed and at >= 20:
-            # Fedora's menu counts down; Enter takes the default entry now
-            q.enter()
-            pressed = True
         q.shot(f"fedora-{at:03d}.png")
         print(f"  shot at {at}s", flush=True)
     if proc.poll() is None:
