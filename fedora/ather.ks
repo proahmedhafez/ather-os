@@ -206,7 +206,7 @@ enabled-extensions=['user-theme@gnome-shell-extensions.gcampax.github.com', 'das
 [org/gnome/shell/extensions/user-theme]
 name='Ather'
 [org/gnome/shell/extensions/dash-to-dock]
-dock-position='BOTTOM'
+dock-position='LEFT'
 extend-height=false
 dock-fixed=true
 autohide=false
@@ -392,6 +392,8 @@ gsettings get org.gnome.shell.extensions.dash-to-dock autohide 2>&1
 gsettings get org.gnome.shell.extensions.dash-to-dock intellihide 2>&1
 ls /usr/share/gnome-shell/extensions 2>&1
 echo "--- dash-to-dock in detail"
+gnome-extensions info dash-to-dock@micxgx.gmail.com 2>&1 | head -14
+journalctl -b --no-pager 2>/dev/null | grep -iE 'dash-to-dock|docking' | head -12
 gnome-extensions info dash-to-dock@micxgx.gmail.com 2>&1 | head -12
 journalctl -b --no-pager 2>/dev/null | grep -i 'dash-to-dock' | head -10
 ls -l /usr/share/gnome-shell/extensions/dash-to-dock@micxgx.gmail.com 2>&1 | head -12
