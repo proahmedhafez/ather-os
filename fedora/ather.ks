@@ -51,9 +51,15 @@ langpacks-ar
 # "PATH is not set" without one
 export PATH=/usr/sbin:/usr/bin:/sbin:/bin
 KV=$(ls /lib/modules | sort -V | tail -1)
-dracut --force --add "livenet dmsquash-live pollcdrom" \
+df -h / /boot || true
+# The install root is a loop image of a fixed size, and a generic initramfs with
+# the whole firmware set does not fit in what is left after 1254 packages. This
+# one carries what a local CD boot needs and nothing it does not: no network
+# modules, no resume.
+dracut --force --no-hostonly --omit "resume network" \
+       --add "dmsquash-live pollcdrom" \
        "/boot/initramfs-${KV}.img" "$KV"
-ls -l "/boot/initramfs-${KV}.img" /boot/vmlinuz-*
+ls -l "/boot/initramfs-${KV}.img" /boot/vmlinuz-* || true
 
 # the lab has no keyboard and no clicker: log the live user straight in, the way
 # the Debian build does, so a frame can be taken of a real session
