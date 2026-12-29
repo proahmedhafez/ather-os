@@ -56,7 +56,7 @@ S="$INSTALL_ROOT"
 [ -d /work/branding/plymouth/ather ] && cp -a /work/branding/plymouth/ather "$S/usr/share/plymouth/themes/ather"
 mkdir -p "$S/usr/share/ather/branding" "$S/usr/share/backgrounds/ather" "$S/usr/share/fonts/ather"
 [ -d /work/branding/fonts ] && cp -a /work/branding/fonts/*.ttf "$S/usr/share/fonts/ather/"
-[ -f /work/branding/wallpapers/galaxy.png ] && cp -a /work/branding/wallpapers/galaxy.png "$S/usr/share/backgrounds/ather/wallpaper.png"
+[ -f /work/branding/wallpapers/galaxy-16x10.png ] && cp -a /work/branding/wallpapers/galaxy-16x10.png "$S/usr/share/backgrounds/ather/wallpaper.png"
 [ -f /work/branding/ather-logo.svg ] && cp -a /work/branding/ather-logo.svg "$S/usr/share/ather/branding/logo.svg"
 [ -f /work/branding/ather-icon.svg ] && cp -a /work/branding/ather-icon.svg "$S/usr/share/ather/branding/icon.svg"
 [ -f /work/branding/bootmenu.png ] && cp -a /work/branding/bootmenu.png "$S/usr/share/ather/branding/bootmenu.png"
@@ -131,10 +131,19 @@ download-updates-notify=false
 logo='file:///usr/share/ather/branding/logo.svg'
 DKEY
 dconf update || true
+# plymouth has to be in the initramfs by name, with its script plugin and the
+# theme's own directory: the last image installed the theme and still booted
+# Fedora's stock spinner, which means the theme never got inside.
+PLUG=$(ls /usr/lib64/plymouth/script.so /usr/lib/plymouth/script.so 2>/dev/null | head -1)
 dracut --force --no-hostonly --omit "resume" \
-       --add "dmsquash-live livenet pollcdrom" \
+       --add "dmsquash-live livenet pollcdrom plymouth" \
+       --install "/usr/share/plymouth/themes/ather${PLUG:+ $PLUG}" \
        "/boot/initramfs-${KV}.img" "$KV"
 ls -l "/boot/initramfs-${KV}.img" /boot/vmlinuz-* || true
+echo "ATHER: plymouth config:"; cat /etc/plymouth/plymouthd.conf 2>&1
+echo "ATHER: theme inside the initramfs:"
+lsinitrd "/boot/initramfs-${KV}.img" 2>/dev/null | grep -E "plymouth/themes/ather|plymouth/script.so|plymouthd.conf" | head -20
+echo "ATHER: theme files inside: $(lsinitrd "/boot/initramfs-${KV}.img" 2>/dev/null | grep -c "plymouth/themes/ather")"
 
 # the lab has no keyboard and no clicker: log the live user straight in, the way
 # the Debian build does, so a frame can be taken of a real session
