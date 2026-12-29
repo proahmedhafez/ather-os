@@ -209,7 +209,12 @@ done
 # copies one by one; the hand path is kept only for a build without the rpm.
 THEME_RPM_OK=0
 if [ -f /tmp/ather-theme.rpm ]; then
-  if rpm -Uvh --replacepkgs --nodeps /tmp/ather-theme.rpm >/tmp/ather-theme.log 2>&1; then
+  # three things refuse a locally built package in this chroot: it carries no
+  # signature and Fedora 45 verifies signatures by default, it ships
+  # /etc/dconf/profile/user which the dconf package already owns, and it is
+  # installed from a file rather than a repository. All three are answered here
+  # rather than by weakening the build's rpm policy.
+  if rpm -Uvh --replacepkgs --replacefiles --nosignature --nodeps /tmp/ather-theme.rpm >/tmp/ather-theme.log 2>&1; then
     THEME_RPM_OK=1
     echo "ATHER: ather-theme package installed: $(rpm -q --qf '%{NAME}-%{VERSION}-%{RELEASE}' ather-theme 2>/dev/null)"
   else
