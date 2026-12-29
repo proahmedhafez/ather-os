@@ -52,7 +52,7 @@ jobs:
             fc-cache -f >/dev/null 2>&1 || true
             cp /work/settings/ui/assets/bg.png /usr/share/backgrounds/ather/wallpaper.png
             [ -s /etc/machine-id ] || echo 0123456789abcdef0123456789abcdef > /etc/machine-id
-            export DISPLAY=:99 GDK_BACKEND=x11 LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe \
+            export DISPLAY=:99 GDK_BACKEND=x11 LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe GSK_RENDERER=gl \
                    WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 WEBKIT_DISABLE_COMPOSITING_MODE=1
             Xvfb :99 -screen 0 1280x800x24 -nolisten tcp >/tmp/xvfb.log 2>&1 &
             sleep 3
@@ -72,6 +72,8 @@ jobs:
               echo "ATHER-SETTINGS: $name -> $(ls -l /work/out/*$name.png 2>/dev/null | wc -l) files"
               cat /tmp/app-$name.log | grep -E "ATHER-SETTINGS" || true
             }
+            timeout 30 dbus-run-session -- python3 /work/settings/diag.py 2>&1 | tail -3 || true
+            import -window root /work/out/diag-screen.png 2>/dev/null || true
             shot app-net-demo --demo 0
             shot app-appearance-demo --demo 5
             shot app-net-live "" 0
