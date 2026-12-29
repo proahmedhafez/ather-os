@@ -5,8 +5,9 @@
 /* The page is opened from file://, where a ?query is part of the file name and
    the file is then not found: flags live in the hash instead. */
 const HASH = location.hash.replace(/^#/, '').split(',').filter(Boolean);
-const DEMO = HASH.includes('demo');
-const OPAQUE = HASH.includes('opaque');
+const FLAGS = window.ATHER_FLAGS || {};
+const DEMO = FLAGS.demo !== undefined ? FLAGS.demo : HASH.includes('demo');
+const OPAQUE = FLAGS.opaque !== undefined ? FLAGS.opaque : HASH.includes('opaque');
 const AR = {0:'٠',1:'١',2:'٢',3:'٣',4:'٤',5:'٥',6:'٦',7:'٧',8:'٨',9:'٩'};
 const ar = v => String(v).replace(/[0-9]/g, d => AR[d]);
 
@@ -453,8 +454,9 @@ function start() {
   document.getElementById('btn-search').onclick = () => query.focus();
   document.addEventListener('keydown', event => { if (event.key === 'Escape') window.close(); });
 
-  const section = HASH.find(token => /^s\d+$/.test(token));
-  const index = section ? Math.min(SECTIONS.length - 1, +section.slice(1)) : 0;
+  const token = HASH.find(item => /^s\d+$/.test(item));
+  const wanted = FLAGS.section !== undefined ? FLAGS.section : (token ? +token.slice(1) : 0);
+  const index = Math.min(SECTIONS.length - 1, Math.max(0, wanted));
   show(index);
 
   const wall = document.getElementById('wall');

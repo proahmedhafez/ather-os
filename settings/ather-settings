@@ -74,6 +74,20 @@ class SettingsWindow(Gtk.ApplicationWindow):
         )
 
         manager = WebKit.UserContentManager()
+        flags = {
+            "section": int(options.get("section") or 0),
+            "demo": bool(options.get("demo")),
+            "opaque": bool(options.get("opaque")),
+        }
+        manager.add_script(
+            WebKit.UserScript.new(
+                f"window.ATHER_FLAGS = {json.dumps(flags)};",
+                WebKit.UserContentInjectedFrames.TOP_FRAME,
+                WebKit.UserScriptInjectionTime.START,
+                None,
+                None,
+            )
+        )
         manager.register_script_message_handler("ather")
         manager.connect("script-message-received::ather", self._on_message)
 
@@ -88,17 +102,11 @@ class SettingsWindow(Gtk.ApplicationWindow):
         self.view.set_settings(settings)
         self.view.set_background_color(Gdk.RGBA(0, 0, 0, 0))
 
-        section = options.get("section")
-        # flags go in the hash: a file:// URL treats ?query as part of the name
-        flags = []
-        if section is not None:
-            flags.append(f"s{section}")
-        if options.get("demo"):
-            flags.append("demo")
-        if options.get("opaque"):
-            flags.append("opaque")
-        target = UI + ("#" + ",".join(flags) if flags else "")
-        self.view.load_uri("file://" + target)
+        # The page is handed to the web view as content with the ui folder as
+        # its base, so nothing depends on how a file: URL with a hash is read.
+        with open(UI, encoding="utf-8") as handle:
+            page = handle.read()
+        self.view.load_html(page, "file://" + os.path.dirname(UI) + "/")
         self.set_child(self.view)
 
     # -- bridge ---------------------------------------------------------
