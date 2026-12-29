@@ -84,7 +84,7 @@ jobs:
             # by magic bytes, not by `file`: file is not installed in this container
             # and an empty answer sent the archive down the gzip branch, which
             # produced a zero-byte stream and a silent no-op.
-            MAGIC=$(od -An -N4 -tx1 /tmp/initrd0.img | tr -d ' \n')
+            MAGIC=$(od -An -N4 -tx1 /tmp/initrd0.img | tr -d " \n")
             echo "ATHER-ISO: initramfs magic $MAGIC"
             case "$MAGIC" in
               28b52ffd*) zstd -dc /tmp/initrd0.img > /tmp/all.cpio ;;
