@@ -58,3 +58,14 @@
   color: rgba(233, 233, 238, 0.45);
   font-size: 12px;
 }
+
+/* dash-to-dock paints the notification count in pure red, which is not a colour in
+   this theme and reads as an error on a dark surface. The same badge in the light
+   ink the rest of the desktop uses, with dark text so the number stays legible. */
+#dashtodockContainer .notification-badge,
+.overview-tile .notification-badge,
+.icon-grid .notification-badge {
+  color: #14141a;
+  background-color: rgba(233, 233, 238, 0.92);
+  font-weight: 600;
+}

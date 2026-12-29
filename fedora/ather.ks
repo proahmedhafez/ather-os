@@ -78,6 +78,8 @@ mkdir -p "$S/usr/share/doc/ather"
 [ -f /work/branding/extensions/dash-to-dock-v111.zip ] && cp -a /work/branding/extensions/dash-to-dock-v111.zip "$S/usr/share/ather/branding/dash-to-dock-v111.zip"
 [ -f /work/branding/icons-theme/ather-icon-theme-04.tar.gz ] && cp -a /work/branding/icons-theme/ather-icon-theme-04.tar.gz "$S/usr/share/ather/branding/ather-icon-theme-04.tar.gz"
 [ -d /work/branding/extensions/ather-widgets ] && cp -a /work/branding/extensions/ather-widgets "$S/usr/share/ather/branding/extensions/ather-widgets"
+mkdir -p "$S/usr/share/applications"
+[ -f /work/branding/applications/ather.desktop ] && cp -a /work/branding/applications/ather.desktop "$S/usr/share/applications/ather.desktop"
 ls -l "$S/usr/share/themes/Ather/gnome-shell/gnome-shell.css" "$S/usr/share/themes/Ather/gtk-4.0/gtk.css" || true
 ls -l "$S/usr/share/plymouth/themes/ather/ather.script" "$S/usr/share/backgrounds/ather/wallpaper.png" || true
 %end
@@ -245,6 +247,9 @@ clock-show-date=true
 clock-format='24h'
 [org/gnome/shell]
 enabled-extensions=['user-theme@gnome-shell-extensions.gcampax.github.com', 'dash-to-dock@micxgx.gmail.com']
+# the approved dock starts with the brand mark, so the Ather launcher is pinned
+# first; the rest is the short list the mockup shows
+favorite-apps=['ather.desktop', 'org.gnome.Nautilus.desktop', 'org.gnome.Calculator.desktop', 'org.gnome.Ptyxis.desktop', 'org.gnome.Calendar.desktop']
 [org/gnome/shell/extensions/user-theme]
 name='Ather'
 [org/gnome/shell/extensions/dash-to-dock]

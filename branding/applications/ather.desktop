@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Ather
+Name[ar]=أثر
+Comment=About this system
+Comment[ar]=عن هذا النظام
+Exec=gnome-control-center info-overview
+Icon=ather-logo
+Terminal=false
+Categories=System;
+Keywords=ather;about;system;
