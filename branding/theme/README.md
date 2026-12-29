@@ -38,11 +38,12 @@ the colours. Switched on through dconf, not left for the user to select.
   both. dash-to-dock can only draw launchers, so this needs either a pinned launcher
   of our own that draws the mark, or a dock we write ourselves. Not faked in the
   meantime.
-- **The full month in the clock.** The mockup reads «السبت ٢٦ ديسمبر ٢١:٤٠»; the
+- **The abbreviated weekday and month in the clock.** The mockup reads «السبت ٢٦ ديسمبر ٢١:٤٠»; the
   shell formats the month through the locale's abbreviated form, so it says «ديس».
   Two routes: patch the locale data, or write our own clock widget. `clock-show-weekday`
-  is set, so the weekday and the day and the time are right; the month abbreviation is
-  the only part outstanding.
+  is set, so the weekday, the day and the 24-hour time are right; what the shell gives
+  is «ث 29 ديس 13:53» instead of «السبت ٢٦ ديسمبر ٢١:٤٠», and both abbreviations come
+  from the same place.
 - **The icon set.** Our marks replace Fedora's in place and the rest is inherited from
   Adwaita. A real set with a consistent shape language is its own piece of work; a
   half set would look worse than stock icons beside our own.
