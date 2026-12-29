@@ -77,6 +77,7 @@ mkdir -p "$S/usr/share/doc/ather"
 [ -f /work/branding/extensions/blur-my-shell-v81.zip ] && cp -a /work/branding/extensions/blur-my-shell-v81.zip "$S/usr/share/ather/branding/blur-my-shell-v81.zip"
 [ -f /work/branding/extensions/dash-to-dock-v111.zip ] && cp -a /work/branding/extensions/dash-to-dock-v111.zip "$S/usr/share/ather/branding/dash-to-dock-v111.zip"
 [ -f /work/branding/icons-theme/ather-icon-theme-04.tar.gz ] && cp -a /work/branding/icons-theme/ather-icon-theme-04.tar.gz "$S/usr/share/ather/branding/ather-icon-theme-04.tar.gz"
+[ -d /work/branding/extensions/ather-widgets ] && cp -a /work/branding/extensions/ather-widgets "$S/usr/share/ather/branding/extensions/ather-widgets"
 ls -l "$S/usr/share/themes/Ather/gnome-shell/gnome-shell.css" "$S/usr/share/themes/Ather/gtk-4.0/gtk.css" || true
 ls -l "$S/usr/share/plymouth/themes/ather/ather.script" "$S/usr/share/backgrounds/ather/wallpaper.png" || true
 %end
@@ -350,6 +351,26 @@ if [ -d "$DTD/schemas" ]; then
   glib-compile-schemas /usr/share/glib-2.0/schemas && echo "ATHER: system schemas recompiled" || echo "ATHER: system schema compile failed"
 fi
 echo "ATHER: dock declares: $(grep -A9 'shell-version' "$DTD/metadata.json" 2>/dev/null | tr -d ' \n')"
+
+# ---- the two cards on the desktop -----------------------------------------
+# The approved desktop has a memory card on the left and a clock on the right, and
+# stock GNOME has neither: they are shell actors, so they come from an extension of
+# our own. It is installed here, made readable to the user the shell runs as, and
+# switched on in the same dconf file as everything else.
+WID=/usr/share/gnome-shell/extensions/ather-widgets@ather.os
+WIDSRC=/usr/share/ather/branding/extensions/ather-widgets
+if [ -d "$WIDSRC" ]; then
+  rm -rf "$WID"
+  mkdir -p "$WID"
+  cp -a "$WIDSRC"/. "$WID"/
+  chmod -R a+rX "$WID"
+  echo "ATHER: widgets installed: $(ls "$WID" | tr '\n' ' ')"
+  sed -i "s/^enabled-extensions=.*/enabled-extensions=['user-theme@gnome-shell-extensions.gcampax.github.com', 'dash-to-dock@micxgx.gmail.com', 'blur-my-shell@aunetx', 'ather-widgets@ather.os']/" /etc/dconf/db/local.d/10-ather-theme
+  dconf update || true
+  echo "ATHER: enabled extensions now $(grep '^enabled-extensions' /etc/dconf/db/local.d/10-ather-theme)"
+else
+  echo "ATHER: no widget extension in the tree" >&2
+fi
 
 # ---- Arabic has to reach the strings that are actually drawn. The locale was set and
 # the clock came up Arabic while every window still spoke English: the langpacks

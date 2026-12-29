@@ -1,0 +1,60 @@
+/* The two cards the approved desktop has. Geometry is the mockup's, measured on a
+   1440x900 frame and scaled: card radius 21 there, so 19 here; the text sits 22px
+   inside the card's edge and the ring's centre 55px from the other edge. */
+.ather-widget {
+  background-color: rgba(20, 20, 24, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  border-radius: 19px;
+}
+
+.ather-widget-memory {
+  padding-left: 21px;
+  padding-right: 22px;
+  spacing: 0;
+}
+
+.ather-widget-words {
+  spacing: 14px;
+}
+
+.ather-widget-group {
+  spacing: 2px;
+}
+
+.ather-widget-title {
+  color: #f2f2f5;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.ather-widget-sub {
+  color: rgba(233, 233, 238, 0.62);
+  font-size: 12px;
+}
+
+.ather-ring-value {
+  color: #f2f2f5;
+  font-size: 19px;
+  font-weight: 300;
+}
+
+.ather-widget-clock {
+  padding: 22px;
+  spacing: 2px;
+}
+
+.ather-clock-time {
+  color: #f2f2f5;
+  font-size: 44px;
+  font-weight: 300;
+}
+
+.ather-clock-date {
+  color: rgba(233, 233, 238, 0.78);
+  font-size: 14px;
+}
+
+.ather-clock-second {
+  color: rgba(233, 233, 238, 0.45);
+  font-size: 12px;
+}
