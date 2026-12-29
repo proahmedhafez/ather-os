@@ -71,17 +71,99 @@ jobs:
       # the original ISO is kept and the step says so, so a bad patch can never cost
       # a bootable image.
       # The patch itself works - it rebuilt the booting initramfs with 333 theme
-      # files and verified them inside the new ISO - but the image stopped booting:
-      # isolinux answered "Image checksum error, sorry..." because a file swapped in
-      # place with xorriso -map leaves the boot info tables stale. The ISO has to be
-      # rebuilt whole with its own recorded mkisofs options
-      # (xorriso -report_el_torito as_mkisofs) so those tables are written fresh.
-      # Until that lands the ISO ships as built, which boots.
-      - name: Splash in the initramfs - off until the ISO is rebuilt whole
-        if: ${{ false }}
+      # files and read them back out of the new ISO - but swapping the file in place
+      # with xorriso -map left the ISO's boot info tables stale and isolinux refused
+      # it: "Image checksum error, sorry...". So the ISO is rebuilt whole instead,
+      # with the mkisofs options the image itself reports, which writes those tables
+      # fresh. If anything here fails the original ISO is kept, because a Fedora
+      # splash is better than an image that does not boot.
+      - name: Splash in the initramfs, by rebuilding the ISO whole
         run: |
-          echo "disabled"
-
+          docker run --privileged --rm -v "$PWD:/work" -w /work fedora:45 bash -c '
+            set -x
+            dnf -y install xorriso dracut plymouth-plugin-script cpio zstd xz gzip >/dev/null 2>&1 || true
+            ISO=$(ls /work/out/*.iso | head -1)
+            cp "$ISO" /tmp/orig.iso
+            xorriso -osirrox on -indev /tmp/orig.iso -extract /isolinux/initrd0.img /tmp/initrd0.img || exit 0
+            # the initramfs is an uncompressed early cpio, then alignment, then the
+            # compressed main tree; the first four bytes say which is which
+            rm -rf /tmp/ird; mkdir -p /tmp/ird
+            cp /tmp/initrd0.img /tmp/rest
+            segs=0
+            while [ -s /tmp/rest ]; do
+              magic=$(od -An -N4 -tx1 /tmp/rest | tr -d " \n")
+              echo "ATHER-ISO: segment $segs magic $magic"
+              case "$magic" in
+                30373037*)
+                  off=$(grep -abo "TRAILER!!!" /tmp/rest | head -1 | cut -d: -f1)
+                  [ -z "$off" ] && break
+                  end=$(( (off + 14) / 4 * 4 ))
+                  head -c "$end" /tmp/rest > /tmp/part.cpio
+                  ( cd /tmp/ird && cpio -id --quiet < /tmp/part.cpio ) || true
+                  tail -c +$((end + 1)) /tmp/rest > /tmp/rest.new
+                  mv /tmp/rest.new /tmp/rest
+                  pad=0
+                  while [ $pad -lt 4096 ] && [ -s /tmp/rest ] &&
+                        [ "$(od -An -N1 -j $pad -tx1 /tmp/rest | tr -d " \n")" = "00" ]; do
+                    pad=$((pad + 1))
+                  done
+                  if [ $pad -gt 0 ]; then
+                    tail -c +$((pad + 1)) /tmp/rest > /tmp/rest.new
+                    mv /tmp/rest.new /tmp/rest
+                    echo "ATHER-ISO: skipped $pad bytes of alignment"
+                  fi
+                  segs=$((segs+1))
+                  ;;
+                *)
+                  case "$magic" in
+                    28b52ffd*) zstd -dc /tmp/rest > /tmp/part.cpio 2>/dev/null ;;
+                    fd377a58*) xz -dc /tmp/rest > /tmp/part.cpio 2>/dev/null ;;
+                    1f8b*)     gzip -dc /tmp/rest > /tmp/part.cpio 2>/dev/null ;;
+                    *)         break ;;
+                  esac
+                  ( cd /tmp/ird && cpio -id --quiet < /tmp/part.cpio ) || true
+                  break
+                  ;;
+              esac
+            done
+            echo "ATHER-ISO: unpacked $segs archive(s), $(find /tmp/ird -type f 2>/dev/null | wc -l) files"
+            if [ ! -d /tmp/ird/usr/share/plymouth ]; then
+              echo "ATHER-ISO: the initramfs carries no /usr/share/plymouth, the ISO is left as built"; exit 0
+            fi
+            cp -a /work/branding/plymouth/ather /tmp/ird/usr/share/plymouth/themes/ather
+            chmod -R a+rX /tmp/ird/usr/share/plymouth/themes/ather
+            mkdir -p /tmp/ird/etc/plymouth
+            printf "[Daemon]\nTheme=ather\nShowDelay=0\nDeviceTimeout=8\n" > /tmp/ird/etc/plymouth/plymouthd.conf
+            mkdir -p /tmp/ird/usr/lib64/plymouth
+            cp -a /usr/lib64/plymouth/script.so /tmp/ird/usr/lib64/plymouth/script.so 2>/dev/null || true
+            ( cd /tmp/ird && find . -mindepth 1 -print0 | cpio --null -o -H newc --quiet ) > /tmp/new.cpio
+            gzip -q -9 -c /tmp/new.cpio > /tmp/initrd0-new.img
+            echo "ATHER-ISO: rebuilt initramfs is $(stat -c %s /tmp/initrd0-new.img) bytes"
+            N=$(lsinitrd /tmp/initrd0-new.img 2>/dev/null | grep -c "plymouth/themes/ather")
+            echo "ATHER-ISO: rebuilt initramfs theme files: $N"
+            [ "$N" -gt 100 ] || { echo "ATHER-ISO: the rebuild did not include the theme, keeping the original"; exit 0; }
+            # rebuild the image whole so the boot info tables are written again
+            rm -rf /tmp/tree; mkdir -p /tmp/tree
+            xorriso -osirrox on -indev /tmp/orig.iso -extract / /tmp/tree >/dev/null 2>&1 || {
+              echo "ATHER-ISO: could not extract the image, keeping the original"; exit 0; }
+            chmod -R u+w /tmp/tree
+            cp /tmp/initrd0-new.img /tmp/tree/isolinux/initrd0.img
+            OPTS=$(xorriso -indev /tmp/orig.iso -report_el_torito as_mkisofs 2>/dev/null | tail -1 \
+                   | sed -e "s/^xorriso -as mkisofs //" -e "s# /tmp/orig.iso\$##")
+            echo "ATHER-ISO: rebuilding with: $OPTS"
+            rm -f /tmp/new.iso
+            xorriso -as mkisofs $OPTS -o /tmp/new.iso /tmp/tree >/dev/null 2>&1 || true
+            if [ -s /tmp/new.iso ] &&
+               xorriso -osirrox on -indev /tmp/new.iso -extract /isolinux/initrd0.img /tmp/check.img >/dev/null 2>&1 &&
+               [ "$(lsinitrd /tmp/check.img 2>/dev/null | grep -c "plymouth/themes/ather")" -gt 100 ] &&
+               xorriso -indev /tmp/new.iso -report_el_torito 2>/dev/null | grep -qi "El Torito"; then
+              cp /tmp/new.iso "$ISO"
+              echo "ATHER-ISO: our splash is in the ISO that will boot, rebuilt whole"
+            else
+              echo "ATHER-ISO: the rebuilt image did not take, keeping the original"
+            fi
+            ls -l /work/out/
+          '
       - name: Upload the ISO
         uses: actions/upload-artifact@v4
         with:
