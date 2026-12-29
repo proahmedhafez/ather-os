@@ -81,6 +81,23 @@ TimedLoginEnable=False
 CONF
 systemctl enable gdm
 
+# The frame we spent three runs photographing was not a desktop. loginctl shows
+# the only session is gnome-initial-setup, class greeter, and gdm says
+# "ActUserManager: user (null) has no username" and "Session never registered":
+# accountsservice knew no users at all, so gdm launched the setup wizard instead
+# of logging ahmed in. Make the account exist for certain, and mark the wizard
+# done so it does not come back.
+if ! id ahmed >/dev/null 2>&1; then
+  useradd -m -G wheel -s /bin/bash ahmed || true
+fi
+echo 'ahmed:ather' | chpasswd || true
+mkdir -p /home/ahmed
+if [ -z "$(ls -A /home/ahmed 2>/dev/null)" ]; then
+  cp -a /etc/skel/. /home/ahmed/ 2>/dev/null || true
+fi
+chown -R ahmed:ahmed /home/ahmed
+touch /var/lib/gnome-initial-setup-done
+
 # The session draws a bar and a blue dither and nothing else. A frame cannot say
 # why, so the image says it itself: this runs after the session is up and writes
 # to the serial console the lab already records.
@@ -105,6 +122,12 @@ loginctl list-sessions --no-pager
 for s in $(loginctl list-sessions --no-pager --no-legend | awk '{print $1}'); do
   echo "session $s: $(loginctl show-session "$s" -p Type -p Class -p Name -p State -p Active | tr '\n' ' ')"
 done
+echo "--- accounts"
+getent passwd ahmed || echo "ahmed is not in the passwd database"
+getent passwd | awk -F: '$3>=1000 && $3<65534 {print $1, $3, $6, $7}'
+ls -la /home 2>&1
+ls -la /var/lib/AccountsService/users/ 2>&1
+ls -l /var/lib/gnome-initial-setup-done 2>&1
 echo "--- gdm"
 systemctl is-active gdm
 journalctl -b -u gdm --no-pager | tail -25

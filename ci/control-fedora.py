@@ -23,6 +23,12 @@ os.makedirs(SHOTS, exist_ok=True)
 QMP = os.path.join(OUT, "qmp.sock")
 SERIAL = os.path.join(OUT, "serial.log")
 
+# every 60-second timeout in the session (the wallpaper, the portals, the
+# screensaver state) is the guest being starved by emulation. Use the
+# accelerator when the runner has one, and say which way it went.
+KVM = ["-enable-kvm", "-cpu", "host"] if os.path.exists("/dev/kvm") else []
+print(f"  acceleration: {'kvm' if KVM else 'none, /dev/kvm is absent'}", flush=True)
+
 BASE = ["-machine", "q35", "-cpu", "max", "-m", "8192", "-smp", "4",
         "-display", "none", "-serial", f"file:{SERIAL}",
         "-qmp", f"unix:{QMP},server=on,wait=off", "-no-reboot"]
@@ -131,7 +137,7 @@ def menu_pass(iso):
             "-display", "none", "-serial", f"file:{ser}",
             "-qmp", f"unix:{qmp},server=on,wait=off", "-no-reboot"]
     proc = subprocess.Popen(["qemu-system-x86_64"] + args
-                            + VIDEO + ["-cdrom", iso, "-boot", "d"],
+                            + VIDEO + KVM + ["-cdrom", iso, "-boot", "d"],
                             stdout=open(os.path.join(mdir, "qemu.log"), "w"),
                             stderr=subprocess.STDOUT)
     time.sleep(3)
