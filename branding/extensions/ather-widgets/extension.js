@@ -203,10 +203,21 @@ class ClockCard extends St.BoxLayout {
         const now = GLib.DateTime.new_now_local();
         this._time.set_text(toArabic(now.format('%H:%M')));
         this._date.set_text(toArabic(now.format('%A، %e %B')));
-        // the small line under the date is a second clock in the mockup; Mecca is the
-        // nearest city a desktop in Egypt would carry a second time for
-        const mecca = now.to_timezone(new GLib.TimeZone('Asia/Riyadh'));
-        this._second.set_text(toArabic(mecca.format('%H:%M')));
+        // the small line under the date is a second clock in the mockup; Riyadh is the
+        // nearest city a desktop in Egypt would carry a second time for. The plain
+        // TimeZone constructor threw "argument should be a hash with fields to set" in
+        // this shell and took the whole extension down with it, so the identifier form
+        // is used and the line falls back to local time instead of throwing again.
+        let second = now;
+        try {
+            const tz = GLib.TimeZone.new_identifier
+                ? GLib.TimeZone.new_identifier('Asia/Riyadh')
+                : new GLib.TimeZone('Asia/Riyadh');
+            second = now.to_timezone(tz);
+        } catch (e) {
+            logError(e, 'ather-widgets: the second clock stays local');
+        }
+        this._second.set_text(toArabic(second.format('%H:%M')));
     }
 });
 
@@ -379,27 +390,53 @@ export default class AtherWidgetsExtension extends Extension {
         this._activities?.hide();
         this._moveClock();
 
-        this._memory = new MemoryCard();
-        this._clock = new ClockCard();
+        // A card that throws must cost only that card. Both cards used to be built in
+        // one unguarded run, so the first bad property took the rest of enable() with
+        // it - and with it the bar and dock model below, which is a separate feature.
+        try {
+            this._memory = new MemoryCard();
+        } catch (e) {
+            this._memory = null;
+            logError(e, 'ather-widgets: the memory card');
+        }
+        try {
+            this._clock = new ClockCard();
+        } catch (e) {
+            this._clock = null;
+            logError(e, 'ather-widgets: the clock card');
+        }
 
         // above the wallpaper, below every window. _backgroundGroup is a
         // Meta.BackgroundGroup and does not paint plain actors, so the cards go into
         // the window group and are pinned directly above the background instead.
-        const group = global.window_group;
-        for (const card of [this._memory, this._clock]) {
-            group.add_child(card);
-            if (Main.layoutManager._backgroundGroup)
-                group.set_child_above_sibling(card, Main.layoutManager._backgroundGroup);
+        const cards = [this._memory, this._clock].filter(Boolean);
+        if (cards.length) {
+            try {
+                const group = global.window_group;
+                for (const card of cards) {
+                    group.add_child(card);
+                    if (Main.layoutManager._backgroundGroup)
+                        group.set_child_above_sibling(card, Main.layoutManager._backgroundGroup);
+                }
+                console.log(`ather-widgets: cards added (${cards.length} of 2), parent ${group.constructor.name}, ` +
+                            `monitor ${Main.layoutManager.primaryMonitor?.width}x${Main.layoutManager.primaryMonitor?.height}`);
+            } catch (e) {
+                logError(e, 'ather-widgets: the cards could not be added');
+            }
+        } else {
+            console.log('ather-widgets: no card survived its constructor');
         }
-        console.log(`ather-widgets: cards added, parent ${group.constructor.name}, ` +
-                    `monitor ${Main.layoutManager.primaryMonitor?.width}x${Main.layoutManager.primaryMonitor?.height}`);
 
         this._place();
         this._monitorsId = Main.layoutManager.connect('monitors-changed', () => this._place());
 
         this._timerId = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 20, () => {
-            this._memory.refresh();
-            this._clock.refresh();
+            try {
+                this._memory?.refresh();
+                this._clock?.refresh();
+            } catch (e) {
+                logError(e, 'ather-widgets: refresh');
+            }
             return GLib.SOURCE_CONTINUE;
         });
 
@@ -457,13 +494,21 @@ export default class AtherWidgetsExtension extends Extension {
         const marginX = Math.round(width * 0.039);
         const marginY = Math.round(height * 0.104);
 
-        for (const card of [this._memory, this._clock])
-            card.set_size(cardWidth, cardHeight);
+        const memoryX = monitor.x + marginX;
+        const memoryY = monitor.y + marginY;
+        const clockX = monitor.x + width - marginX - cardWidth;
 
-        this._memory.set_position(monitor.x + marginX, monitor.y + marginY);
-        this._clock.set_position(
-            monitor.x + width - marginX - cardWidth,
-            monitor.y + marginY);
+        for (const card of [this._memory, this._clock])
+            card?.set_size(cardWidth, cardHeight);
+
+        this._memory?.set_position(memoryX, memoryY);
+        this._clock?.set_position(clockX, memoryY);
+
+        // the geometry is printed so a frame can be checked against numbers rather
+        // than against an impression of where the cards look like they sit
+        console.log(`ather-widgets: geometry ${width}x${height} card ${cardWidth}x${cardHeight} ` +
+                    `memory ${this._memory ? `${memoryX},${memoryY}` : 'none'} ` +
+                    `clock ${this._clock ? `${clockX},${memoryY}` : 'none'}`);
     }
 
     disable() {
