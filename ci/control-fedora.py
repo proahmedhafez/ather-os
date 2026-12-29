@@ -139,13 +139,28 @@ def menu_pass(iso):
     args = ["-machine", "q35", "-cpu", "max", "-m", "8192", "-smp", "4",
             "-display", "none", "-serial", f"file:{ser}",
             "-qmp", f"unix:{qmp},server=on,wait=off", "-no-reboot"]
-    proc = subprocess.Popen(["qemu-system-x86_64"] + args
-                            + VIDEO + KVM + ["-cdrom", iso, "-boot", "d"],
-                            stdout=open(os.path.join(mdir, "qemu.log"), "w"),
-                            stderr=subprocess.STDOUT)
-    time.sleep(3)
-    if proc.poll() is not None:
-        print("  menu pass: qemu would not start", flush=True)
+    # try the accelerator, and fall back rather than fail the run: /dev/kvm
+    # existing does not mean this machine can use it
+    proc = None
+    for accel in ([KVM, []] if KVM else [[]]):
+        qlog = os.path.join(mdir, "qemu.log")
+        proc = subprocess.Popen(["qemu-system-x86_64"] + args
+                                + VIDEO + accel + ["-cdrom", iso, "-boot", "d"],
+                                stdout=open(qlog, "w"),
+                                stderr=subprocess.STDOUT)
+        time.sleep(3)
+        if proc.poll() is None:
+            print(f"  menu pass: running {'with kvm' if accel else 'without kvm'}", flush=True)
+            break
+        print(f"  qemu refused to start with {'kvm' if accel else 'no accelerator'}:",
+              flush=True)
+        try:
+            print(open(qlog, errors="replace").read()[-1500:], flush=True)
+        except OSError:
+            pass
+        proc = None
+    if proc is None:
+        print("  menu pass: qemu would not start at all", flush=True)
         return []
     q = Qmp(qmp)
     shots = []
