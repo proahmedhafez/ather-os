@@ -101,6 +101,19 @@ jobs:
                   ( cd /tmp/ird && cpio -id --quiet < /tmp/part.cpio ) || true
                   tail -c +$((end + 1)) /tmp/rest > /tmp/rest.new
                   mv /tmp/rest.new /tmp/rest
+                  # the next archive is aligned, so the remainder starts with NULs:
+                  # read as a magic they are 00000000 and the loop stopped there,
+                  # which is how a 234MB initramfs "unpacked 2 files".
+                  pad=0
+                  while [ $pad -lt 4096 ] && [ -s /tmp/rest ] &&
+                        [ "$(od -An -N1 -j $pad -tx1 /tmp/rest | tr -d " \n")" = "00" ]; do
+                    pad=$((pad + 1))
+                  done
+                  if [ $pad -gt 0 ]; then
+                    tail -c +$((pad + 1)) /tmp/rest > /tmp/rest.new
+                    mv /tmp/rest.new /tmp/rest
+                    echo "ATHER-ISO: skipped $pad bytes of alignment"
+                  fi
                   segs=$((segs+1))
                   ;;
                 *)

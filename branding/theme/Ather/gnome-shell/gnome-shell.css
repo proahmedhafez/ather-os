@@ -210,8 +210,8 @@ stage {
 
 /* The mockup puts the app-grid button at the right end, after a vertical hairline:
    six icons, a rule, then the grid. The shell builds the dash as [icons][grid], so
-   the button is already last in the container; it was at the left only because
-   dash-to-dock's show-apps-at-top was on, which is a setting and is now off. The
+   the button is already last in the container, and dash-to-dock's show-apps-at-top
+   keeps it at the start of the dock, which is the right end in an RTL session. The
    rule is the button's own left border, which puts it exactly where the mockup has
    it without touching the shell's layout. */
 #dash .show-apps,
