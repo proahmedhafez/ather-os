@@ -140,6 +140,10 @@ cat > /etc/dconf/db/local.d/00-ather <<'DKEY'
 [org/gnome/desktop/interface]
 font-name='IBM Plex Sans Arabic 11'
 document-font-name='IBM Plex Sans Arabic 11'
+[org/gnome/desktop/wm/preferences]
+# window titles were still Cantarell Bold, a third family beside the one the
+# rest of the system draws in; the fixed-width font is left at Monospace
+titlebar-font='IBM Plex Sans Arabic Bold 11'
 [org/gnome/desktop/background]
 picture-uri='file:///usr/share/backgrounds/ather/wallpaper.png'
 picture-uri-dark='file:///usr/share/backgrounds/ather/wallpaper.png'
@@ -515,6 +519,14 @@ gsettings get org.gnome.shell.extensions.dash-to-dock dock-position 2>&1
 gsettings get org.gnome.shell.extensions.dash-to-dock autohide 2>&1
 gsettings get org.gnome.shell.extensions.dash-to-dock intellihide 2>&1
 ls /usr/share/gnome-shell/extensions 2>&1
+echo "--- fonts in the running session"
+for k in font-name document-font-name; do
+  echo "interface $k = $(gsettings get org.gnome.desktop.interface "$k" 2>&1)"
+done
+echo "wm titlebar-font = $(gsettings get org.gnome.desktop.wm.preferences titlebar-font 2>&1)"
+echo "wm monospace-font-name = $(gsettings get org.gnome.desktop.wm.preferences monospace-font-name 2>&1)"
+fc-match "IBM Plex Sans Arabic" 2>&1 | head -1
+fc-match "IBM Plex Sans Arabic:bold" 2>&1 | head -1
 echo "--- ather shell keys"
 for k in autohide reveal-hold hide-delay; do
   echo "$k = $(gsettings get org.gnome.shell.extensions.ather.shell "$k" 2>&1)"
