@@ -563,8 +563,12 @@ function toast(text) {
   toastTimer = setTimeout(() => t.classList.remove('show'), 2400);
 }
 
-/* ---------- image viewer ---------- */
-const V = {entry: null, img: null, fit: 1, scale: 1, tx: 0, ty: 0, w: 0, h: 0, drag: null, hud: 0};
+/* ---------- image viewer ----------
+   The clean one Ahmed asked for: no title, no path bar, no sidebar. The picture
+   fills the window, a −/+ pill floats at the top-left, and one line of facts
+   sits at the bottom. Double-click zooms at the point it was clicked and the
+   same gesture goes back to the window's size. */
+const V = {entry: null, img: null, w: 0, h: 0, fit: 1, scale: 1, tx: 0, ty: 0, drag: null};
 
 async function openViewer(entry) {
   let data;
@@ -572,30 +576,17 @@ async function openViewer(entry) {
   catch (err) { toast('مش قادر أفتح الصورة: ' + err.message); return; }
   S.viewer = entry;
   V.entry = entry;
-  V.scale = 1; V.tx = 0; V.ty = 0;
-  const folder = S.title;
-  const index = S.entries.filter((e) => isImage(e)).findIndex((e) => e.path === entry.path);
-  const count = S.entries.filter((e) => isImage(e)).length;
+  V.scale = 1;
+  V.tx = 0;
+  V.ty = 0;
   const v = $('viewer');
-  v.innerHTML = `<div class="main full">
-    <div class="title">${esc(folder)}</div>
-    <div class="sub">${AR(index + 1)} من ${AR(count)}</div>
-    <div class="path">${(S.crumbs || []).map((c, i, all) =>
-      (i ? `<span class="psep">${svg('chevron', 13, 2)}</span>` : '')
-      + `<span class="crumb${i === all.length - 1 ? ' last' : ''}">${esc(c.name)}</span>`).join('')}
-      <div class="grow"></div>
-      <div class="pbtn" id="v-out" title="تصغير">${svg('minus', 17, 2)}</div>
-      <div class="pbtn" id="v-in" title="تكبير">${svg('plus', 17, 2)}</div>
-      <div class="pbtn" id="v-full" title="ملء الشاشة">${svg('expand', 17, 1.8)}</div>
-      <div class="vsep"></div>
-      <div class="pbtn" id="v-close" title="إغلاق">${svg('close', 16, 1.9)}</div>
-    </div>
-    <div class="shot" id="v-shot">
-      <div class="vshot" id="v-box"><img id="v-img" src="${data.src}" alt=""></div>
-      <div class="hud" id="v-hud"><span>${esc(entry.name)}</span><span class="dot"></span>
-        <span>${esc(entry.sizeLabel || '')}</span><span class="dot"></span>
-        <span class="z" id="v-z">١٠٠٪</span></div>
-    </div></div>`;
+  v.innerHTML = `<div class="clip"><div class="stage" id="v-stage">`
+    + `<img id="v-img" src="${data.src}" alt="" draggable="false"></div></div>`
+    + `<div class="zoomctl"><div class="zb" id="v-out" title="تصغير">${svg('minus', 17, 2)}</div>`
+    + `<div class="zb" id="v-in" title="تكبير">${svg('plus', 17, 2)}</div></div>`
+    + `<div class="hud" id="v-hud"><span>${esc(entry.name)}</span><span class="dot"></span>`
+    + `<span>${esc(entry.sizeLabel || '')}</span><span class="dot"></span>`
+    + `<span class="z" id="v-z">١٠٠٪</span></div>`;
   v.classList.add('show');
   $('win').classList.add('viewing');
   const img = $('v-img');
@@ -606,37 +597,33 @@ async function openViewer(entry) {
     layoutFit();
   };
   if (img.complete && img.naturalWidth) ready(); else img.onload = ready;
-  $('v-close').onclick = closeViewer;
-  $('v-in').onclick = () => zoomBy(1.25, null);
   $('v-out').onclick = () => zoomBy(0.8, null);
-  $('v-full').onclick = () => call('app.fullscreen').catch(() => {});
-  const shot = $('v-shot');
-  shot.addEventListener('wheel', (ev) => {
+  $('v-in').onclick = () => zoomBy(1.25, null);
+  const stage = $('v-stage');
+  stage.addEventListener('wheel', (ev) => {
     if (!ev.ctrlKey) return;
     ev.preventDefault();
-    zoomBy(ev.deltaY < 0 ? 1.12 : 1 / 1.12, localPoint(ev, shot));
+    zoomBy(ev.deltaY < 0 ? 1.12 : 1 / 1.12, localPoint(ev, stage));
   }, {passive: false});
-  shot.addEventListener('mousedown', (ev) => {
-    if (V.scale <= 1.001) return;
+  stage.addEventListener('mousedown', (ev) => {
+    const box = boxSize();
+    if (V.scale * V.w <= box.w + 1 && V.scale * V.h <= box.h + 1) return;
     ev.preventDefault();
     V.drag = {x: ev.clientX, y: ev.clientY, tx: V.tx, ty: V.ty};
     v.classList.add('grabbing');
   });
-  shot.addEventListener('dblclick', (ev) => {
-    const p = localPoint(ev, shot);
-    if (V.scale > 1.001) { resetFit(); return; }
-    zoomTo(2.5, p);
+  stage.addEventListener('dblclick', (ev) => {
+    if (V.scale > V.fit * 1.001) { resetFit(); return; }
+    zoomTo(V.fit * 2.5, localPoint(ev, stage));
   });
   v.addEventListener('mousemove', (ev) => {
-    if (V.drag) {
-      V.tx = V.drag.tx + (ev.clientX - V.drag.x);
-      V.ty = V.drag.ty + (ev.clientY - V.drag.y);
-      paintImage();
-    }
-    showHud();
+    if (!V.drag) return;
+    V.tx = V.drag.tx + (ev.clientX - V.drag.x);
+    V.ty = V.drag.ty + (ev.clientY - V.drag.y);
+    clampPan();
+    paintImage();
   });
   window.addEventListener('mouseup', onUp);
-  v.addEventListener('mousemove', showHud);
   showHud();
 }
 
@@ -651,19 +638,19 @@ function localPoint(ev, box) {
   return {x: ev.clientX - r.left, y: ev.clientY - r.top};
 }
 function boxSize() {
-  const shot = $('v-shot');
-  return shot ? {w: shot.clientWidth, h: shot.clientHeight} : {w: 1008, h: 460};
+  const stage = $('v-stage');
+  return stage ? {w: stage.clientWidth, h: stage.clientHeight} : {w: 1060, h: 632};
 }
 function layoutFit() {
   const box = boxSize();
-  V.fit = Math.min(box.w / V.w, box.h / V.h);
+  V.fit = Math.min(1, box.w / V.w, box.h / V.h);
   resetFit();
 }
 function resetFit() {
   const box = boxSize();
-  V.scale = 1;
-  V.tx = (box.w - V.w * V.fit) / 2;
-  V.ty = (box.h - V.h * V.fit) / 2;
+  V.scale = V.fit;
+  V.tx = (box.w - V.w * V.scale) / 2;
+  V.ty = (box.h - V.h * V.scale) / 2;
   paintImage();
 }
 function zoomTo(scale, point) {
@@ -680,28 +667,25 @@ function zoomTo(scale, point) {
 function zoomBy(factor, point) { zoomTo(V.scale * factor, point); }
 function clampPan() {
   const box = boxSize();
-  const w = V.w * V.fit * V.scale, h = V.h * V.fit * V.scale;
+  const w = V.w * V.scale;
+  const h = V.h * V.scale;
   V.tx = w <= box.w ? (box.w - w) / 2 : Math.min(0, Math.max(box.w - w, V.tx));
   V.ty = h <= box.h ? (box.h - h) / 2 : Math.min(0, Math.max(box.h - h, V.ty));
 }
 function paintImage() {
   if (!V.img) return;
-  const s = V.fit * V.scale;
-  V.img.style.transform = `translate(${V.tx}px, ${V.ty}px) scale(${s})`;
+  const s = V.scale;
   V.img.style.width = V.w + 'px';
   V.img.style.height = V.h + 'px';
+  V.img.style.left = V.tx + 'px';
+  V.img.style.top = V.ty + 'px';
+  V.img.style.transform = `scale(${s})`;
   const z = $('v-z');
   if (z) z.textContent = AR(Math.round(V.scale * 100)) + '٪';
   const v = $('viewer');
-  if (v) v.classList.toggle('grab', V.scale > 1.001);
+  if (v) v.classList.toggle('grab', V.scale * V.w > boxSize().w + 1 || V.scale * V.h > boxSize().h + 1);
 }
-function showHud() {
-  const hud = $('v-hud');
-  if (!hud) return;
-  hud.style.opacity = '1';
-  clearTimeout(V.hud);
-  V.hud = setTimeout(() => { if (hud) hud.style.opacity = '0'; }, 2000);
-}
+function showHud() {}
 function closeViewer() {
   const v = $('viewer');
   if (!v) return;
@@ -721,7 +705,7 @@ function viewerKey(ev) {
   if (k === '0') { ev.preventDefault(); resetFit(); return; }
 }
 
-/* ---------- demo hook for the offline page ---------- */
+/* ---------- offline demo hook ---------- */
 function demoCall(cmd, args) {
   if (window.ATHER_DEMO) return window.ATHER_DEMO(cmd, args);
   return Promise.reject(new Error('no backend'));
@@ -742,7 +726,15 @@ async function frameHooks() {
   }
   if (FLAGS.viewer) {
     const image = S.entries.find((e) => isImage(e));
-    if (image) await openViewer(image);
+    if (image) {
+      await openViewer(image);
+      const zoom = Number(FLAGS.zoom || 0);
+      if (zoom > 0) {
+        await new Promise((r) => setTimeout(r, 60));
+        const box = boxSize();
+        zoomTo(zoom / 100, {x: box.w / 2, y: box.h / 2});
+      }
+    }
   }
 }
 

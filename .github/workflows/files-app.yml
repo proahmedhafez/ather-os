@@ -65,15 +65,15 @@ jobs:
             truncate -s 13421773 "$D/أرشيف الثيم.zip"
             truncate -s 9216    "$D/سجل التغييرات.md"
             truncate -s 2048    "$D/الترخيص.txt"
-            convert -size 1600x1000 gradient:"#17181B-#0B0B0D" \
-              -fill "#0B0B0D" -draw "roundrectangle 64,120 216,360 16,16" \
-              -fill "#171719" -draw "roundrectangle 248,120 400,360 16,16" \
-              -fill "#212224" -draw "roundrectangle 432,120 584,360 16,16" \
-              -fill "#3A3B3E" -draw "roundrectangle 616,120 768,360 16,16" \
-              -fill "#5E6064" -draw "roundrectangle 800,120 952,360 16,16" \
-              -fill "#9EA0A4" -draw "roundrectangle 984,120 1136,360 16,16" \
-              -fill "#C9CACE" -draw "roundrectangle 1168,120 1320,360 16,16" \
-              -fill "#F5F6F8" -draw "roundrectangle 1352,120 1504,360 16,16" \
+            convert -size 1060x632 gradient:"#17181B-#0B0B0D" \
+              -fill "#0B0B0D" -draw "roundrectangle 36,150 268,320 12,12" \
+              -fill "#171719" -draw "roundrectangle 288,150 520,320 12,12" \
+              -fill "#212224" -draw "roundrectangle 540,150 772,320 12,12" \
+              -fill "#3A3B3E" -draw "roundrectangle 792,150 1024,320 12,12" \
+              -fill "#5E6064" -draw "roundrectangle 36,390 268,560 12,12" \
+              -fill "#9EA0A4" -draw "roundrectangle 288,390 520,560 12,12" \
+              -fill "#C9CACE" -draw "roundrectangle 540,390 772,560 12,12" \
+              -fill "#F5F6F8" -draw "roundrectangle 792,390 1024,560 12,12" \
               "$D/نموذج الألوان.png"
             # pad up to 840 KiB with bytes after IEND: the picture is untouched
             # and the tile reads the size the approved frame shows
@@ -103,7 +103,8 @@ jobs:
             shot app-grid   --path "$D" --select "تقرير الشبكة.pdf"
             shot app-list   --path "$D" --select "تقرير الشبكة.pdf" --view list
             shot app-menu   --path "$D" --select "تقرير الشبكة.pdf" --menu
-            shot app-viewer --path "$D" --viewer
+            shot app-viewer-100 --path "$D" --viewer
+            shot app-viewer-250 --path "$D" --viewer --zoom 250
             shot app-home
             ls -l /work/out
           '

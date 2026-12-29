@@ -86,6 +86,7 @@ class FilesWindow(Gtk.ApplicationWindow):
             "select": options.get("select") or "",
             "menu": bool(options.get("menu")),
             "viewer": bool(options.get("viewer")),
+            "zoom": options.get("zoom") or "",
             "demo": bool(options.get("demo")),
             "opaque": bool(options.get("opaque")),
         }
