@@ -95,8 +95,20 @@ def human_size(size: int) -> str:
     if size < 1024 ** 2:
         return f"{ar(round(size / 1024))} كيلوبايت"
     if size < 1024 ** 3:
-        return f"{decimal(size / 1024 ** 2)} ميغابايت"
-    return f"{decimal(size / 1024 ** 3)} غيغابايت"
+        return f"{decimal(size / 1024 ** 2)} ميجابايت"
+    return f"{decimal(size / 1024 ** 3)} جيجابايت"
+
+
+def items_label(count: int) -> str:
+    """Arabic counts the way the approved frames write them: ١ عنصر واحد,
+    ٢ عنصرين, ٣–١٠ عناصر, ١١+ عنصر."""
+    if count == 1:
+        return "عنصر واحد"
+    if count == 2:
+        return "عنصرين"
+    if 3 <= count <= 10:
+        return f"{ar(count)} عناصر"
+    return f"{ar(count)} عنصر"
 
 
 def arabic_date(stamp: float) -> str:
@@ -152,6 +164,13 @@ def directory(path: str) -> dict[str, Any]:
                 is_dir = item.is_dir(follow_symlinks=False)
                 kind = kind_of(item.name, is_dir)
                 size = 0 if is_dir else int(info.st_size)
+                items = 0
+                if is_dir:
+                    try:
+                        with os.scandir(item.path) as inner:
+                            items = sum(1 for child in inner if not child.name.startswith("."))
+                    except OSError:
+                        items = 0
                 entries.append({
                     "name": item.name,
                     "path": os.path.join(target, item.name),
@@ -160,7 +179,8 @@ def directory(path: str) -> dict[str, Any]:
                     "icon": ICONS[kind],
                     "typeLabel": TYPE_WORDS[kind],
                     "size": size,
-                    "sizeLabel": "—" if is_dir else human_size(size),
+                    "sizeLabel": items_label(items) if is_dir else human_size(size),
+                    "items": items,
                     "date": info.st_mtime,
                     "dateLabel": arabic_date(info.st_mtime),
                     "hidden": item.name.startswith("."),
@@ -218,9 +238,9 @@ def space(path: str) -> dict[str, Any]:
         "used": used,
         "free": usage.free,
         "percent": round(used / usage.total * 100) if usage.total else 0,
-        "usedLabel": f"{ar(round(used / gib))} غيغابايت",
+        "usedLabel": f"{ar(round(used / gib))} جيجابايت",
         "totalLabel": f"{ar(round(usage.total / gib))}",
-        "label": f"{ar(round(used / gib))} غيغابايت من {ar(round(usage.total / gib))}",
+        "label": f"{ar(round(used / gib))} جيجابايت من {ar(round(usage.total / gib))}",
         "percent": round(used / usage.total * 100) if usage.total else 0,
     }
 

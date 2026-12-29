@@ -8,11 +8,11 @@
     D('خط أثر', 'dir', '٤ عناصر'),
     D('لقطات الشاشة', 'dir', '٢٤ عنصر'),
     D('خلفيات', 'dir', '٦ عناصر'),
-    D('تقرير الشبكة.pdf', 'pdf', '٢٫٤ ميجابايت', {sizeLabel: '٢٫٤ ميجابايت', typeLabel: 'مستند PDF', dateLabel: '٢٦ ديسمبر ٢٠٢٦'}),
-    D('الأيقونات.svg', 'svg', '١٨٤ كيلوبايت', {sizeLabel: '١٨٤ كيلوبايت', typeLabel: 'رسم متجه', dateLabel: '٢٤ ديسمبر ٢٠٢٦'}),
-    D('عرض أثر.pptx', 'ppt', '٦٫١ ميجابايت', {sizeLabel: '٦٫١ ميجابايت', typeLabel: 'عرض تقديمي', dateLabel: '٢٣ ديسمبر ٢٠٢٦'}),
-    D('ملاحظات الاجتماع.txt', 'txt', '٤ كيلوبايت', {sizeLabel: '٤ كيلوبايت', typeLabel: 'نص', dateLabel: '٢٧ ديسمبر ٢٠٢٦'}),
-    D('أرشيف الثيم.zip', 'zip', '١٢٫٨ ميجابايت', {sizeLabel: '١٢٫٨ ميجابايت', typeLabel: 'أرشيف مضغوط', dateLabel: '٢٠ ديسمبر ٢٠٢٦'}),
+    D('تقرير الشبكة.pdf', 'pdf', '٢٫٤ ميجابايت', {sizeLabel: '٢٫٤ ميجابايت', typeLabel: 'مستند PDF', dateLabel: '٢٥ ديسمبر ٢٠٢٦'}),
+    D('الأيقونات.svg', 'svg', '١٨٤ كيلوبايت', {sizeLabel: '١٨٤ كيلوبايت', typeLabel: 'رسم متجه', dateLabel: '٢٣ ديسمبر ٢٠٢٦'}),
+    D('عرض أثر.pptx', 'ppt', '٦٫١ ميجابايت', {sizeLabel: '٦٫١ ميجابايت', typeLabel: 'عرض تقديمي', dateLabel: '٢٢ ديسمبر ٢٠٢٦'}),
+    D('ملاحظات الاجتماع.txt', 'txt', '٤ كيلوبايت', {sizeLabel: '٤ كيلوبايت', typeLabel: 'نص', dateLabel: '٢١ ديسمبر ٢٠٢٦'}),
+    D('أرشيف الثيم.zip', 'zip', '١٢٫٨ ميجابايت', {sizeLabel: '١٢٫٨ ميجابايت', typeLabel: 'أرشيف مضغوط', dateLabel: '١٩ ديسمبر ٢٠٢٦'}),
     D('سجل التغييرات.md', 'md', '٩ كيلوبايت', {sizeLabel: '٩ كيلوبايت', typeLabel: 'ملف Markdown', dateLabel: '٢٦ ديسمبر ٢٠٢٦'}),
     D('نموذج الألوان.png', 'image', '٨٤٠ كيلوبايت', {sizeLabel: '٨٤٠ كيلوبايت', typeLabel: 'صورة', dateLabel: '٢٥ ديسمبر ٢٠٢٦'}),
     D('الترخيص.txt', 'txt', '٢ كيلوبايت', {sizeLabel: '٢ كيلوبايت', typeLabel: 'نص', dateLabel: '١٢ ديسمبر ٢٠٢٦'})
@@ -40,10 +40,10 @@
     if (cmd === 'fs.places') return ok({places});
     if (cmd === 'fs.list' || cmd === 'fs.home') {
       return ok({path: '/root/Documents/مشروع أثر', label: 'مشروع أثر', crumbs, entries,
-        total: 12, bytesLabel: '٤٨٫٢ ميجابايت',
-        space: {percent: 48, label: '١٢٣ غيغابايت من ٢٥٦'}});
+        total: 12, itemsLabel: '١٢ عنصر', bytesLabel: '٤٨٫٢ ميجابايت',
+        space: {percent: 48, label: '١٢٣ جيجابايت من ٢٥٦'}});
     }
-    if (cmd === 'fs.space') return ok({percent: 48, label: '١٢٣ غيغابايت من ٢٥٦'});
+    if (cmd === 'fs.space') return ok({percent: 48, label: '١٢٣ جيجابايت من ٢٥٦'});
     if (cmd === 'fs.image') return ok({src: svgImage, width: 1600, height: 1000});
     if (cmd === 'fs.props') return ok({name: (args.path || '').split('/').pop(), path: args.path,
       dir: false, typeLabel: 'مستند PDF', mime: 'application/pdf', sizeLabel: '٢٫٤ ميجابايت',

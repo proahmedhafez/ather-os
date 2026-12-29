@@ -112,17 +112,17 @@ function tileFor(e, i) {
 function listView() {
   const card = el('div', 'card');
   const head = el('div', 'lhead');
-  head.innerHTML = `<div class="lname lname-h"><span>الاسم</span></div><div class="c-kind">النوع</div>`
-    + `<div class="c-date">المعدّل</div><div class="c-size">الحجم</div>`;
+  head.innerHTML = `<div class="lname lname-h"><span>الاسم</span></div><div class="c-size">الحجم</div>`
+    + `<div class="c-date">المعدّل</div><div class="c-kind">النوع</div>`;
   card.appendChild(head);
   S.entries.forEach((e, i) => {
     const row = el('div', 'lrow' + (S.sel.has(e.path) ? ' sel' : ''));
     row.dataset.i = i;
     row.innerHTML = `<div class="lname">${ico(TYPE_ICON[e.kind] || 'document', 19, 1.55)}`
       + `<span>${esc(e.name)}</span></div>`
-      + `<div class="c-kind">${esc(e.typeLabel || '')}</div>`
+      + `<div class="c-size">${esc(e.sizeLabel || '')}</div>`
       + `<div class="c-date">${esc(e.dateLabel || '')}</div>`
-      + `<div class="c-size">${esc(e.sizeLabel || '')}</div>`;
+      + `<div class="c-kind">${esc(e.typeLabel || '')}</div>`;
     wireItem(row, e, i);
     card.appendChild(row);
   });
@@ -214,7 +214,7 @@ function applyListing(data) {
   S.title = data.label || 'المنزل';
   S.entries = sortEntries((data.entries || []).map((e) => ({...e})));
   const total = data.total || S.entries.length;
-  S.sub = `${AR(total)} ${total === 1 ? 'عنصر' : 'عنصر'} · ${data.bytesLabel || '—'}`;
+  S.sub = `${data.itemsLabel || AR(total) + ' عنصر'} · ${data.bytesLabel || '—'}`;
   renderSpace(data.space);
 }
 
