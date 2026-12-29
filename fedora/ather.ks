@@ -52,6 +52,12 @@ langpacks-ar
 gnome-shell-extension-user-theme
 gnome-shell-extension-dash-to-dock
 unzip
+# the settings app is GTK4 + WebKit 6 + Python, and its spec asks for the Noto
+# Arabic family beside our own Plex
+webkitgtk6.0
+python3-gobject
+gtk4
+google-noto-sans-arabic-fonts
 %end
 
 # The branding lives in the repository and the chroot cannot see it, so it is
@@ -81,6 +87,26 @@ mkdir -p "$S/usr/share/ather/branding/extensions"
 [ -d /work/branding/extensions/ather-widgets ] && cp -a /work/branding/extensions/ather-widgets "$S/usr/share/ather/branding/extensions/ather-widgets"
 mkdir -p "$S/usr/share/applications"
 [ -f /work/branding/applications/ather.desktop ] && cp -a /work/branding/applications/ather.desktop "$S/usr/share/applications/ather.desktop"
+
+# ---- Ather settings ------------------------------------------------------
+# Our own settings window replaces gnome-control-center's: the same gear in the
+# dock and the app grid, and it opens ours. install.sh honours DESTDIR, so it
+# writes into the image being built rather than into the build container.
+if [ -d /work/settings ]; then
+  DESTDIR="$S" PREFIX=/usr sh /work/settings/install.sh
+  if [ -f "$S/usr/share/applications/os.ather.Settings.desktop" ]; then
+    cp -a "$S/usr/share/applications/os.ather.Settings.desktop" \
+          "$S/usr/share/applications/org.gnome.Settings.desktop"
+    # the page is Arabic, so the only way to find it by typing is Arabic - unless
+    # the English word is a keyword too. It is, so a search for "settings" finds
+    # the window that is actually installed.
+    sed -i 's/^Keywords=/Keywords=settings;system;control;إعدادات;/' \
+          "$S/usr/share/applications/org.gnome.Settings.desktop"
+  fi
+  echo "ATHER: settings app installed: $(ls "$S/usr/libexec/ather-settings" 2>/dev/null | tr '\n' ' ')"
+else
+  echo "ATHER: no settings app in the tree" >&2
+fi
 ls -l "$S/usr/share/themes/Ather/gnome-shell/gnome-shell.css" "$S/usr/share/themes/Ather/gtk-4.0/gtk.css" || true
 ls -l "$S/usr/share/plymouth/themes/ather/ather.script" "$S/usr/share/backgrounds/ather/wallpaper.png" || true
 %end
