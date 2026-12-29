@@ -51,10 +51,10 @@ the colours. Switched on through dconf, not left for the user to select.
 - **Latin digits in the clock.** The mockup reads «٢١:٤٠»; the shell draws Latin
   numerals and there is no setting for it. Arabic-Indic digits need our own clock
   widget, which is a piece of work rather than a fix.
-- **The icon set.** Theme 03 draws 146 names: every app in the image, the whole
+- **The icon set.** Theme 04 draws 146 names: every app in the image, the whole
   Settings panel family, the status marks the bar uses, the bluetooth and network
-  states, and the marks from the sheet. It replaced theme 02 (129 names), which had
-  replaced theme 01 (52 names, 72 of the image's Icon= names on Adwaita). Every
+  states, and the marks from the sheet. It replaced theme 03 (same 146 names, lighter app marks), theme 02 (129 names)
+  and theme 01 (52 names, 72 of the image's Icon= names on Adwaita). Every
   -symbolic name carries a raster as well as its SVG, because the shell asks for the
   raster at runtime and a symbol-only name falls back silently. One name the desktop
   asks for under a prefix the theme does not use, org.gnome.goa-daemon-symbolic, is
