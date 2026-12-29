@@ -64,6 +64,56 @@ jobs:
             lsinitrd /tmp/initrd0.img -f /etc/plymouth/plymouthd.conf 2>/dev/null | head -6 || true
           '
 
+      # The ISO's initramfs is not the one %post built: it carries Fedora's own
+      # plymouthd.conf and Fedora's themes, which is why every boot so far drew
+      # Fedora's splash. This puts our theme into the initramfs that actually boots,
+      # and it verifies the result before the image is used. If anything here fails,
+      # the original ISO is kept and the step says so, so a bad patch can never cost
+      # a bootable image.
+      - name: Put our splash in the initramfs that actually boots
+        run: |
+          docker run --privileged --rm -v "$PWD:/work" -w /work fedora:45 bash -c '
+            set -eux
+            dnf -y install xorriso dracut plymouth-plugin-script cpio zstd xz >/dev/null
+            ISO=$(ls /work/out/*.iso | head -1)
+            cp "$ISO" /tmp/orig.iso
+            xorriso -osirrox on -indev "$ISO" -extract /isolinux/initrd0.img /tmp/initrd0.img
+            rm -rf /tmp/ird; mkdir -p /tmp/ird
+            unmkinitramfs /tmp/initrd0.img /tmp/ird
+            MAIN=/tmp/ird/main; [ -d "$MAIN" ] || MAIN=/tmp/ird
+            cp -a /work/branding/plymouth/ather "$MAIN/usr/share/plymouth/themes/ather"
+            mkdir -p "$MAIN/etc/plymouth"
+            printf "[Daemon]\nTheme=ather\nShowDelay=0\nDeviceTimeout=8\n" > "$MAIN/etc/plymouth/plymouthd.conf"
+            mkdir -p "$MAIN/usr/lib64/plymouth"
+            cp -a /usr/lib64/plymouth/script.so "$MAIN/usr/lib64/plymouth/script.so" 2>/dev/null || true
+            repack () {
+              d="$1"; o="$2"
+              ( cd "$d" && find . -mindepth 1 -print0 | cpio --null -o -H newc --quiet ) > /tmp/t.cpio
+              case "$(file -b /tmp/initrd0.img)" in
+                *Zstandard*) zstd -q -19 -T0 -o "$o" /tmp/t.cpio ;;
+                *XZ*)        xz -q -9 -c /tmp/t.cpio > "$o" ;;
+                *)           gzip -q -9 -c /tmp/t.cpio > "$o" ;;
+              esac
+            }
+            : > /tmp/initrd0-new.img
+            [ -d /tmp/ird/early ] && repack /tmp/ird/early /tmp/early.img && cat /tmp/early.img >> /tmp/initrd0-new.img || true
+            repack "$MAIN" /tmp/main.img && cat /tmp/main.img >> /tmp/initrd0-new.img
+            echo "ATHER-ISO: rebuilt initramfs theme files: $(lsinitrd /tmp/initrd0-new.img | grep -c "plymouth/themes/ather")"
+            echo "ATHER-ISO: rebuilt plymouthd.conf:"; lsinitrd /tmp/initrd0-new.img -f /etc/plymouth/plymouthd.conf | head -4
+            if [ "$(lsinitrd /tmp/initrd0-new.img | grep -c "plymouth/themes/ather")" -gt 100 ]; then
+              xorriso -indev /tmp/orig.iso -outdev "$ISO.new" -map /tmp/initrd0-new.img /isolinux/initrd0.img -boot_image any keep -commit 2>&1 | tail -5
+              if xorriso -osirrox on -indev "$ISO.new" -extract /isolinux/initrd0.img /tmp/check.img 2>/dev/null && [ "$(lsinitrd /tmp/check.img | grep -c "plymouth/themes/ather")" -gt 100 ]; then
+                mv "$ISO.new" "$ISO"
+                echo "ATHER-ISO: our splash is in the ISO that will boot"
+              else
+                echo "ATHER-ISO: the rebuilt ISO did not take, keeping the original"; rm -f "$ISO.new"
+              fi
+            else
+              echo "ATHER-ISO: rebuild did not include the theme, keeping the original"
+            fi
+            ls -l /work/out/
+          '
+
       - name: Upload the ISO
         uses: actions/upload-artifact@v4
         with:
