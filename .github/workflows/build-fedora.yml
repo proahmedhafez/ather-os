@@ -75,7 +75,7 @@ jobs:
           name: fedora-frames
           path: |
             ci-out/fedora/menu/*.png
+            ci-out/fedora/menu/serial.log
             ci-out/fedora.log
-            ci-out/fedora/serial.log
           if-no-files-found: ignore
           retention-days: 30

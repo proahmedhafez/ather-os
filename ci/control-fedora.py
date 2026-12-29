@@ -181,6 +181,12 @@ def main():
     text = open(os.path.join(OUT, "menu", "serial.log"), errors="replace").read() \
         if os.path.exists(os.path.join(OUT, "menu", "serial.log")) else ""
     print(f"serial lines: {len(text.splitlines())}", flush=True)
+    # print it as well as uploading it: an artifact path that misses the file
+    # costs a whole run to find out, and this run's diagnostics were lost that way
+    if text.strip():
+        print("--- serial console ---", flush=True)
+        print(text[-12000:], flush=True)
+        print("--- end serial console ---", flush=True)
     print("\nframe                                   size        colours  largest", flush=True)
     for name in sorted(os.listdir(os.path.join(OUT, "menu"))):
         if not name.endswith(".png"):
