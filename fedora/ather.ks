@@ -24,6 +24,14 @@ user --name=ahmed --password=ather --plaintext --groups=wheel
 @core
 @base-x
 @gnome-desktop
+# the kernel and the pieces that make a squashfs image bootable: without them
+# livecd-creator has nothing to copy into /isolinux, which is exactly what the
+# first image shipped — a boot menu with no kernel behind it
+kernel
+kernel-modules
+dracut-live
+dracut-config-generic
+linux-firmware
 gdm
 plymouth
 plymouth-plugin-script
