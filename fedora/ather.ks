@@ -45,6 +45,13 @@ NetworkManager
 flatpak
 glibc-langpack-ar
 langpacks-ar
+# the shell can only draw a theme of its own through User Themes, and a dock that
+# stays on screen is not stock GNOME. Both have to come from the package list: dnf
+# inside the chroot %post reaches no repository, which is why the last build
+# installed neither of them and came up as stock GNOME with our wallpaper.
+gnome-shell-extension-user-theme
+gnome-shell-extension-dash-to-dock
+unzip
 %end
 
 # The branding lives in the repository and the chroot cannot see it, so it is
@@ -56,7 +63,7 @@ S="$INSTALL_ROOT"
 [ -d /work/branding/plymouth/ather ] && cp -a /work/branding/plymouth/ather "$S/usr/share/plymouth/themes/ather"
 mkdir -p "$S/usr/share/ather/branding" "$S/usr/share/backgrounds/ather" "$S/usr/share/fonts/ather"
 [ -d /work/branding/fonts ] && cp -a /work/branding/fonts/*.ttf "$S/usr/share/fonts/ather/"
-[ -f /work/branding/wallpapers/milkyway-16x10.jpg ] && cp -a /work/branding/wallpapers/milkyway-16x10.jpg "$S/usr/share/backgrounds/ather/wallpaper.jpg"
+[ -f /work/branding/wallpapers/milkyway-16x10.png ] && cp -a /work/branding/wallpapers/milkyway-16x10.png "$S/usr/share/backgrounds/ather/wallpaper.png"
 mkdir -p "$S/usr/share/doc/ather"
 [ -f /work/branding/WALLPAPER-CREDITS.md ] && cp -a /work/branding/WALLPAPER-CREDITS.md "$S/usr/share/doc/ather/WALLPAPER-CREDITS.md"
 # a second copy inside our own tree: the doc purge below runs in the chroot, where
@@ -67,8 +74,9 @@ mkdir -p "$S/usr/share/doc/ather"
 [ -f /work/branding/bootmenu.png ] && cp -a /work/branding/bootmenu.png "$S/usr/share/ather/branding/bootmenu.png"
 [ -d /work/branding/theme/Ather ] && cp -a /work/branding/theme/Ather "$S/usr/share/themes/Ather"
 [ -d /work/branding/icons ] && cp -a /work/branding/icons "$S/usr/share/ather/branding/icons"
+[ -f /work/branding/extensions/blur-my-shell-v81.zip ] && cp -a /work/branding/extensions/blur-my-shell-v81.zip "$S/usr/share/ather/branding/blur-my-shell-v81.zip"
 ls -l "$S/usr/share/themes/Ather/gnome-shell/gnome-shell.css" "$S/usr/share/themes/Ather/gtk-4.0/gtk.css" || true
-ls -l "$S/usr/share/plymouth/themes/ather/ather.script" "$S/usr/share/backgrounds/ather/wallpaper.jpg" || true
+ls -l "$S/usr/share/plymouth/themes/ather/ather.script" "$S/usr/share/backgrounds/ather/wallpaper.png" || true
 %end
 
 %post
@@ -113,7 +121,7 @@ else
 fi
 [ -d /usr/share/fonts/ather ] && fc-cache -f >/dev/null 2>&1 || true
 ls -l /usr/share/fonts/ather/*.ttf 2>/dev/null | head -3
-ls -l /usr/share/backgrounds/ather/wallpaper.jpg 2>/dev/null
+ls -l /usr/share/backgrounds/ather/wallpaper.png 2>/dev/null
 
 # GNOME's own defaults: our wallpaper, our font, no tour, no idle blanking, and
 # the update notice off, because a live image has nothing to update and the
@@ -128,8 +136,8 @@ cat > /etc/dconf/db/local.d/00-ather <<'DKEY'
 font-name='IBM Plex Sans Arabic 11'
 document-font-name='IBM Plex Sans Arabic 11'
 [org/gnome/desktop/background]
-picture-uri='file:///usr/share/backgrounds/ather/wallpaper.jpg'
-picture-uri-dark='file:///usr/share/backgrounds/ather/wallpaper.jpg'
+picture-uri='file:///usr/share/backgrounds/ather/wallpaper.png'
+picture-uri-dark='file:///usr/share/backgrounds/ather/wallpaper.png'
 picture-options='zoom'
 [org/gnome/desktop/session]
 idle-delay=uint32 0
@@ -219,28 +227,25 @@ dconf update || true
 # is visible in a capture it stays, and if it does not it comes out and the panels
 # are translucent without blur. Every step is guarded, so a fetch that fails
 # leaves a build with no blur rather than a build that fails.
-dnf -y install unzip >/dev/null 2>&1 || true
 BMS=/usr/share/gnome-shell/extensions/blur-my-shell@aunetx
-if [ ! -d "$BMS" ] && command -v curl >/dev/null 2>&1; then
-  if curl -fsSL --max-time 90 -o /tmp/bms.zip \
-      "https://github.com/aunetx/blur-my-shell/releases/download/v81/blur-my-shell@aunetx.shell-extension.zip"; then
-    BMS_SHA=$(sha256sum /tmp/bms.zip | awk '{print $1}')
-    echo "ATHER: blur v81 sha256 $BMS_SHA"
-    if [ "$BMS_SHA" != "5a6d33791c03b43ec461d6b461ee39d84ee8d51c39074068edfd8c8cd8c45bde" ]; then
-      echo "ATHER: blur archive is not v81, refusing it" >&2
-      rm -f /tmp/bms.zip
-    fi
-  fi
-  if [ -f /tmp/bms.zip ]; then
+BMSZIP=/usr/share/ather/branding/blur-my-shell-v81.zip
+if [ -f "$BMSZIP" ]; then
+  BMS_SHA=$(sha256sum "$BMSZIP" | awk '{print $1}')
+  echo "ATHER: blur archive sha256 $BMS_SHA"
+  if [ "$BMS_SHA" = "5a6d33791c03b43ec461d6b461ee39d84ee8d51c39074068edfd8c8cd8c45bde" ]; then
     mkdir -p "$BMS"
     if command -v unzip >/dev/null 2>&1; then
-      unzip -oq /tmp/bms.zip -d "$BMS" && echo "ATHER: blur extension fetched" || echo "ATHER: blur unzip failed"
+      unzip -oq "$BMSZIP" -d "$BMS" && echo "ATHER: blur v81 installed from the repository" || echo "ATHER: blur unzip failed"
+    else
+      echo "ATHER: no unzip in the image"
     fi
-    [ -f "$BMS/metadata.json" ] && echo "ATHER: blur metadata: $(head -c 400 "$BMS/metadata.json")" || echo "ATHER: blur has no metadata"
   else
-    echo "ATHER: blur download failed"
+    echo "ATHER: blur archive is not v81, refusing it" >&2
   fi
+else
+  echo "ATHER: no blur archive in the tree"
 fi
+[ -f "$BMS/metadata.json" ] && echo "ATHER: blur metadata: $(head -c 300 "$BMS/metadata.json")" || echo "ATHER: blur has no metadata"
 if [ -f "$BMS/metadata.json" ]; then
   sed -i "s/^enabled-extensions=.*/enabled-extensions=['user-theme@gnome-shell-extensions.gcampax.github.com', 'dash-to-dock@micxgx.gmail.com', 'blur-my-shell@aunetx']/" /etc/dconf/db/local.d/10-ather-theme
   dconf update || true
@@ -289,6 +294,18 @@ echo "ATHER: plymouth config:"; cat /etc/plymouth/plymouthd.conf 2>&1
 echo "ATHER: theme inside the initramfs:"
 lsinitrd "/boot/initramfs-${KV}.img" 2>/dev/null | grep -E "plymouth/themes/ather|plymouth/script.so|plymouthd.conf" | head -20
 echo "ATHER: theme files inside: $(lsinitrd "/boot/initramfs-${KV}.img" 2>/dev/null | grep -c "plymouth/themes/ather")"
+
+# livecd-creator builds the ISO's own initramfs after this script runs, so a theme
+# installed by hand into /boot is not the one that boots. This makes the theme part
+# of every initramfs dracut builds in this image, whenever it is built.
+mkdir -p /etc/dracut.conf.d
+cat > /etc/dracut.conf.d/99-ather-plymouth.conf <<'DRACUT'
+add_dracutmodules+=" plymouth "
+install_items+=" /usr/share/plymouth/themes/ather /etc/plymouth/plymouthd.conf "
+DRACUT
+echo "ATHER: dracut plymouth conf:"; cat /etc/dracut.conf.d/99-ather-plymouth.conf
+echo "ATHER: translations inside gtk4: $(rpm -ql gtk4 2>/dev/null | grep -c '/usr/share/locale')"
+echo "ATHER: locale dirs: $(ls /usr/share/locale 2>/dev/null | wc -l)"; ls /usr/share/locale 2>/dev/null | head -8
 
 # the lab has no keyboard and no clicker: log the live user straight in, the way
 # the Debian build does, so a frame can be taken of a real session

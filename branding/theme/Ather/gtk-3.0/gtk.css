@@ -30,7 +30,7 @@
   outline-style: dashed;
   outline-width: 1px;
   outline-offset: -3px;
-  outline-radius: 6px;
+  -gtk-outline-radius: 6px;
 }
 
 .background { background-color: #0d0d0f; color: #e9e9ee; }
