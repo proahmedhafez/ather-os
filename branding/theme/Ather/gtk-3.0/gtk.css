@@ -1,0 +1,106 @@
+/* Ather OS — GTK 3
+ * Same surfaces as the GTK 4 sheet: near-black, one shade up for cards, a fine
+ * light edge instead of a shadow, white accent.
+ */
+
+@define-color theme_bg_color       #0d0d0f;
+@define-color theme_fg_color       #e9e9ee;
+@define-color theme_base_color     #111114;
+@define-color theme_text_color     #e9e9ee;
+@define-color theme_selected_bg_color #e8e8ee;
+@define-color theme_selected_fg_color #101013;
+@define-color insensitive_bg_color #121215;
+@define-color insensitive_fg_color #6f6f79;
+@define-color borders              rgba(255,255,255,0.09);
+@define-color unfocused_borders    rgba(255,255,255,0.06);
+@define-color theme_unfocused_bg_color #101012;
+@define-color theme_unfocused_fg_color #9b9ba6;
+@define-color theme_unfocused_base_color #0f0f12;
+@define-color theme_unfocused_text_color #9b9ba6;
+@define-color theme_unfocused_selected_bg_color #c9c9d2;
+@define-color theme_unfocused_selected_fg_color #101013;
+@define-color warning_color        #e8c07d;
+@define-color error_color          #e07a7a;
+@define-color success_color        #8fc79a;
+@define-color link_color           #cfd6e6;
+
+* {
+  font-family: "IBM Plex Sans Arabic", "IBM Plex Sans", sans-serif;
+  outline-color: rgba(255,255,255,0.24);
+  outline-style: dashed;
+  outline-width: 1px;
+  outline-offset: -3px;
+  outline-radius: 6px;
+}
+
+.background { background-color: #0d0d0f; color: #e9e9ee; }
+
+headerbar, .titlebar {
+  background-color: #141417;
+  background-image: none;
+  border-bottom: 1px solid rgba(255,255,255,0.08);
+  box-shadow: none;
+  min-height: 38px;
+  color: #e9e9ee;
+}
+headerbar:backdrop { background-color: #101012; }
+
+button {
+  background-image: none;
+  background-color: rgba(255,255,255,0.06);
+  border: 1px solid rgba(255,255,255,0.08);
+  border-radius: 12px;
+  box-shadow: none;
+  color: #e9e9ee;
+  padding: 5px 13px;
+}
+button:hover { background-color: rgba(255,255,255,0.10); }
+button:active, button:checked { background-color: rgba(255,255,255,0.14); }
+button.flat, button.titlebutton { background-color: transparent; border-color: transparent; }
+button.flat:hover { background-color: rgba(255,255,255,0.08); }
+
+entry {
+  background-image: none;
+  background-color: rgba(255,255,255,0.05);
+  border: 1px solid rgba(255,255,255,0.08);
+  border-radius: 12px;
+  box-shadow: none;
+  color: #e9e9ee;
+  caret-color: #f2f2f7;
+  padding: 6px 10px;
+}
+entry:focus { border-color: rgba(255,255,255,0.28); }
+
+menu, .menu, popover.background {
+  background-color: #17171b;
+  border: 1px solid rgba(255,255,255,0.09);
+  border-radius: 14px;
+  padding: 6px;
+}
+menuitem { border-radius: 8px; padding: 6px 10px; }
+menuitem:hover { background-color: rgba(255,255,255,0.08); }
+
+treeview.view, list, iconview {
+  background-color: #111114;
+  color: #e9e9ee;
+}
+treeview.view:selected, list row:selected { background-color: rgba(255,255,255,0.09); color: #ffffff; }
+
+scrollbar slider { background-color: rgba(255,255,255,0.16); border-radius: 999px; min-width: 6px; min-height: 6px; }
+scrollbar slider:hover { background-color: rgba(255,255,255,0.26); }
+
+tooltip {
+  background-color: #17171b;
+  color: #e9e9ee;
+  border: 1px solid rgba(255,255,255,0.10);
+  border-radius: 10px;
+}
+
+switch { background-color: rgba(255,255,255,0.10); border-radius: 999px; }
+switch:checked { background-color: #e8e8ee; }
+scale trough { background-color: rgba(255,255,255,0.10); border-radius: 999px; }
+scale highlight { background-color: #e8e8ee; }
+progressbar progress { background-color: #e8e8ee; }
+progressbar trough { background-color: rgba(255,255,255,0.10); }
+
+.dim-label, .subtitle { color: #9b9ba6; }

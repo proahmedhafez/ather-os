@@ -62,6 +62,9 @@ mkdir -p "$S/usr/share/doc/ather"
 [ -f /work/branding/ather-logo.svg ] && cp -a /work/branding/ather-logo.svg "$S/usr/share/ather/branding/logo.svg"
 [ -f /work/branding/ather-icon.svg ] && cp -a /work/branding/ather-icon.svg "$S/usr/share/ather/branding/icon.svg"
 [ -f /work/branding/bootmenu.png ] && cp -a /work/branding/bootmenu.png "$S/usr/share/ather/branding/bootmenu.png"
+[ -d /work/branding/theme/Ather ] && cp -a /work/branding/theme/Ather "$S/usr/share/themes/Ather"
+[ -d /work/branding/icons ] && cp -a /work/branding/icons "$S/usr/share/ather/branding/icons"
+ls -l "$S/usr/share/themes/Ather/gnome-shell/gnome-shell.css" "$S/usr/share/themes/Ather/gtk-4.0/gtk.css" || true
 ls -l "$S/usr/share/plymouth/themes/ather/ather.script" "$S/usr/share/backgrounds/ather/wallpaper.jpg" || true
 %end
 
@@ -133,9 +136,133 @@ download-updates-notify=false
 logo='file:///usr/share/ather/branding/logo.svg'
 DKEY
 dconf update || true
+
+# ---- the theme ---------------------------------------------------------
+# The shell can only draw a theme of its own through the User Themes extension,
+# and a dock that stays on screen is not stock GNOME at all. Both are installed
+# here, each on its own line so a name this release does not carry costs nothing
+# but its line, and both are switched on through dconf below rather than left for
+# the user to find.
+for p in gnome-shell-extension-user-theme gnome-shell-extension-dash-to-dock; do
+  dnf -y install "$p" >/dev/null 2>&1 && echo "ATHER: extension $p" || echo "ATHER: no package $p"
+done
+
+if [ -d /usr/share/themes/Ather ]; then
+  echo "ATHER: theme installed"
+  mkdir -p /etc/gtk-4.0 /etc/gtk-3.0
+  cp -f /usr/share/themes/Ather/gtk-4.0/gtk.css /etc/gtk-4.0/gtk.css
+  printf '[Settings]\ngtk-theme-name=Ather\ngtk-icon-theme-name=Ather\ngtk-font-name=IBM Plex Sans Arabic 11\n' > /etc/gtk-3.0/settings.ini
+  chmod -R a+rX /usr/share/themes/Ather
+else
+  echo "ATHER: the theme did not arrive" >&2
+fi
+
+# our marks in place of Fedora's, and the rest inherited: a half icon set of our
+# own would look worse than stock icons beside our own
+if [ -d /usr/share/ather/branding/icons/on-black ]; then
+  for f in $(find /usr/share/icons /usr/share/pixmaps -iname '*fedora*' 2>/dev/null); do
+    case "$f" in
+      *.svg) cp -f /usr/share/ather/branding/logo.svg "$f" 2>/dev/null || true ;;
+      *.png)
+        case "$f" in
+          *512*) s=512 ;; *256*) s=256 ;; *128*) s=128 ;; *64*) s=64 ;;
+          *48*) s=48 ;; *32*) s=32 ;; *24*) s=24 ;; *22*) s=22 ;; *) s=16 ;;
+        esac
+        cp -f "/usr/share/ather/branding/icons/on-black/ather-icon-$s.png" "$f" 2>/dev/null || true ;;
+    esac
+  done
+  echo "ATHER: fedora marks replaced: $(find /usr/share/icons /usr/share/pixmaps -iname '*fedora*' 2>/dev/null | wc -l) files"
+fi
+
+# the shell side of the theme, on by default
+mkdir -p /etc/dconf/db/local.d
+cat > /etc/dconf/db/local.d/10-ather-theme <<'DTH'
+[org/gnome/desktop/interface]
+gtk-theme='Ather'
+icon-theme='Adwaita'
+accent-color='slate'
+color-scheme='prefer-dark'
+[org/gnome/shell]
+enabled-extensions=['user-theme@gnome-shell-extensions.gcampax.github.com', 'dash-to-dock@micxgx.gmail.com']
+[org/gnome/shell/extensions/user-theme]
+name='Ather'
+[org/gnome/shell/extensions/dash-to-dock]
+dock-position='BOTTOM'
+extend-height=false
+dock-fixed=false
+autohide=false
+intellihide=false
+icon-size=44
+dash-max-icon-size=44
+custom-background-color=true
+background-color='rgba(16,16,20,0.66)'
+transparency-mode='FIXED'
+running-indicator-style='DOTS'
+show-trash=false
+show-mounts=false
+click-action='minimize-or-previews'
+DTH
+dconf update || true
+
+# ---- blur ---------------------------------------------------------------
+# Real blur behind the shell's surfaces is not something a stylesheet can do: it
+# needs a compositor effect, which lives in Blur my Shell. It is fetched here and
+# left enabled, and the VM is the judge: if the shell comes up clean and the blur
+# is visible in a capture it stays, and if it does not it comes out and the panels
+# are translucent without blur. Every step is guarded, so a fetch that fails
+# leaves a build with no blur rather than a build that fails.
+dnf -y install unzip >/dev/null 2>&1 || true
+BMS=/usr/share/gnome-shell/extensions/blur-my-shell@aunetx
+if [ ! -d "$BMS" ] && command -v curl >/dev/null 2>&1; then
+  if curl -fsSL --max-time 90 -o /tmp/bms.zip \
+      "https://github.com/aunetx/blur-my-shell/releases/latest/download/blur-my-shell@aunetx.shell-extension.zip"; then
+    mkdir -p "$BMS"
+    if command -v unzip >/dev/null 2>&1; then
+      unzip -oq /tmp/bms.zip -d "$BMS" && echo "ATHER: blur extension fetched" || echo "ATHER: blur unzip failed"
+    fi
+    [ -f "$BMS/metadata.json" ] && echo "ATHER: blur metadata: $(head -c 400 "$BMS/metadata.json")" || echo "ATHER: blur has no metadata"
+  else
+    echo "ATHER: blur download failed"
+  fi
+fi
+if [ -f "$BMS/metadata.json" ]; then
+  sed -i "s/^enabled-extensions=.*/enabled-extensions=['user-theme@gnome-shell-extensions.gcampax.github.com', 'dash-to-dock@micxgx.gmail.com', 'blur-my-shell@aunetx']/" /etc/dconf/db/local.d/10-ather-theme
+  dconf update || true
+fi
+
+# ---- Arabic has to reach the strings that are actually drawn. The locale was set and
+# the clock came up Arabic while every window still spoke English: the langpacks
+# meta package does not pull the per-package translations for the desktop stack.
+# Each one is installed on its own so a name that does not exist in this release
+# costs nothing but its own line.
+for p in glib2 gtk3 gtk4 gnome-shell mutter gdm gnome-session gnome-desktop4 \
+         gnome-control-center gnome-shell-extensions nautilus gnome-terminal \
+         gnome-software gnome-settings-daemon gnome-text-editor gnome-calculator \
+         xdg-desktop-portal-gnome flatpak gvfs libadwaita; do
+  dnf -y install "$p-lang" >/dev/null 2>&1 && echo "ATHER: lang $p" || echo "ATHER: no lang pack for $p"
+done
+echo "ATHER: arabic catalogues: $(ls /usr/share/locale/ar/LC_MESSAGES/ 2>/dev/null | wc -l) files"
+ls -l /usr/share/locale/ar/LC_MESSAGES/gtk40.mo /usr/share/locale/ar/LC_MESSAGES/glib20.mo /usr/share/locale/ar/LC_MESSAGES/gnome-shell.mo 2>&1 | tail -4
+
 # plymouth has to be in the initramfs by name, with its script plugin and the
 # theme's own directory: the last image installed the theme and still booted
 # Fedora's stock spinner, which means the theme never got inside.
+#
+# The theme is written as the daemon's own default too, not only through
+# plymouth-set-default-theme. A theme that fails to load is never reported on
+# screen: plymouth silently draws its built-in splash instead, which is how a
+# fully installed theme still produced a Fedora boot screen.
+mkdir -p /etc/plymouth
+cat > /etc/plymouth/plymouthd.conf <<'PLYCONF'
+[Daemon]
+Theme=ather
+ShowDelay=0
+DeviceTimeout=8
+PLYCONF
+if [ -f /usr/share/plymouth/plymouthd.defaults ]; then
+  sed -i 's/^Theme=.*/Theme=ather/' /usr/share/plymouth/plymouthd.defaults || true
+fi
+echo "ATHER: plymouth defaults:"; head -5 /usr/share/plymouth/plymouthd.defaults 2>&1
 PLUG=$(ls /usr/lib64/plymouth/script.so /usr/lib/plymouth/script.so 2>/dev/null | head -1)
 dracut --force --no-hostonly --omit "resume" \
        --add "dmsquash-live livenet pollcdrom plymouth" \
@@ -223,6 +350,11 @@ echo "--- catalogues"
 ls /usr/share/locale/ar/LC_MESSAGES/ 2>&1 | head -8
 ls /usr/share/locale/ar/LC_MESSAGES/ 2>/dev/null | wc -l
 ls -l /usr/share/locale/ar/LC_MESSAGES/gnome-shell.mo /usr/share/locale/ar/LC_MESSAGES/gtk40.mo 2>&1
+echo "--- plymouth"
+cat /etc/plymouth/plymouthd.conf 2>&1
+head -5 /usr/share/plymouth/plymouthd.defaults 2>&1
+ls /usr/share/plymouth/themes 2>&1
+journalctl -b --no-pager 2>/dev/null | grep -iE 'plymouth|theme' | head -30
 echo "--- display outputs"
 DISPLAY=:0 xrandr --current 2>&1 | head -10
 echo "--- failed units"

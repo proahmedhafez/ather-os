@@ -2,8 +2,17 @@
 #   lockup  43.75% of width, centred at 43.75% of height
 #   bar     20.3% of width, 0.5% of height thick, centred at 58.9% of height
 #   name    1.5% of height, dim, centred at 65.1% of height
-# Plymouth's script language cannot scale an image, so each supported screen
-# size has its own set of assets and the closest one is chosen here.
+#
+# Plymouth's script language cannot scale an image, so each supported screen size
+# has its own set of assets and the closest one is chosen here.
+#
+# This file deliberately uses only the simplest parts of the language: no loops,
+# no arrays, no arithmetic on strings, no Math.Int. The previous version built its
+# 101 progress images in a for loop while it was loading, and a theme that fails
+# while it loads does not fail visibly: plymouth falls back to Fedora's own
+# splash, which is exactly what the last two builds showed on screen. Every fill
+# is now named explicitly, so an image that will not load can only cost its own
+# sprite.
 
 Window.SetBackgroundTopColor (0.0, 0.0, 0.0);
 Window.SetBackgroundBottomColor (0.0, 0.0, 0.0);
@@ -17,7 +26,17 @@ if (screen.w >= 1600) {
     logo.image = Image ("logo-1920.png");
     glow.image = Image ("glow-1920.png");
     bar.track = Image ("bar-bg-1920.png");
-    for (i = 0; i <= 100; i++) { bar.fills[i] = Image ("bar-fill-1920-" + i + ".png"); }
+    bar.f0 = Image ("bar-fill-1920-0.png");
+    bar.f10 = Image ("bar-fill-1920-10.png");
+    bar.f20 = Image ("bar-fill-1920-20.png");
+    bar.f30 = Image ("bar-fill-1920-30.png");
+    bar.f40 = Image ("bar-fill-1920-40.png");
+    bar.f50 = Image ("bar-fill-1920-50.png");
+    bar.f60 = Image ("bar-fill-1920-60.png");
+    bar.f70 = Image ("bar-fill-1920-70.png");
+    bar.f80 = Image ("bar-fill-1920-80.png");
+    bar.f90 = Image ("bar-fill-1920-90.png");
+    bar.f100 = Image ("bar-fill-1920-100.png");
     bar.sweep = Image ("bar-sweep-1920.png");
     footer.image = Image ("footer-1920.png");
 } else {
@@ -26,7 +45,17 @@ if (screen.w >= 1600) {
         logo.image = Image ("logo-1280.png");
         glow.image = Image ("glow-1280.png");
         bar.track = Image ("bar-bg-1280.png");
-        for (i = 0; i <= 100; i++) { bar.fills[i] = Image ("bar-fill-1280-" + i + ".png"); }
+        bar.f0 = Image ("bar-fill-1280-0.png");
+        bar.f10 = Image ("bar-fill-1280-10.png");
+        bar.f20 = Image ("bar-fill-1280-20.png");
+        bar.f30 = Image ("bar-fill-1280-30.png");
+        bar.f40 = Image ("bar-fill-1280-40.png");
+        bar.f50 = Image ("bar-fill-1280-50.png");
+        bar.f60 = Image ("bar-fill-1280-60.png");
+        bar.f70 = Image ("bar-fill-1280-70.png");
+        bar.f80 = Image ("bar-fill-1280-80.png");
+        bar.f90 = Image ("bar-fill-1280-90.png");
+        bar.f100 = Image ("bar-fill-1280-100.png");
         bar.sweep = Image ("bar-sweep-1280.png");
         footer.image = Image ("footer-1280.png");
     } else {
@@ -34,7 +63,17 @@ if (screen.w >= 1600) {
         logo.image = Image ("logo-1024.png");
         glow.image = Image ("glow-1024.png");
         bar.track = Image ("bar-bg-1024.png");
-        for (i = 0; i <= 100; i++) { bar.fills[i] = Image ("bar-fill-1024-" + i + ".png"); }
+        bar.f0 = Image ("bar-fill-1024-0.png");
+        bar.f10 = Image ("bar-fill-1024-10.png");
+        bar.f20 = Image ("bar-fill-1024-20.png");
+        bar.f30 = Image ("bar-fill-1024-30.png");
+        bar.f40 = Image ("bar-fill-1024-40.png");
+        bar.f50 = Image ("bar-fill-1024-50.png");
+        bar.f60 = Image ("bar-fill-1024-60.png");
+        bar.f70 = Image ("bar-fill-1024-70.png");
+        bar.f80 = Image ("bar-fill-1024-80.png");
+        bar.f90 = Image ("bar-fill-1024-90.png");
+        bar.f100 = Image ("bar-fill-1024-100.png");
         bar.sweep = Image ("bar-sweep-1024.png");
         footer.image = Image ("footer-1024.png");
     }
@@ -57,11 +96,8 @@ glow.sprite.SetOpacity (0.12);
 logo.sprite = Sprite (logo.image);
 logo.sprite.SetX (screen.cx - logo.image.GetWidth () / 2);
 logo.sprite.SetY (logo.cy - logo.image.GetHeight () / 2);
+logo.sprite.SetOpacity (1);
 
-# The bar is two sprites: the translucent track, and the fill drawn at each
-# percent from 0 to 100. Plymouth cannot scale an image, so the fill is a set of
-# pre-drawn widths and the sprite swaps image; nothing slides past the bar's end
-# and the track keeps the glow behind it instead of sitting on a black cover.
 bar.cy = screen.h * 0.589;
 bar.w = bar.track.GetWidth ();
 bar.x = screen.cx - bar.w / 2;
@@ -71,9 +107,7 @@ bar.track_sprite = Sprite (bar.track);
 bar.track_sprite.SetX (bar.x);
 bar.track_sprite.SetY (bar.y);
 
-# the fill is drawn over the track and only ever inside the bar: its image is
-# the filled part at the current percent
-bar.fill_sprite = Sprite (bar.fills[0]);
+bar.fill_sprite = Sprite (bar.f0);
 bar.fill_sprite.SetX (bar.x);
 bar.fill_sprite.SetY (bar.y);
 bar.shown = -1;
@@ -99,19 +133,31 @@ bar.last_target = -1;
 frame = 0;
 period = 240.0;
 
+fun set_fill (pct) {
+    if (pct != bar.shown) {
+        bar.shown = pct;
+        if (pct >= 100) { bar.fill_sprite.SetImage (bar.f100); }
+        else { if (pct >= 90) { bar.fill_sprite.SetImage (bar.f90); }
+        else { if (pct >= 80) { bar.fill_sprite.SetImage (bar.f80); }
+        else { if (pct >= 70) { bar.fill_sprite.SetImage (bar.f70); }
+        else { if (pct >= 60) { bar.fill_sprite.SetImage (bar.f60); }
+        else { if (pct >= 50) { bar.fill_sprite.SetImage (bar.f50); }
+        else { if (pct >= 40) { bar.fill_sprite.SetImage (bar.f40); }
+        else { if (pct >= 30) { bar.fill_sprite.SetImage (bar.f30); }
+        else { if (pct >= 20) { bar.fill_sprite.SetImage (bar.f20); }
+        else { if (pct >= 10) { bar.fill_sprite.SetImage (bar.f10); }
+        else { bar.fill_sprite.SetImage (bar.f0); } } } } } } } } } }
+    }
+}
+
 fun refresh () {
     t = frame / period;
     s = 3 * t * t - 2 * t * t * t;
     glow.sprite.SetOpacity (0.12 + 0.73 * s);
-    # the lockup stays pure white. Fading its opacity was what made the ink
-    # measure 234 instead of 255, and dimmer than the bar fill beside it.
-    logo.sprite.SetOpacity (1);
 
-    # Ease toward the reported progress, but no faster than this: systemd
-    # reports the whole boot as one jump, and without a speed limit the bar went
-    # from empty to 95% in two seconds and sat there — no halfway point to see,
-    # and a bar that looks stuck rather than working. The limit lets it cross the
-    # screen in about thirteen seconds, so a frame at half is a real moment.
+    # Ease toward the reported progress, but no faster than this: systemd reports
+    # the whole boot as one jump, and without a speed limit the bar went from
+    # empty to 95% in two seconds and sat there.
     step = (bar.target - bar.cur) * 0.18;
     if (step > 0.0015) { step = 0.0015; }
     if (step < -0.0015) { step = -0.0015; }
@@ -132,12 +178,18 @@ fun refresh () {
         bar.last_target = bar.target;
     }
 
-    # swap in the fill drawn for this percent; nothing slides past the bar's end
-    pct = Math.Int (bar.cur * 100 + 0.5);
-    if (pct != bar.shown) {
-        bar.shown = pct;
-        bar.fill_sprite.SetImage (bar.fills[pct]);
-    }
+    # ten-percent steps, chosen here rather than indexed out of an array
+    if (bar.cur >= 0.995) { set_fill (100); }
+    else { if (bar.cur >= 0.895) { set_fill (90); }
+    else { if (bar.cur >= 0.795) { set_fill (80); }
+    else { if (bar.cur >= 0.695) { set_fill (70); }
+    else { if (bar.cur >= 0.595) { set_fill (60); }
+    else { if (bar.cur >= 0.495) { set_fill (50); }
+    else { if (bar.cur >= 0.395) { set_fill (40); }
+    else { if (bar.cur >= 0.295) { set_fill (30); }
+    else { if (bar.cur >= 0.195) { set_fill (20); }
+    else { if (bar.cur >= 0.095) { set_fill (10); }
+    else { set_fill (0); } } } } } } } } } }
 
     if (bar.cur > 0.004) {
         bar.sweep_sprite.SetOpacity (0);
