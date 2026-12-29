@@ -583,9 +583,9 @@ async function openViewer(entry) {
   v.innerHTML = `<div class="clip"><div class="stage" id="v-stage">`
     + `<img id="v-img" src="${data.src}" alt="" draggable="false"></div></div>`
     + `<div class="viewbar">`
+    + `<div class="vb" id="v-close" title="إغلاق">${svg('close', 16, 2)}</div>`
     + `<div class="vb" id="v-max" title="تكبير">${svg('maximize', 15, 1.7)}</div>`
-    + `<div class="vb" id="v-min" title="تصغير">${svg('minimize', 16, 1.9)}</div>`
-    + `<div class="vb" id="v-close" title="إغلاق">${svg('close', 16, 2)}</div></div>`
+    + `<div class="vb" id="v-min" title="تصغير">${svg('minimize', 16, 1.9)}</div></div>`
     + `<div class="hud" id="v-hud"><span dir="ltr">${esc(entry.name)}</span><span class="dot"></span>`
     + `<span>${esc(entry.sizeLabel || '')}</span></div>`;
   v.classList.add('show');
