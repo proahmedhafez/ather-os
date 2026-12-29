@@ -82,6 +82,9 @@ class SettingsWindow(Gtk.ApplicationWindow):
         settings.set_enable_write_console_messages_to_stdout(bool(options.get("verbose")))
 
         self.view = WebKit.WebView(user_content_manager=manager)
+        # without a window manager nothing ever asks the toplevel how big it
+        # should be, so the web view is told its size instead of inheriting one
+        self.view.set_size_request(WINDOW_WIDTH, WINDOW_HEIGHT)
         self.view.set_settings(settings)
         self.view.set_background_color(Gdk.RGBA(0, 0, 0, 0))
 
@@ -123,6 +126,8 @@ class SettingsWindow(Gtk.ApplicationWindow):
         """WebKit paints the page into its own surface, so ask WebKit for it:
         a snapshot of the widget alone would carry the window's shape and
         nothing the web process drew."""
+        print(f"ATHER-SETTINGS: view {self.view.get_width()}x{self.view.get_height()} "
+              f"window {self.get_width()}x{self.get_height()} mapped {self.get_mapped()}", flush=True)
         try:
             self.view.get_snapshot(
                 WebKit.SnapshotRegion.VISIBLE,
