@@ -78,7 +78,32 @@ def main():
     if os.path.exists(QMP):
         os.unlink(QMP)
     open(SERIAL, "w").close()
-    proc = subprocess.Popen(["qemu-system-x86_64"] + BASE + VIDEO + ["-cdrom", ISO, "-boot", "d"],
+    # Boot the image's own kernel, the way the Debian lab does, instead of
+    # sitting on its boot menu: livecd-creator writes an isolinux menu with no
+    # timeout, so the machine waits there forever unless a key is pressed, and a
+    # keypress lands wherever the selection happens to be.
+    kdir = os.path.join(OUT, "kernel")
+    os.makedirs(kdir, exist_ok=True)
+    k, i = os.path.join(kdir, "vmlinuz"), os.path.join(kdir, "initrd.img")
+    label = ""
+    for cand in ("/isolinux/vmlinuz", "/isolinux/initrd.img"):
+        pass
+    if not (os.path.exists(k) and os.path.exists(i)):
+        subprocess.run(["xorriso", "-osirrox", "on", "-indev", ISO,
+                        "-extract", "/isolinux/vmlinuz", k,
+                        "-extract", "/isolinux/initrd.img", i],
+                       check=True, capture_output=True)
+    probe = subprocess.run(["xorriso", "-indev", ISO, "-pvd_info"],
+                           capture_output=True, text=True)
+    for line in probe.stdout.splitlines():
+        if line.lower().startswith("volume id"):
+            label = line.split(":", 1)[1].strip()
+    print(f"  volume id: {label}", flush=True)
+    append = (f"root=live:CDLABEL={label} rd.live.image rd.live.overlay.overlayfs=1 "
+              f"quiet console=tty0")
+    proc = subprocess.Popen(["qemu-system-x86_64"] + BASE + VIDEO
+                            + ["-kernel", k, "-initrd", i, "-append", append,
+                               "-cdrom", ISO],
                             stdout=open(os.path.join(OUT, "qemu.log"), "w"),
                             stderr=subprocess.STDOUT)
     time.sleep(3)

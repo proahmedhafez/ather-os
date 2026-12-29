@@ -50,7 +50,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-            qemu-system-x86 qemu-utils python3 python3-pil
+            qemu-system-x86 qemu-utils python3 python3-pil xorriso
           # tee opens its output file before python runs, so the directory has
           # to exist first
           mkdir -p ci-out/fedora
