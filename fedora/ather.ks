@@ -327,6 +327,17 @@ if [ -f "$DTDZIP" ]; then
     else
       echo "ATHER: no unzip in the image"
     fi
+    # the shell reads system extensions as the logged-in user, and unzip keeps the
+    # modes the archive stored: metadata.json came out unreadable to anyone but
+    # root, so the shell said "Failed to load metadata.json: Permission denied"
+    # and the extension never loaded. Both modes are printed so the log carries
+    # the measurement rather than the intention.
+    if [ -f "$DTD/metadata.json" ]; then
+      echo "ATHER: dock metadata mode as unpacked: $(stat -c %a "$DTD/metadata.json"), directory $(stat -c %a "$DTD")"
+      chmod -R a+rX "$DTD"
+      echo "ATHER: dock metadata mode after chmod: $(stat -c %a "$DTD/metadata.json"), directory $(stat -c %a "$DTD")"
+      command -v restorecon >/dev/null 2>&1 && restorecon -R "$DTD" >/dev/null 2>&1 || true
+    fi
   else
     echo "ATHER: dock archive is not v111, refusing it" >&2
   fi
