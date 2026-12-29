@@ -38,6 +38,11 @@ jobs:
             bash /work/fedora/build.sh
           ls -lh out/
 
+      - name: Give the boot menu a timeout and a default entry
+        run: |
+          docker run --privileged --rm -v "$PWD:/work" -w /work fedora:45 \
+            bash -c 'dnf -y install xorriso && bash /work/fedora/iso-menu.sh "$(ls /work/out/*.iso | head -1)"'
+
       - name: Upload the ISO
         uses: actions/upload-artifact@v4
         with:
@@ -55,6 +60,10 @@ jobs:
           # to exist first
           mkdir -p ci-out/fedora
           python3 ci/control-fedora.py "$(ls out/*.iso | head -1)" ci-out/fedora 2>&1 | tee ci-out/fedora.log
+          # two paths, both required: the menu pass photographs the image's own
+          # boot menu, the kernel pass photographs the session behind it
+          test -n "$(ls ci-out/fedora/menu/*.png 2>/dev/null)" || { echo "::error::the menu pass produced no frames"; exit 1; }
+          test -n "$(ls ci-out/fedora/shots/*.png 2>/dev/null)" || { echo "::error::the session pass produced no frames"; exit 1; }
 
       - name: Upload the frames
         if: always()
@@ -63,6 +72,7 @@ jobs:
           name: fedora-frames
           path: |
             ci-out/fedora/shots/*.png
+            ci-out/fedora/menu/*.png
             ci-out/fedora.log
             ci-out/fedora/serial.log
           if-no-files-found: ignore

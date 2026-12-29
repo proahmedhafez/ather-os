@@ -56,8 +56,8 @@ class Qmp:
             if "return" in msg or "error" in msg:
                 return msg
 
-    def shot(self, name):
-        path = os.path.join(SHOTS, name)
+    def shot(self, name, where=None):
+        path = os.path.join(where or SHOTS, name)
         try:
             self.cmd({"execute": "screendump",
                       "arguments": {"filename": path, "format": "png"}})
@@ -73,8 +73,51 @@ class Qmp:
             print(f"  could not press Enter: {exc}", flush=True)
 
 
+def menu_pass(iso):
+    """Photograph the image's own boot menu, on the ISO itself.
+
+    The menu is a designed screen, so it has to be captured from a real boot of
+    the image rather than skipped by booting the kernel directly."""
+    mdir = os.path.join(OUT, "menu")
+    os.makedirs(mdir, exist_ok=True)
+    qmp = os.path.join(mdir, "qmp.sock")
+    ser = os.path.join(mdir, "serial.log")
+    if os.path.exists(qmp):
+        os.unlink(qmp)
+    open(ser, "w").close()
+    proc = subprocess.Popen(["qemu-system-x86_64"] + BASE
+                            + ["-display", "none", "-serial", f"file:{ser}",
+                               "-qmp", f"unix:{qmp},server=on,wait=off"]
+                            + VIDEO + ["-cdrom", iso, "-boot", "d"],
+                            stdout=open(os.path.join(mdir, "qemu.log"), "w"),
+                            stderr=subprocess.STDOUT)
+    time.sleep(3)
+    if proc.poll() is not None:
+        print("  menu pass: qemu would not start", flush=True)
+        return []
+    q = Qmp(qmp)
+    shots = []
+    t0 = time.time()
+    for at in (8, 12, 16, 20, 30, 45, 60, 90):
+        while time.time() - t0 < at:
+            if proc.poll() is not None:
+                break
+            time.sleep(1)
+        if proc.poll() is not None:
+            break
+        name = f"menu-{at:03d}.png"
+        if q.shot(name, mdir):
+            shots.append(name)
+        print(f"  menu shot at {at}s", flush=True)
+    if proc.poll() is None:
+        proc.kill()
+    return shots
+
+
 def main():
     t0 = time.time()
+    menu_shots = menu_pass(ISO)
+    print(f"menu pass frames: {len(menu_shots)}", flush=True)
     if os.path.exists(QMP):
         os.unlink(QMP)
     open(SERIAL, "w").close()
@@ -149,6 +192,7 @@ def main():
     except ImportError:
         print("no PIL on the runner", flush=True)
         return 0
+    print(f"\nmenu frames: {menu_shots}", flush=True)
     text = open(SERIAL, errors="replace").read() if os.path.exists(SERIAL) else ""
     print(f"serial lines: {len(text.splitlines())}", flush=True)
     print("\nframe                                   size        colours  largest", flush=True)
