@@ -198,6 +198,9 @@ gtk-theme='Ather'
 icon-theme='Adwaita'
 accent-color='slate'
 color-scheme='prefer-dark'
+clock-show-weekday=true
+clock-show-date=true
+clock-format='24h'
 [org/gnome/shell]
 enabled-extensions=['user-theme@gnome-shell-extensions.gcampax.github.com', 'dash-to-dock@micxgx.gmail.com']
 [org/gnome/shell/extensions/user-theme]
@@ -214,6 +217,7 @@ custom-background-color=true
 background-color='rgba(16,16,20,0.66)'
 transparency-mode='FIXED'
 running-indicator-style='DOTS'
+show-apps-at-top=true
 show-trash=false
 show-mounts=false
 click-action='minimize-or-previews'

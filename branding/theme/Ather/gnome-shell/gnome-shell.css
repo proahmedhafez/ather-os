@@ -16,8 +16,9 @@ stage {
 
 /* ---- top bar ---------------------------------------------------------- */
 #panel {
+  height: 30px;
   background-color: rgba(10, 10, 12, 0.72);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
   box-shadow: none;
   color: #e9e9ee;
   font-weight: 500;
@@ -163,15 +164,28 @@ stage {
 /* ---- dash: the floating pill the mockup has --------------------------- */
 #dash {
   padding: 0;
-  margin-bottom: 10px;
+  /* the mockup puts the dock's bottom edge 46px off the screen edge; stock sits at
+     12 and dash-to-dock's own floating margin lands 34px low */
+  margin-bottom: 46px;
 }
 
+/* Glass, not a panel. The mockup's dock carries its own light: a hairline at luma
+   87 across the top, a body starting at 42 just under it and falling to 10 at the
+   bottom edge. A single rgba cannot do that, because its brightness is whatever is
+   behind it; a vertical gradient over a near-opaque base can, and the hairline is a
+   border-top so it stays one crisp line rather than the top of a ramp. */
 #dash .dash-background {
-  background-color: rgba(16, 16, 20, 0.66);
-  border: 1px solid rgba(255, 255, 255, 0.10);
-  border-radius: 26px;
+  background-image: linear-gradient(to bottom,
+      rgba(44, 44, 48, 0.90) 0%,
+      rgba(24, 24, 27, 0.89) 45%,
+      rgba(9, 9, 10, 0.88) 100%);
+  border-top: 1px solid rgba(255, 255, 255, 0.34);
+  border-left: 1px solid rgba(255, 255, 255, 0.06);
+  border-right: 1px solid rgba(255, 255, 255, 0.06);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+  border-radius: 32px;
   box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55);
-  padding: 6px 10px;
+  padding: 8px 12px;
   margin-bottom: 0;
 }
 
