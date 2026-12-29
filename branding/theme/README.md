@@ -51,8 +51,14 @@ the colours. Switched on through dconf, not left for the user to select.
 - **Latin digits in the clock.** The mockup reads «٢١:٤٠»; the shell draws Latin
   numerals and there is no setting for it. Arabic-Indic digits need our own clock
   widget, which is a piece of work rather than a fix.
-- **The icon set.** Our marks replace Fedora's in place and the rest is inherited from
-  Adwaita. A real set with a consistent shape language is its own piece of work; a
-  half set would look worse than stock icons beside our own.
+- **The icon set.** Theme 02 draws 129 names: every app in the image, the whole
+  Settings panel family, the status marks the bar uses, and the marks from the sheet.
+  It replaced theme 01, which drew 52 names and left 72 of the image's Icon= names on
+  Adwaita. What is still inherited is deliberate and listed by the icon pass:
+  mimetypes, folder and drive variants, most action icons, and the network states
+  that were never asked for (offline, acquiring, encrypted, hotspot,
+  hardware-disabled, no-route). One name the desktop asks for under a prefix the
+  theme does not use, org.gnome.goa-daemon-symbolic, is installed as an alias of
+  goa-daemon-symbolic.
 - **Desktop widget cards.** The mockup's two cards (storage ring, clock card) are not
   something GNOME Shell draws. They need a widget layer of their own.
