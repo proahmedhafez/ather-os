@@ -14,7 +14,7 @@ repo --name=fedora --baseurl=https://mirrors.kernel.org/fedora/releases/45/Every
 # The install root is a loop image, and livecd-creator takes its size from this
 # line: the default was 3.9 GB, which held 1254 packages and then had 653 MB left,
 # and the initramfs needs more than that. 8 GB gives it room.
-part / --fstype=ext4 --size=8192
+part / --fstype=ext4 --size=10240
 
 lang ar_EG.UTF-8
 keyboard --vckeymap=ara --xlayouts='ara'
@@ -80,7 +80,13 @@ df -h / /boot || true
 # 99-liveos.conf, written by livecd-creator, adds livenet, and livenet needs the
 # network module, so network cannot be omitted. What goes is resume, and the
 # package documentation, which frees the room the initramfs needs.
-rm -rf /usr/share/{doc,man,info,locale}/* 2>/dev/null || true
+#
+# /usr/share/locale does NOT go. It was in this line, and it is why the desktop
+# came up English in an Arabic RTL layout: the locale gives the direction and
+# glibc gives the month name, but every gettext catalogue lives under
+# /usr/share/locale, so deleting it left GNOME with English strings and nothing
+# to fall back to. The install root is 10 GB now, which pays for them.
+rm -rf /usr/share/{doc,man,info}/* 2>/dev/null || true
 
 # The theme, the font and the wallpaper, carried over from the Debian line as
 # they were. This has to happen before dracut runs: dracut copies the configured
@@ -202,6 +208,10 @@ for p in $(pgrep gnome-shell); do
 done
 echo "--- locale and direction"
 localectl status
+echo "--- catalogues"
+ls /usr/share/locale/ar/LC_MESSAGES/ 2>&1 | head -8
+ls /usr/share/locale/ar/LC_MESSAGES/ 2>/dev/null | wc -l
+ls -l /usr/share/locale/ar/LC_MESSAGES/gnome-shell.mo /usr/share/locale/ar/LC_MESSAGES/gtk40.mo 2>&1
 echo "--- display outputs"
 DISPLAY=:0 xrandr --current 2>&1 | head -10
 echo "--- failed units"

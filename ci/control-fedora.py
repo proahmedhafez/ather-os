@@ -189,6 +189,13 @@ def menu_pass(iso):
         if q.shot(name, mdir):
             shots.append(name)
         print(f"  menu shot at {at}s", flush=True)
+        if at == 300:
+            # leave the overview: a frame of the plain desktop is the one the
+            # reviewer needs, and the overview is what was on screen every time
+            for _ in range(2):
+                q.key("esc")
+                time.sleep(1)
+            print("  pressed Escape to leave the overview", flush=True)
         if at == 270:
             # gdm started ahmed's session on tty2 and left the greeter on tty1,
             # so the seat that is on screen is not his desktop. Switch to it.
