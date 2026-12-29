@@ -230,9 +230,10 @@ class ClockCard extends St.BoxLayout {
 const DOCK_UUID = 'dash-to-dock@micxgx.gmail.com';
 
 class Chrome {
-    constructor(settings, dock) {
+    constructor(settings, dock, hairline) {
         this._settings = settings;
         this._dock = dock;
+        this._hairline = hairline ?? null;
         this._panelBox = Main.layoutManager.panelBox;
         this._holdUntil = 0;
         this._timers = new Set();
@@ -316,6 +317,14 @@ class Chrome {
                 mode: Clutter.AnimationMode.EASE_OUT_QUAD,
             });
         }
+        if (this._hairline) {
+            this._hairline.show();
+            this._hairline.ease({
+                translation_y: 0,
+                duration: 180,
+                mode: Clutter.AnimationMode.EASE_OUT_QUAD,
+            });
+        }
         this._dock?.showDock?.();
 
         // when the hold is over, the pointer being elsewhere starts the delay
@@ -345,6 +354,15 @@ class Chrome {
                 duration: 180,
                 mode: Clutter.AnimationMode.EASE_OUT_QUAD,
                 onComplete: () => this._panelBox?.hide(),
+            });
+        }
+        // the hairline is an actor of its own, so it has to travel with the bar
+        if (this._hairline) {
+            this._hairline.ease({
+                translation_y: -(this._panelBox?.height ?? 30),
+                duration: 180,
+                mode: Clutter.AnimationMode.EASE_OUT_QUAD,
+                onComplete: () => this._hairline?.hide(),
             });
         }
         this._dock?.hideDock?.();
@@ -427,6 +445,22 @@ export default class AtherWidgetsExtension extends Extension {
             console.log('ather-widgets: no card survived its constructor');
         }
 
+        // The hairline under the bar is an actor, not a stylesheet rule. The theme
+        // asked for it with box-shadow: inset 0 -1px 0 0 #141414 on #panel, and the
+        // captures say that shadow is not painted at all: rows 0-45 of build 59's
+        // desktop frame carry no row anywhere near (20,20,20). A one-pixel widget in
+        // the chrome layer does draw, and it is measured rather than assumed.
+        try {
+            this._hairline = new St.Widget({
+                style_class: 'ather-hairline',
+                reactive: false,
+            });
+            Main.layoutManager.addChrome(this._hairline, {affectsInputRegion: false});
+        } catch (e) {
+            this._hairline = null;
+            logError(e, 'ather-widgets: the hairline');
+        }
+
         this._place();
         this._monitorsId = Main.layoutManager.connect('monitors-changed', () => this._place());
 
@@ -448,7 +482,7 @@ export default class AtherWidgetsExtension extends Extension {
             logError(e, 'ather: no settings schema, autohide is off');
         }
         if (this._settings?.get_boolean('autohide')) {
-            this._chrome = new Chrome(this._settings, null);
+            this._chrome = new Chrome(this._settings, null, this._hairline ?? null);
             this._chrome.enable();
             // dash-to-dock exports its manager; reach it without making our load
             // depend on its file existing
@@ -504,11 +538,20 @@ export default class AtherWidgetsExtension extends Extension {
         this._memory?.set_position(memoryX, memoryY);
         this._clock?.set_position(clockX, memoryY);
 
+        // the hairline sits on the bar's last row, so it is one pixel above the
+        // height the panel actually reports rather than the 30 the theme asks for
+        const panelHeight = Main.panel?.height ?? 30;
+        if (this._hairline) {
+            this._hairline.set_position(monitor.x, monitor.y + panelHeight - 1);
+            this._hairline.set_size(width, 1);
+        }
+
         // the geometry is printed so a frame can be checked against numbers rather
         // than against an impression of where the cards look like they sit
         console.log(`ather-widgets: geometry ${width}x${height} card ${cardWidth}x${cardHeight} ` +
                     `memory ${this._memory ? `${memoryX},${memoryY}` : 'none'} ` +
-                    `clock ${this._clock ? `${clockX},${memoryY}` : 'none'}`);
+                    `clock ${this._clock ? `${clockX},${memoryY}` : 'none'} ` +
+                    `hairline ${this._hairline ? `${width}x1 at y${panelHeight - 1}` : 'none'}`);
     }
 
     disable() {
@@ -529,5 +572,7 @@ export default class AtherWidgetsExtension extends Extension {
         }
         this._memory = null;
         this._clock = null;
+        this._hairline?.destroy();
+        this._hairline = null;
     }
 }

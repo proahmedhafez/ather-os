@@ -69,3 +69,8 @@
   background-color: rgba(233, 233, 238, 0.92);
   font-weight: 600;
 }
+
+/* the bar hairline, an actor because the panel does not paint its own shadow */
+.ather-hairline {
+  background-color: #141414;
+}
