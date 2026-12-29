@@ -167,6 +167,7 @@ stage {
 
 /* ---- dash: the floating pill the mockup has --------------------------- */
 #dash {
+  border-radius: 32px;
   padding: 0;
   /* the mockup puts the dock's bottom edge 46px off the screen edge; stock sits at
      12 and dash-to-dock's own floating margin lands 34px low */
@@ -179,10 +180,10 @@ stage {
    behind it; a vertical gradient over a near-opaque base can, and the hairline is a
    border-top so it stays one crisp line rather than the top of a ramp. */
 #dash .dash-background {
-  background-image: linear-gradient(to bottom,
-      rgba(44, 44, 48, 0.90) 0%,
-      rgba(24, 24, 27, 0.89) 45%,
-      rgba(9, 9, 10, 0.88) 100%);
+  /* St drops background-image on this element while its borders apply, so the
+     glass is a solid body at the gradient's mid value and the shape is carried by
+     the lit top edge over a dark body rather than by a ramp that never paints. */
+  background-color: rgb(25, 25, 28);
   border-top: 1px solid rgba(255, 255, 255, 0.26);
   border-left: 1px solid rgba(255, 255, 255, 0.06);
   border-right: 1px solid rgba(255, 255, 255, 0.06);

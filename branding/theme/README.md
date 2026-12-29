@@ -44,6 +44,13 @@ the colours. Switched on through dconf, not left for the user to select.
   is set, so the weekday, the day and the 24-hour time are right; what the shell gives
   is «ث 29 ديس 13:53» instead of «السبت ٢٦ ديسمبر ٢١:٤٠», and both abbreviations come
   from the same place.
+- **The bar is 32px on screen and asks for 30.** The shell does not take the panel's
+  height from the theme in this version; the rule is in the sheet and the rendered bar
+  is stock's 32. Two pixels is not worth a shell patch, so it is recorded rather than
+  chased.
+- **Latin digits in the clock.** The mockup reads «٢١:٤٠»; the shell draws Latin
+  numerals and there is no setting for it. Arabic-Indic digits need our own clock
+  widget, which is a piece of work rather than a fix.
 - **The icon set.** Our marks replace Fedora's in place and the rest is inherited from
   Adwaita. A real set with a consistent shape language is its own piece of work; a
   half set would look worse than stock icons beside our own.
