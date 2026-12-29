@@ -126,10 +126,11 @@ body.solo{width:1280px;height:800px;overflow:hidden}
 .cap{margin-top:10px;display:flex;align-items:baseline;justify-content:space-between}
 .cap .cn{font-size:13px;color:#B7B8BC}
 .cap .ch{font-size:10px;color:#6C6D71;direction:ltr;letter-spacing:.3px}
-.zoomctl{position:absolute;top:16px;left:16px;direction:ltr;height:34px;display:flex;align-items:center;gap:2px;padding:2px;
+.viewbar{position:absolute;top:16px;left:16px;direction:ltr;height:34px;display:flex;align-items:center;gap:2px;padding:2px;
   border-radius:11px;background:rgba(16,16,18,.82);border:1px solid rgba(255,255,255,.12);
   box-shadow:0 10px 26px rgba(0,0,0,.5);backdrop-filter:blur(14px);z-index:4}
-.zoomctl .zb{width:30px;height:30px;border-radius:9px;display:flex;align-items:center;justify-content:center;color:#E9EAEC}
+.vb{width:30px;height:30px;border-radius:9px;display:flex;align-items:center;justify-content:center;color:#E9EAEC}
+.vsep2{width:1px;height:18px;background:rgba(255,255,255,.10);margin:0 5px}
 .hud{position:absolute;left:50%;transform:translateX(-50%);bottom:16px;height:32px;display:flex;
   align-items:center;gap:10px;padding:0 14px;border-radius:11px;
   background:rgba(16,16,18,.82);border:1px solid rgba(255,255,255,.12);
@@ -138,7 +139,7 @@ body.solo{width:1280px;height:800px;overflow:hidden}
 .hud .z{color:#FFFFFF;font-weight:600}
 
 /* ================= the app's own states =================
-   The four frames above are the mockup, untouched. Below is what a real window
+   The five frames above are the mockup, untouched. Below is what a real window
    needs on top of them: scrolling, focus, rename, properties, the image
    viewer's live transform, and the menus. */
 
@@ -167,11 +168,9 @@ body.solo{width:1280px;height:800px;overflow:hidden}
 .empty .ic{color:#5E6064}
 .empty .ic svg{width:44px;height:44px;stroke-width:1.3}
 
-/* menus */
 .menu{display:none}
 .menu.show{display:block}
 
-/* the sheet: properties, new folder */
 .sheet{position:absolute;inset:0;z-index:30;display:none;place-items:center;
   background:rgba(6,6,8,.46);backdrop-filter:blur(2px)}
 .sheet.show{display:grid}
@@ -203,8 +202,9 @@ body.solo{width:1280px;height:800px;overflow:hidden}
   user-select:none;-webkit-user-drag:none}
 .viewer.grab .stage{cursor:grab}
 .viewer.grabbing .stage{cursor:grabbing}
-.zoomctl .zb{cursor:pointer}
-.zoomctl .zb:hover{background:rgba(255,255,255,.08)}
+.viewbar .vb{cursor:pointer}
+.viewbar .vb:hover{background:rgba(255,255,255,.08)}
+.hud span[dir="ltr"]{direction:ltr}
 
 .toast{position:absolute;left:50%;transform:translateX(-50%);bottom:20px;z-index:40;
   background:rgba(24,24,27,.96);border:1px solid rgba(255,255,255,.12);border-radius:11px;

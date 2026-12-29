@@ -155,6 +155,9 @@ class FilesWindow(Gtk.ApplicationWindow):
         if cmd == "app.close":
             GLib.idle_add(self.close)
             answer = {"ok": True, "data": {}}
+        elif cmd == "app.minimize":
+            GLib.idle_add(self.minimize)
+            answer = {"ok": True, "data": {}}
         elif cmd == "app.fullscreen":
             GLib.idle_add(self._toggle_fullscreen)
             answer = {"ok": True, "data": {}}

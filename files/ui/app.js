@@ -582,9 +582,13 @@ async function openViewer(entry) {
   const v = $('viewer');
   v.innerHTML = `<div class="clip"><div class="stage" id="v-stage">`
     + `<img id="v-img" src="${data.src}" alt="" draggable="false"></div></div>`
-    + `<div class="zoomctl"><div class="zb" id="v-out" title="تصغير">${svg('minus', 17, 2)}</div>`
-    + `<div class="zb" id="v-in" title="تكبير">${svg('plus', 17, 2)}</div></div>`
-    + `<div class="hud" id="v-hud"><span>${esc(entry.name)}</span><span class="dot"></span>`
+    + `<div class="viewbar">`
+    + `<div class="vb" id="v-min" title="تصغير">${svg('minimize', 17, 1.8)}</div>`
+    + `<div class="vb" id="v-out" title="تصغير الصورة">${svg('zoom-out', 18, 1.8)}</div>`
+    + `<div class="vb" id="v-in" title="تكبير الصورة">${svg('zoom-in', 18, 1.8)}</div>`
+    + `<div class="vsep2"></div>`
+    + `<div class="vb" id="v-close" title="إغلاق">${svg('close', 16, 2)}</div></div>`
+    + `<div class="hud" id="v-hud"><span dir="ltr">${esc(entry.name)}</span><span class="dot"></span>`
     + `<span>${esc(entry.sizeLabel || '')}</span><span class="dot"></span>`
     + `<span class="z" id="v-z">١٠٠٪</span></div>`;
   v.classList.add('show');
@@ -599,6 +603,8 @@ async function openViewer(entry) {
   if (img.complete && img.naturalWidth) ready(); else img.onload = ready;
   $('v-out').onclick = () => zoomBy(0.8, null);
   $('v-in').onclick = () => zoomBy(1.25, null);
+  $('v-min').onclick = () => call('app.minimize').catch(() => {});
+  $('v-close').onclick = () => closeViewer();
   const stage = $('v-stage');
   stage.addEventListener('wheel', (ev) => {
     if (!ev.ctrlKey) return;
