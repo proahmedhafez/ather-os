@@ -250,6 +250,11 @@ else
   echo "ATHER: no blur archive in the tree"
 fi
 [ -f "$BMS/metadata.json" ] && echo "ATHER: blur metadata: $(head -c 300 "$BMS/metadata.json")" || echo "ATHER: blur has no metadata"
+# an extension that ships schemas has to have them compiled, or it fails at enable
+# with "Failed to open gschemas.compiled" and the shell silently carries on
+if [ -d "$BMS/schemas" ]; then
+  glib-compile-schemas "$BMS/schemas" && echo "ATHER: blur schemas compiled" || echo "ATHER: blur schema compile failed"
+fi
 if [ -f "$BMS/metadata.json" ]; then
   sed -i "s/^enabled-extensions=.*/enabled-extensions=['user-theme@gnome-shell-extensions.gcampax.github.com', 'dash-to-dock@micxgx.gmail.com', 'blur-my-shell@aunetx']/" /etc/dconf/db/local.d/10-ather-theme
   dconf update || true
@@ -374,6 +379,15 @@ systemctl is-active gdm
 journalctl -b -u gdm --no-pager | tail -25
 echo "--- shell"
 pgrep -a gnome-shell || echo "no gnome-shell process"
+echo "--- extensions"
+gsettings get org.gnome.shell enabled-extensions 2>&1
+gsettings get org.gnome.shell disable-user-extensions 2>&1
+gnome-extensions list --enabled 2>&1 | head -12
+gsettings get org.gnome.shell.extensions.user-theme name 2>&1
+gsettings get org.gnome.shell.extensions.dash-to-dock dock-position 2>&1
+gsettings get org.gnome.shell.extensions.dash-to-dock autohide 2>&1
+gsettings get org.gnome.shell.extensions.dash-to-dock intellihide 2>&1
+ls /usr/share/gnome-shell/extensions 2>&1
 echo "--- renderer and surfaces"
 journalctl -b -o cat 2>/dev/null | grep -iE 'llvmpipe|gl renderer|renderer|egl|gbm|drm device|modifier|tiled|linear' | head -30
 echo "--- session environment"
