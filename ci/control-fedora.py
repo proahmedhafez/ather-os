@@ -85,9 +85,10 @@ def menu_pass(iso):
     if os.path.exists(qmp):
         os.unlink(qmp)
     open(ser, "w").close()
-    proc = subprocess.Popen(["qemu-system-x86_64"] + BASE
-                            + ["-display", "none", "-serial", f"file:{ser}",
-                               "-qmp", f"unix:{qmp},server=on,wait=off"]
+    args = ["-machine", "q35", "-cpu", "max", "-m", "8192", "-smp", "4",
+            "-display", "none", "-serial", f"file:{ser}",
+            "-qmp", f"unix:{qmp},server=on,wait=off", "-no-reboot"]
+    proc = subprocess.Popen(["qemu-system-x86_64"] + args
                             + VIDEO + ["-cdrom", iso, "-boot", "d"],
                             stdout=open(os.path.join(mdir, "qemu.log"), "w"),
                             stderr=subprocess.STDOUT)

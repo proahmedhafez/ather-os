@@ -41,7 +41,7 @@ jobs:
       - name: Give the boot menu a timeout and a default entry
         run: |
           docker run --privileged --rm -v "$PWD:/work" -w /work fedora:45 \
-            bash -c 'dnf -y install xorriso && bash /work/fedora/iso-menu.sh "$(ls /work/out/*.iso | head -1)"'
+            bash -c 'dnf -y install xorriso python3 && bash /work/fedora/iso-menu.sh "$(ls /work/out/*.iso | head -1)"'
 
       - name: Upload the ISO
         uses: actions/upload-artifact@v4
