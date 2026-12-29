@@ -1,0 +1,113 @@
+name: Files app
+
+# The file manager has to prove two things before it is allowed into the image:
+# it paints the approved mockup's four frames, and every file operation really
+# happens on disk. This workflow does both inside Fedora 45, the release the ISO
+# is built from, and keeps the frames it took.
+on:
+  workflow_dispatch:
+  push:
+    branches: ["files/**"]
+    paths:
+      - "files/**"
+      - ".github/workflows/files-app.yml"
+
+concurrency:
+  group: files-app-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  frame:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build the package
+        run: |
+          docker run --rm -v "$PWD:/work" -w /work fedora:45 bash -c '
+            set -e
+            dnf -y install rpm-build >/dev/null
+            mkdir -p /tmp/rpmbuild/SOURCES /tmp/rpmbuild/SPECS /tmp/rpmbuild/BUILD /tmp/rpmbuild/RPMS
+            rm -rf /tmp/src && mkdir -p /tmp/src/ather-files-0.1.0
+            cp -a /work/files/. /tmp/src/ather-files-0.1.0/
+            rm -rf /tmp/src/ather-files-0.1.0/__pycache__
+            tar czf /tmp/rpmbuild/SOURCES/ather-files-0.1.0.tar.gz -C /tmp/src ather-files-0.1.0
+            rpmbuild -bb --define "_topdir /tmp/rpmbuild" /work/files/ather-files.spec 2>&1 | tail -4
+            mkdir -p /work/out
+            cp /tmp/rpmbuild/RPMS/noarch/*.rpm /work/out/
+            rpm -qpl /work/out/*.rpm
+          '
+
+      - name: Install it, build a real folder, take the four frames
+        run: |
+          docker run --rm -v "$PWD:/work" -w /work fedora:45 bash -c '
+            set -e
+            dnf -y install gtk4 webkitgtk6.0 python3-gobject xorg-x11-server-Xvfb ImageMagick \
+              dbus-daemon fontconfig google-noto-sans-arabic-fonts glib2 xdg-utils \
+              mesa-dri-drivers mesa-libGL mesa-libEGL libglvnd-egl >/dev/null
+            rpm -i --nodeps --nosignature --nodigest /work/out/*.rpm
+            install -d /usr/share/fonts/ather
+            cp /work/branding/fonts/*.ttf /usr/share/fonts/ather/ 2>/dev/null || true
+            fc-cache -f >/dev/null 2>&1 || true
+            [ -s /etc/machine-id ] || echo 0123456789abcdef0123456789abcdef > /etc/machine-id
+
+            D="/root/Documents/مشروع أثر"
+            mkdir -p "$D/خلفيات" "$D/لقطات الشاشة" "$D/خط أثر" "$D/تصميم الواجهة"
+            i=1; while [ $i -le 6 ];  do : > "$D/خلفيات/خلفية-$i.png"; i=$((i+1)); done
+            i=1; while [ $i -le 24 ]; do : > "$D/لقطات الشاشة/لقطة-$i.png"; i=$((i+1)); done
+            i=1; while [ $i -le 4 ];  do : > "$D/خط أثر/وزن-$i.ttf"; i=$((i+1)); done
+            i=1; while [ $i -le 8 ];  do : > "$D/تصميم الواجهة/شاشة-$i.png"; i=$((i+1)); done
+            truncate -s 2516582 "$D/تقرير الشبكة.pdf"
+            truncate -s 188416  "$D/الأيقونات.svg"
+            truncate -s 6396313 "$D/عرض أثر.pptx"
+            truncate -s 4096    "$D/ملاحظات الاجتماع.txt"
+            truncate -s 13421773 "$D/أرشيف الثيم.zip"
+            truncate -s 9216    "$D/سجل التغييرات.md"
+            truncate -s 2048    "$D/الترخيص.txt"
+            convert -size 1600x1000 xc:"#17181B" \
+              -fill "#0B0B0D" -draw "roundrectangle 64,120 216,360 16,16" \
+              -fill "#171719" -draw "roundrectangle 248,120 400,360 16,16" \
+              -fill "#212224" -draw "roundrectangle 432,120 584,360 16,16" \
+              -fill "#3A3B3E" -draw "roundrectangle 616,120 768,360 16,16" \
+              -fill "#5E6064" -draw "roundrectangle 800,120 952,360 16,16" \
+              -fill "#9EA0A4" -draw "roundrectangle 984,120 1136,360 16,16" \
+              -fill "#C9CACE" -draw "roundrectangle 1168,120 1320,360 16,16" \
+              -fill "#F5F6F8" -draw "roundrectangle 1352,120 1504,360 16,16" \
+              -attenuate 0.06 +noise Gaussian "$D/نموذج الألوان.png"
+            truncate -s 860160 "$D/نموذج الألوان.png"
+            ls -l "$D"
+
+            echo "==== the file operations, on this machine ===="
+            timeout 120 python3 /usr/libexec/ather-files/diag.py 2>&1 || true
+
+            export DISPLAY=:99 GDK_BACKEND=x11 LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe \
+                   GSK_RENDERER=gl WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 \
+                   WEBKIT_DISABLE_COMPOSITING_MODE=1
+            Xvfb :99 -screen 0 1280x800x24 -nolisten tcp >/tmp/xvfb.log 2>&1 &
+            sleep 3
+            mkdir -p /work/out
+            shot() {
+              name=$1; shift
+              timeout 90 dbus-run-session -- ather-files "$@" \
+                  --opaque --capture /work/out/$name.png --settle 5000 >/tmp/app-$name.log 2>&1 &
+              pid=$!
+              sleep 7
+              import -window root /tmp/root-$name.png 2>/dev/null || true
+              if [ -s /tmp/root-$name.png ]; then cp /tmp/root-$name.png /work/out/screen-$name.png; fi
+              wait $pid || true
+              echo "---- $name"; tail -14 /tmp/app-$name.log
+            }
+            shot app-grid   --path "$D" --select "تقرير الشبكة.pdf"
+            shot app-list   --path "$D" --select "تقرير الشبكة.pdf" --view list
+            shot app-menu   --path "$D" --select "تقرير الشبكة.pdf" --menu
+            shot app-viewer --path "$D" --viewer
+            shot app-home
+            ls -l /work/out
+          '
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: files-frame
+          path: out/

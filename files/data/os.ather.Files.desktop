@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=الملفات
+GenericName=مدير الملفات
+Comment=تصفّح ملفاتك وأدرها
+Exec=ather-files %U
+TryExec=ather-files
+Icon=system-file-manager
+Terminal=false
+StartupNotify=true
+MimeType=inode/directory;
+Categories=System;FileTools;FileManager;GTK;
+Keywords=ملفات;مجلد;مستندات;صور;files;folder;

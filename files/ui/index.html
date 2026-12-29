@@ -1,0 +1,51 @@
+<!doctype html>
+<html dir="rtl" lang="ar">
+<head>
+<meta charset="utf-8">
+<title>الملفات</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="win" id="win">
+  <div class="clip">
+    <aside class="side" id="side">
+      <div class="side-head">
+        <div class="side-title">الملفات</div>
+        <div class="headbtns">
+          <div class="rbtn" id="btn-find" title="بحث"><span class="ic"></span></div>
+          <div class="rbtn" id="btn-close" title="إغلاق"><span class="ic"></span></div>
+        </div>
+      </div>
+      <label class="search" id="search">
+        <span class="ic" id="search-ic"></span>
+        <input id="q" type="text" placeholder="ابحث في الملفات" autocomplete="off" spellcheck="false">
+      </label>
+      <div class="nav" id="nav"></div>
+      <div class="grow"></div>
+      <div class="store">
+        <div class="lbl">المساحة</div>
+        <div class="bar"><span id="bar"></span></div>
+        <div class="val" id="space-val">—</div>
+      </div>
+    </aside>
+
+    <div class="main" id="main">
+      <div class="title" id="title">المنزل</div>
+      <div class="sub" id="sub"></div>
+      <div class="path" id="path"></div>
+      <div class="body" id="body"></div>
+    </div>
+  </div>
+
+  <div class="menu" id="ctx"></div>
+  <div class="menu" id="more-menu"></div>
+  <div class="menu" id="sort-menu"></div>
+  <div class="viewer" id="viewer"></div>
+  <div class="sheet" id="sheet"></div>
+  <div class="toast" id="toast"></div>
+</div>
+<script src="icons.js"></script>
+<script src="demo.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
