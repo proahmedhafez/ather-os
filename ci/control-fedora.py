@@ -140,10 +140,15 @@ def main():
                                 ("isolinux", "vmlinuz", "initrd.img"),
                                 ("syslinux", "vmlinuz", "initrd.img"),
                                 ("images/pxeboot", "vmlinuz", "initrd.img")):
-            r = subprocess.run(["xorriso", "-osirrox", "on", "-indev", ISO,
-                                "-extract", f"/{d}/{kname}", k,
-                                "-extract", f"/{d}/{iname}", i],
-                               capture_output=True, text=True)
+            # separately, so a missing initramfs does not make the kernel look
+            # missing too: that is exactly what it did last run
+            rk = subprocess.run(["xorriso", "-osirrox", "on", "-indev", ISO,
+                                 "-extract", f"/{d}/{kname}", k],
+                                capture_output=True, text=True)
+            ri = subprocess.run(["xorriso", "-osirrox", "on", "-indev", ISO,
+                                 "-extract", f"/{d}/{iname}", i],
+                                capture_output=True, text=True)
+            r = rk if rk.returncode else ri
             if r.returncode == 0 and os.path.exists(k) and os.path.exists(i):
                 got.append(f"{d}/{kname}")
                 print(f"  kernel from /{d}/{kname}", flush=True)

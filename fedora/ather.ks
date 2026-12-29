@@ -43,6 +43,15 @@ langpacks-ar
 %end
 
 %post
+# Build the initramfs here. Nothing else does: the kernel's own scriptlets skip
+# dracut in a containerised chroot, so /boot came out with a kernel and no
+# initramfs, and livecd-creator copied a menu that pointed at an initrd0.img it
+# never had.
+KV=$(ls /lib/modules | sort -V | tail -1)
+dracut --force --add "livenet dmsquash-live pollcdrom" \
+       "/boot/initramfs-${KV}.img" "$KV"
+ls -l "/boot/initramfs-${KV}.img" /boot/vmlinuz-*
+
 # the lab has no keyboard and no clicker: log the live user straight in, the way
 # the Debian build does, so a frame can be taken of a real session
 mkdir -p /etc/gdm
