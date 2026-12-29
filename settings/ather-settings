@@ -133,8 +133,11 @@ class SettingsWindow(Gtk.ApplicationWindow):
 
     def _snapshot_done(self, view, result, path):
         try:
-            surface = view.get_snapshot_finish(result)
-            surface.write_to_png(path)
+            shot = view.get_snapshot_finish(result)
+            if hasattr(shot, "save_to_png"):   # GTK 4.6+ hands back a Gdk.Texture
+                shot.save_to_png(path)
+            else:                              # older WebKit hands back a cairo surface
+                shot.write_to_png(path)
             print(f"ATHER-SETTINGS: captured {path}", flush=True)
         except Exception as exc:  # noqa: BLE001
             print(f"ATHER-SETTINGS: snapshot failed: {exc}", flush=True)
