@@ -59,7 +59,7 @@ jobs:
             shot() {
               name=$1; flag=$2; section=$3
               timeout 60 dbus-run-session -- ather-settings $flag --section $section \
-                  --capture /work/out/$name.png --settle 2000 >/tmp/app-$name.log 2>&1 &
+                  --opaque --capture /work/out/$name.png --settle 2000 >/tmp/app-$name.log 2>&1 &
               pid=$!
               sleep 5
               import -window root /tmp/root-$name.png 2>/dev/null || true

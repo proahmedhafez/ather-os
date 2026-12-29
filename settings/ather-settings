@@ -86,7 +86,12 @@ class SettingsWindow(Gtk.ApplicationWindow):
         self.view.set_background_color(Gdk.RGBA(0, 0, 0, 0))
 
         section = options.get("section")
-        query = "?demo=1" if options.get("demo") else ""
+        params = []
+        if options.get("demo"):
+            params.append("demo=1")
+        if options.get("opaque"):
+            params.append("opaque=1")
+        query = ("?" + "&".join(params)) if params else ""
         target = UI + query + ("" if section is None else f"#s{section}")
         self.view.load_uri("file://" + target)
         self.set_child(self.view)

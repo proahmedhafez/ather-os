@@ -152,3 +152,9 @@ body{font-family:'IBM Plex Sans Arabic','Noto Sans Arabic',sans-serif;line-heigh
 .stepper .step:hover{background:rgba(255,255,255,.1);color:#fff}
 .stepper b{font-size:12px;font-weight:500;min-width:24px;text-align:center;color:rgba(255,255,255,.9)}
 .split-l#autohide-row{cursor:pointer}
+
+/* A frame taken on a screen with no alpha channel (Xvfb, no compositor) has
+   nothing to show through the window, so the page carries the desktop itself:
+   the same wallpaper, at the same place the mockup puts it. Only the frame
+   path asks for this; on the real desktop the window stays see-through. */
+html.opaque body{background:url('assets/bg.png') -110px -66px / 1280px 800px no-repeat #08080a}
