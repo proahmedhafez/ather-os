@@ -78,7 +78,11 @@ mkdir -p "$S/usr/share/doc/ather"
 [ -f /work/branding/ather-logo.svg ] && cp -a /work/branding/ather-logo.svg "$S/usr/share/ather/branding/logo.svg"
 [ -f /work/branding/ather-icon.svg ] && cp -a /work/branding/ather-icon.svg "$S/usr/share/ather/branding/icon.svg"
 [ -f /work/branding/bootmenu.png ] && cp -a /work/branding/bootmenu.png "$S/usr/share/ather/branding/bootmenu.png"
+# The theme also arrives as a real package now (ather-theme, built from this same
+# tree by the agent that owns it). The tree copy stays as the fallback for a build
+# where the rpm is missing; the package is what installs by default.
 [ -d /work/branding/theme/Ather ] && cp -a /work/branding/theme/Ather "$S/usr/share/themes/Ather"
+[ -f /work/branding/theme-rpm/ather-theme-0.6.0-1.fc45.noarch.rpm ] && cp -a /work/branding/theme-rpm/ather-theme-0.6.0-1.fc45.noarch.rpm "$S/tmp/ather-theme.rpm"
 [ -d /work/branding/icons ] && cp -a /work/branding/icons "$S/usr/share/ather/branding/icons"
 [ -f /work/branding/extensions/blur-my-shell-v81.zip ] && cp -a /work/branding/extensions/blur-my-shell-v81.zip "$S/usr/share/ather/branding/blur-my-shell-v81.zip"
 [ -f /work/branding/extensions/dash-to-dock-v111.zip ] && cp -a /work/branding/extensions/dash-to-dock-v111.zip "$S/usr/share/ather/branding/dash-to-dock-v111.zip"
@@ -199,12 +203,38 @@ for p in gnome-shell-extension-user-theme gnome-shell-extension-dash-to-dock; do
   dnf -y install "$p" >/dev/null 2>&1 && echo "ATHER: extension $p" || echo "ATHER: no package $p"
 done
 
+# The theme is a package now: ather-theme carries /usr/share/themes/Ather whole,
+# /etc/gtk-4.0/gtk.css, /etc/gtk-3.0/settings.ini, the session and gdm dconf keys,
+# and its own %post runs dconf update. Installing it replaces the hand-written
+# copies one by one; the hand path is kept only for a build without the rpm.
+THEME_RPM_OK=0
+if [ -f /tmp/ather-theme.rpm ]; then
+  if rpm -Uvh --replacepkgs --nodeps /tmp/ather-theme.rpm >/tmp/ather-theme.log 2>&1; then
+    THEME_RPM_OK=1
+    echo "ATHER: ather-theme package installed: $(rpm -q --qf '%{NAME}-%{VERSION}-%{RELEASE}' ather-theme 2>/dev/null)"
+  else
+    echo "ATHER: the ather-theme package failed to install:" >&2
+    tail -5 /tmp/ather-theme.log >&2
+  fi
+  rm -f /tmp/ather-theme.rpm
+else
+  echo "ATHER: no ather-theme rpm in the tree" >&2
+fi
+dconf update || true
+
 if [ -d /usr/share/themes/Ather ]; then
   echo "ATHER: theme installed"
-  mkdir -p /etc/gtk-4.0 /etc/gtk-3.0
-  cp -f /usr/share/themes/Ather/gtk-4.0/gtk.css /etc/gtk-4.0/gtk.css
-  printf '[Settings]\ngtk-theme-name=Ather\ngtk-icon-theme-name=Ather\ngtk-font-name=IBM Plex Sans Arabic 11\n' > /etc/gtk-3.0/settings.ini
+  if [ "$THEME_RPM_OK" != "1" ]; then
+    mkdir -p /etc/gtk-4.0 /etc/gtk-3.0
+    cp -f /usr/share/themes/Ather/gtk-4.0/gtk.css /etc/gtk-4.0/gtk.css
+    printf '[Settings]\ngtk-theme-name=Ather\ngtk-icon-theme-name=Ather\ngtk-font-name=IBM Plex Sans Arabic 11\n' > /etc/gtk-3.0/settings.ini
+    echo "ATHER: the theme was written by hand, the package was not used" >&2
+  fi
   chmod -R a+rX /usr/share/themes/Ather
+  # what the package was supposed to leave, measured on disk rather than assumed
+  for f in /usr/share/themes/Ather/gnome-shell/gnome-shell.css /usr/share/themes/Ather/gtk-3.0/gtk.css /usr/share/themes/Ather/index.theme /etc/gtk-4.0/gtk.css /etc/gtk-3.0/settings.ini /etc/dconf/db/local.d/00-ather-theme; do
+    if [ -f "$f" ]; then echo "ATHER: theme file present: $f ($(stat -c %s "$f") bytes)"; else echo "ATHER: theme file MISSING: $f" >&2; fi
+  done
 else
   echo "ATHER: the theme did not arrive" >&2
 fi
@@ -414,6 +444,22 @@ if [ -d "$WIDSRC" ]; then
 else
   echo "ATHER: no widget extension in the tree" >&2
 fi
+
+# One place owns the enabled list, last, so a block above can never leave an
+# extension out because of the order it ran in. All four are named here whatever
+# happened earlier, and the list is read back from disk afterwards rather than
+# reported from the intention.
+ENABLED="['user-theme@gnome-shell-extensions.gcampax.github.com', 'dash-to-dock@micxgx.gmail.com', 'blur-my-shell@aunetx', 'ather-widgets@ather.os']"
+sed -i "s|^enabled-extensions=.*|enabled-extensions=$ENABLED|" /etc/dconf/db/local.d/10-ather-theme
+dconf update || true
+echo "ATHER: enabled-extensions in dconf: $(grep '^enabled-extensions' /etc/dconf/db/local.d/10-ather-theme)"
+for e in user-theme@gnome-shell-extensions.gcampax.github.com dash-to-dock@micxgx.gmail.com blur-my-shell@aunetx ather-widgets@ather.os; do
+  if [ -d "/usr/share/gnome-shell/extensions/$e" ]; then
+    echo "ATHER: extension on disk: $e ($(stat -c %a "/usr/share/gnome-shell/extensions/$e/metadata.json" 2>/dev/null) metadata)"
+  else
+    echo "ATHER: extension MISSING from disk: $e" >&2
+  fi
+done
 
 # ---- Arabic has to reach the strings that are actually drawn. The locale was set and
 # the clock came up Arabic while every window still spoke English: the langpacks
