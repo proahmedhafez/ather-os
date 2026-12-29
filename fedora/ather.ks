@@ -63,7 +63,7 @@ S="$INSTALL_ROOT"
 [ -d /work/branding/plymouth/ather ] && cp -a /work/branding/plymouth/ather "$S/usr/share/plymouth/themes/ather"
 mkdir -p "$S/usr/share/ather/branding" "$S/usr/share/backgrounds/ather" "$S/usr/share/fonts/ather"
 [ -d /work/branding/fonts ] && cp -a /work/branding/fonts/*.ttf "$S/usr/share/fonts/ather/"
-[ -f /work/branding/wallpapers/milkyway-16x10.png ] && cp -a /work/branding/wallpapers/milkyway-16x10.png "$S/usr/share/backgrounds/ather/wallpaper.png"
+[ -f /work/branding/wallpapers/milkyway-16x10.jpg ] && cp -a /work/branding/wallpapers/milkyway-16x10.jpg "$S/usr/share/backgrounds/ather/wallpaper.jpg"
 mkdir -p "$S/usr/share/doc/ather"
 [ -f /work/branding/WALLPAPER-CREDITS.md ] && cp -a /work/branding/WALLPAPER-CREDITS.md "$S/usr/share/doc/ather/WALLPAPER-CREDITS.md"
 # a second copy inside our own tree: the doc purge below runs in the chroot, where
@@ -76,7 +76,7 @@ mkdir -p "$S/usr/share/doc/ather"
 [ -d /work/branding/icons ] && cp -a /work/branding/icons "$S/usr/share/ather/branding/icons"
 [ -f /work/branding/extensions/blur-my-shell-v81.zip ] && cp -a /work/branding/extensions/blur-my-shell-v81.zip "$S/usr/share/ather/branding/blur-my-shell-v81.zip"
 ls -l "$S/usr/share/themes/Ather/gnome-shell/gnome-shell.css" "$S/usr/share/themes/Ather/gtk-4.0/gtk.css" || true
-ls -l "$S/usr/share/plymouth/themes/ather/ather.script" "$S/usr/share/backgrounds/ather/wallpaper.png" || true
+ls -l "$S/usr/share/plymouth/themes/ather/ather.script" "$S/usr/share/backgrounds/ather/wallpaper.jpg" || true
 %end
 
 %post
@@ -121,7 +121,7 @@ else
 fi
 [ -d /usr/share/fonts/ather ] && fc-cache -f >/dev/null 2>&1 || true
 ls -l /usr/share/fonts/ather/*.ttf 2>/dev/null | head -3
-ls -l /usr/share/backgrounds/ather/wallpaper.png 2>/dev/null
+ls -l /usr/share/backgrounds/ather/wallpaper.jpg 2>/dev/null
 
 # GNOME's own defaults: our wallpaper, our font, no tour, no idle blanking, and
 # the update notice off, because a live image has nothing to update and the
@@ -136,8 +136,8 @@ cat > /etc/dconf/db/local.d/00-ather <<'DKEY'
 font-name='IBM Plex Sans Arabic 11'
 document-font-name='IBM Plex Sans Arabic 11'
 [org/gnome/desktop/background]
-picture-uri='file:///usr/share/backgrounds/ather/wallpaper.png'
-picture-uri-dark='file:///usr/share/backgrounds/ather/wallpaper.png'
+picture-uri='file:///usr/share/backgrounds/ather/wallpaper.jpg'
+picture-uri-dark='file:///usr/share/backgrounds/ather/wallpaper.jpg'
 picture-options='zoom'
 [org/gnome/desktop/session]
 idle-delay=uint32 0
