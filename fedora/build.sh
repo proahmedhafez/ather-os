@@ -16,6 +16,7 @@ rpm --eval '%%{?_pkgverify_level}' || true
 sed -i 's/^gpgcheck=.*/gpgcheck=0/' /etc/dnf/dnf.conf
 grep -q '^gpgcheck=' /etc/dnf/dnf.conf || echo 'gpgcheck=0' >> /etc/dnf/dnf.conf
 
+df -h /work / /var/lib/docker 2>/dev/null || true
 mkdir -p /work/out /work/cache /work/tmp
 cd /work/out
 

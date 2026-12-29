@@ -25,7 +25,10 @@ jobs:
       - name: Free disk space
         run: |
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
-                      /opt/hostedtoolcache/CodeQL /usr/local/share/boost || true
+                      /opt/hostedtoolcache/CodeQL /usr/local/share/boost \
+                      /usr/local/lib/node_modules /usr/share/swift \
+                      /usr/local/.ghcup /opt/microsoft /usr/share/miniconda3 || true
+          docker system prune -af || true
           df -h /
 
       - name: Build the live ISO in a Fedora container
