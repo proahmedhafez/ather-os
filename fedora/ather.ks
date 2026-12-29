@@ -82,7 +82,7 @@ mkdir -p "$S/usr/share/doc/ather"
 # tree by the agent that owns it). The tree copy stays as the fallback for a build
 # where the rpm is missing; the package is what installs by default.
 [ -d /work/branding/theme/Ather ] && cp -a /work/branding/theme/Ather "$S/usr/share/themes/Ather"
-[ -f /work/branding/theme-rpm/ather-theme-0.6.0-1.fc45.noarch.rpm ] && cp -a /work/branding/theme-rpm/ather-theme-0.6.0-1.fc45.noarch.rpm "$S/tmp/ather-theme.rpm"
+[ -f /work/branding/theme-rpm/ather-theme-0.6.0-3.fc45.noarch.rpm ] && cp -a /work/branding/theme-rpm/ather-theme-0.6.0-3.fc45.noarch.rpm "$S/tmp/ather-theme.rpm"
 [ -d /work/branding/icons ] && cp -a /work/branding/icons "$S/usr/share/ather/branding/icons"
 [ -f /work/branding/extensions/blur-my-shell-v81.zip ] && cp -a /work/branding/extensions/blur-my-shell-v81.zip "$S/usr/share/ather/branding/blur-my-shell-v81.zip"
 [ -f /work/branding/extensions/dash-to-dock-v111.zip ] && cp -a /work/branding/extensions/dash-to-dock-v111.zip "$S/usr/share/ather/branding/dash-to-dock-v111.zip"
@@ -209,12 +209,11 @@ done
 # copies one by one; the hand path is kept only for a build without the rpm.
 THEME_RPM_OK=0
 if [ -f /tmp/ather-theme.rpm ]; then
-  # three things refuse a locally built package in this chroot: it carries no
-  # signature and Fedora 45 verifies signatures by default, it ships
-  # /etc/dconf/profile/user which the dconf package already owns, and it is
-  # installed from a file rather than a repository. All three are answered here
-  # rather than by weakening the build's rpm policy.
-  if rpm -Uvh --replacepkgs --replacefiles --nosignature --nodeps /tmp/ather-theme.rpm >/tmp/ather-theme.log 2>&1; then
+  # Fedora 45 verifies signatures by default and a package built in this repo has
+  # none, so --nosignature is the one thing this install needs. 0.6.0-1 also shipped
+  # /etc/dconf/profile/user, which dconf owns and which stopped the install outright;
+  # 0.6.0-3 dropped it, so --replacefiles is gone rather than kept as a crutch.
+  if rpm -Uvh --replacepkgs --nosignature --nodeps /tmp/ather-theme.rpm >/tmp/ather-theme.log 2>&1; then
     THEME_RPM_OK=1
     echo "ATHER: ather-theme package installed: $(rpm -q --qf '%{NAME}-%{VERSION}-%{RELEASE}' ather-theme 2>/dev/null)"
   else
@@ -236,6 +235,10 @@ if [ -d /usr/share/themes/Ather ]; then
     echo "ATHER: the theme was written by hand, the package was not used" >&2
   fi
   chmod -R a+rX /usr/share/themes/Ather
+  # which theme actually landed: the package's shell stylesheet is not the tree's,
+  # so its size and hash say whether the rpm took or the hand copy did
+  echo "ATHER: shell theme on disk: $(stat -c %s /usr/share/themes/Ather/gnome-shell/gnome-shell.css 2>/dev/null) bytes sha $(sha256sum /usr/share/themes/Ather/gnome-shell/gnome-shell.css 2>/dev/null | cut -c1-16)"
+  echo "ATHER: theme path used: $([ "$THEME_RPM_OK" = "1" ] && echo package || echo tree-fallback)"
   # what the package was supposed to leave, measured on disk rather than assumed
   for f in /usr/share/themes/Ather/gnome-shell/gnome-shell.css /usr/share/themes/Ather/gtk-3.0/gtk.css /usr/share/themes/Ather/index.theme /etc/gtk-4.0/gtk.css /etc/gtk-3.0/settings.ini /etc/dconf/db/local.d/00-ather-theme; do
     if [ -f "$f" ]; then echo "ATHER: theme file present: $f ($(stat -c %s "$f") bytes)"; else echo "ATHER: theme file MISSING: $f" >&2; fi
