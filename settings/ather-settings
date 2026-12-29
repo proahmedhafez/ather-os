@@ -115,17 +115,29 @@ class SettingsWindow(Gtk.ApplicationWindow):
 
     # -- frames ---------------------------------------------------------
     def capture(self, path: str):
+        """WebKit paints the page into its own surface, so ask WebKit for it:
+        a snapshot of the widget alone would carry the window's shape and
+        nothing the web process drew."""
         try:
-            paintable = Gtk.WidgetPaintable.new(self.view)
-            snapshot = Gtk.Snapshot()
-            paintable.snapshot(snapshot, self.view.get_width(), self.view.get_height())
-            node = snapshot.to_node()
-            texture = self.get_renderer().render_texture(node, None)
-            texture.save_to_png(path)
+            self.view.get_snapshot(
+                WebKit.SnapshotRegion.VISIBLE,
+                WebKit.SnapshotOptions.NONE,
+                None,
+                self._snapshot_done,
+                path,
+            )
+        except Exception as exc:  # noqa: BLE001
+            print(f"ATHER-SETTINGS: snapshot failed: {exc}", flush=True)
+            return False
+        return False
+
+    def _snapshot_done(self, view, result, path):
+        try:
+            surface = view.get_snapshot_finish(result)
+            surface.write_to_png(path)
             print(f"ATHER-SETTINGS: captured {path}", flush=True)
         except Exception as exc:  # noqa: BLE001
-            print(f"ATHER-SETTINGS: capture failed: {exc}", flush=True)
-        return False
+            print(f"ATHER-SETTINGS: snapshot failed: {exc}", flush=True)
 
 
 def main() -> int:
