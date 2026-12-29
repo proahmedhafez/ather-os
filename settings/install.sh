@@ -24,13 +24,12 @@ install -m 0644 "$here/data/os.ather.Settings.desktop" \
 # real choices on a fresh image. An image that already carries its own set is
 # left alone.
 wall="$DESTDIR$PREFIX/share/backgrounds/ather"
-if [ -d "$wall" ]; then
-    for n in 2 3; do
-        src="$here/ui/assets/bg$n.png"
-        if [ -f "$src" ] && [ ! -e "$wall/ather-$n.png" ]; then
-            install -m 0644 "$src" "$wall/ather-$n.png"
-        fi
-    done
-fi
+install -d "$wall"
+for n in 2 3; do
+    src="$here/ui/assets/bg$n.png"
+    if [ -f "$src" ] && [ ! -e "$wall/ather-$n.png" ]; then
+        install -m 0644 "$src" "$wall/ather-$n.png"
+    fi
+done
 
 echo "ATHER-SETTINGS: installed to $DESTDIR$PREFIX/libexec/ather-settings"
