@@ -155,6 +155,9 @@ class FilesWindow(Gtk.ApplicationWindow):
         if cmd == "app.close":
             GLib.idle_add(self.close)
             answer = {"ok": True, "data": {}}
+        elif cmd == "app.maximize":
+            GLib.idle_add(self._toggle_maximize)
+            answer = {"ok": True, "data": {}}
         elif cmd == "app.minimize":
             GLib.idle_add(self.minimize)
             answer = {"ok": True, "data": {}}
@@ -167,6 +170,15 @@ class FilesWindow(Gtk.ApplicationWindow):
         body = json.dumps(answer, ensure_ascii=False)
         script = f"window.atherReply({json.dumps(request_id)}, {body});"
         GLib.idle_add(self._deliver, script)
+
+    def _toggle_maximize(self):
+        if self.is_maximized():
+            self.unmaximize()
+            self.set_resizable(False)
+        else:
+            self.set_resizable(True)
+            self.maximize()
+        return False
 
     def _toggle_fullscreen(self):
         if self.is_fullscreen():

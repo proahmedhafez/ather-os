@@ -30,7 +30,6 @@ window.ATHER_ICONS = {
 "trash": "<path d=\"M4.6 7h14.8\"/><path d=\"M9.4 7V4.8h5.2V7\"/><path d=\"M6.8 7l.9 12.2h8.6L17.2 7\"/><path d=\"M10.4 10.6v5.6M13.6 10.6v5.6\"/>",
 "view-grid": "<rect x=\"4\" y=\"4\" width=\"6.6\" height=\"6.6\" rx=\"1.6\"/><rect x=\"13.4\" y=\"4\" width=\"6.6\" height=\"6.6\" rx=\"1.6\"/><rect x=\"4\" y=\"13.4\" width=\"6.6\" height=\"6.6\" rx=\"1.6\"/><rect x=\"13.4\" y=\"13.4\" width=\"6.6\" height=\"6.6\" rx=\"1.6\"/>",
 "view-list": "<path d=\"M4.4 6.4h15.2M4.4 12h15.2M4.4 17.6h15.2\"/>",
-"minimize": "<path d=\"M12 4.6v9.6\"/><path d=\"M8.1 10.4 12 14.3l3.9-3.9\"/><path d=\"M5.4 19h13.2\"/>",
-"zoom-out": "<circle cx=\"10.4\" cy=\"10.4\" r=\"6.2\"/><path d=\"M14.9 14.9 19.6 19.6M7.6 10.4h5.6\"/>",
-"zoom-in": "<circle cx=\"10.4\" cy=\"10.4\" r=\"6.2\"/><path d=\"M14.9 14.9 19.6 19.6M7.6 10.4h5.6M10.4 7.6v5.6\"/>"
+"minimize": "<path d=\"M5.6 12h12.8\"/>",
+"maximize": "<rect x=\"5.8\" y=\"5.8\" width=\"12.4\" height=\"12.4\" rx=\"2\"/>"
 }

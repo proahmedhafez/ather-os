@@ -583,14 +583,11 @@ async function openViewer(entry) {
   v.innerHTML = `<div class="clip"><div class="stage" id="v-stage">`
     + `<img id="v-img" src="${data.src}" alt="" draggable="false"></div></div>`
     + `<div class="viewbar">`
-    + `<div class="vb" id="v-min" title="تصغير">${svg('minimize', 17, 1.8)}</div>`
-    + `<div class="vb" id="v-out" title="تصغير الصورة">${svg('zoom-out', 18, 1.8)}</div>`
-    + `<div class="vb" id="v-in" title="تكبير الصورة">${svg('zoom-in', 18, 1.8)}</div>`
-    + `<div class="vsep2"></div>`
+    + `<div class="vb" id="v-max" title="تكبير">${svg('maximize', 15, 1.7)}</div>`
+    + `<div class="vb" id="v-min" title="تصغير">${svg('minimize', 16, 1.9)}</div>`
     + `<div class="vb" id="v-close" title="إغلاق">${svg('close', 16, 2)}</div></div>`
     + `<div class="hud" id="v-hud"><span dir="ltr">${esc(entry.name)}</span><span class="dot"></span>`
-    + `<span>${esc(entry.sizeLabel || '')}</span><span class="dot"></span>`
-    + `<span class="z" id="v-z">١٠٠٪</span></div>`;
+    + `<span>${esc(entry.sizeLabel || '')}</span></div>`;
   v.classList.add('show');
   $('win').classList.add('viewing');
   const img = $('v-img');
@@ -601,8 +598,7 @@ async function openViewer(entry) {
     layoutFit();
   };
   if (img.complete && img.naturalWidth) ready(); else img.onload = ready;
-  $('v-out').onclick = () => zoomBy(0.8, null);
-  $('v-in').onclick = () => zoomBy(1.25, null);
+  $('v-max').onclick = () => call('app.maximize').catch(() => {});
   $('v-min').onclick = () => call('app.minimize').catch(() => {});
   $('v-close').onclick = () => closeViewer();
   const stage = $('v-stage');
@@ -686,8 +682,6 @@ function paintImage() {
   V.img.style.left = V.tx + 'px';
   V.img.style.top = V.ty + 'px';
   V.img.style.transform = `scale(${s})`;
-  const z = $('v-z');
-  if (z) z.textContent = AR(Math.round(V.scale * 100)) + '٪';
   const v = $('viewer');
   if (v) v.classList.toggle('grab', V.scale * V.w > boxSize().w + 1 || V.scale * V.h > boxSize().h + 1);
 }
