@@ -121,7 +121,9 @@ class MemoryCard extends St.BoxLayout {
             const title = new St.Label({style_class: 'ather-widget-title', text: titleText});
             const value = new St.Label({style_class: 'ather-widget-sub', text: valueText});
             for (const label of [title, value]) {
-                label.x_align = Clutter.ActorAlign.END;
+                // START is the right edge under RTL, which is where the mockup's
+                // lines begin; END had them ragged against the left edge
+                label.x_align = Clutter.ActorAlign.START;
                 label.x_expand = true;
             }
             box.add_child(title);
@@ -137,8 +139,11 @@ class MemoryCard extends St.BoxLayout {
         this._words.add_child(memory.box);
         this._words.add_child(uptime.box);
 
-        this.add_child(this._ringBox);
+        // RTL: the first child of a horizontal box sits on the right. The mockup has
+        // the words on the right and the ring on the left, so the words are added
+        // first. Build 61 had them the other way round.
         this.add_child(this._words);
+        this.add_child(this._ringBox);
 
         this.refresh();
     }
@@ -185,10 +190,14 @@ class ClockCard extends St.BoxLayout {
         this._time = new St.Label({style_class: 'ather-clock-time', text: ''});
         this._date = new St.Label({style_class: 'ather-clock-date', text: ''});
         this._second = new St.Label({style_class: 'ather-clock-second', text: ''});
-        for (const label of [this._time, this._date, this._second]) {
-            label.x_align = Clutter.ActorAlign.END;
+        // the mockup's clock is right-aligned and its small second clock sits at the
+        // card's bottom-left, so only the two big lines are aligned to the start edge
+        for (const label of [this._time, this._date]) {
+            label.x_align = Clutter.ActorAlign.START;
             label.x_expand = true;
         }
+        this._second.x_align = Clutter.ActorAlign.END;
+        this._second.x_expand = true;
 
         this._spacer = new St.Widget({y_expand: true});
 
@@ -258,7 +267,7 @@ class Chrome {
                 width: monitor.width,
                 height: 3,
             });
-            Main.layoutManager.addChrome(edge, {affectsInputRegion: true});
+            Main.layoutManager.addChrome(edge);
             edge.connect('enter-event', () => {
                 this.reveal();
                 return Clutter.EVENT_PROPAGATE;
@@ -401,6 +410,26 @@ class Chrome {
 export default class AtherWidgetsExtension extends Extension {
     enable() {
         console.log('ather-widgets: enable');
+
+        // A system extension's stylesheet is not loaded by itself in this shell, and
+        // without it the cards draw with no surface at all: build 61's frame has the
+        // right text in the right place over bare wallpaper, while the stylesheet asks
+        // for rgba(20,20,24,0.55) and a 10% white edge. So it is loaded here by hand
+        // and unloaded again on disable.
+        try {
+            this._theme = St.ThemeContext.get_for_stage(global.stage).get_theme();
+            this._css = this.dir.get_child('stylesheet.css');
+            if (this._css.query_exists(null)) {
+                this._theme.load_stylesheet(this._css);
+                console.log(`ATHER: stylesheet loaded ${this._css.get_path()}`);
+            } else {
+                console.log('ATHER: no stylesheet.css beside the extension');
+            }
+        } catch (e) {
+            this._theme = null;
+            this._css = null;
+            logError(e, 'ather-widgets: the stylesheet');
+        }
         // the bar: the Activities button is the only thing in it that is not the
         // clock or the system status, and the approved desktop has neither; the
         // clock itself moves to the side the owner asked for
@@ -455,7 +484,7 @@ export default class AtherWidgetsExtension extends Extension {
                 style_class: 'ather-hairline',
                 reactive: false,
             });
-            Main.layoutManager.addChrome(this._hairline, {affectsInputRegion: false});
+            Main.layoutManager.addChrome(this._hairline);
         } catch (e) {
             this._hairline = null;
             logError(e, 'ather-widgets: the hairline');
@@ -483,7 +512,11 @@ export default class AtherWidgetsExtension extends Extension {
         }
         if (this._settings?.get_boolean('autohide')) {
             this._chrome = new Chrome(this._settings, null, this._hairline ?? null);
-            this._chrome.enable();
+            try {
+                this._chrome.enable();
+            } catch (e) {
+                logError(e, 'ather-widgets: the bar and dock model');
+            }
             // dash-to-dock exports its manager; reach it without making our load
             // depend on its file existing
             import(`file:///usr/share/gnome-shell/extensions/${DOCK_UUID}/extension.js`)
@@ -555,6 +588,14 @@ export default class AtherWidgetsExtension extends Extension {
     }
 
     disable() {
+        try {
+            if (this._theme && this._css)
+                this._theme.unload_stylesheet(this._css);
+        } catch (e) {
+            logError(e, 'ather-widgets: the stylesheet would not unload');
+        }
+        this._theme = null;
+        this._css = null;
         this._chrome?.destroy();
         this._chrome = null;
         this._activities?.show();
