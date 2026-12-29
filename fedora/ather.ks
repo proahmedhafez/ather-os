@@ -110,6 +110,17 @@ systemctl is-active gdm
 journalctl -b -u gdm --no-pager | tail -25
 echo "--- shell"
 pgrep -a gnome-shell || echo "no gnome-shell process"
+echo "--- renderer and surfaces"
+journalctl -b -o cat 2>/dev/null | grep -iE 'llvmpipe|gl renderer|renderer|egl|gbm|drm device|modifier|tiled|linear' | head -30
+echo "--- session environment"
+for p in $(pgrep gnome-shell); do
+  echo "gnome-shell $p:"
+  tr '\0' '\n' < "/proc/$p/environ" 2>/dev/null | grep -E '^(LANG|LC_|XDG_SESSION_TYPE|WAYLAND_DISPLAY|DISPLAY|GDK_BACKEND|MUTTER_)' | sort
+done
+echo "--- locale and direction"
+localectl status
+echo "--- display outputs"
+DISPLAY=:0 xrandr --current 2>&1 | head -10
 echo "--- failed units"
 systemctl --failed --no-pager
 echo "--- warnings this boot"
