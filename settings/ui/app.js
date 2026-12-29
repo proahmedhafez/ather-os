@@ -130,9 +130,17 @@ function renderAppearance(d) {
     </div>
     <div class="card">
       <div class="card-t" style="margin-bottom:4px">الشريط السفلي</div>
-      <div class="split"><div class="split-l"><div class="split-n">إخفاء تلقائي</div>
+      <div class="split"><div class="split-l" id="autohide-row"><div class="split-n">إخفاء تلقائي</div>
         <div class="split-s">يختفي لما المؤشر يبعد عن تحت الشاشة</div></div>
         ${toggle(d.autohide, 'act-autohide')}</div>
+      <div class="timing" id="timing" hidden>
+        <div class="split"><div class="split-l"><div class="split-n">مدة الظهور</div>
+          <div class="split-s">قد إيه الشريطين يفضلوا ظاهرين بعد ما يطلعوا</div></div>
+          <div class="stepper"><span class="step" data-key="hold" data-d="-1">−</span><b id="hold">${ar(d.hold)}</b><span class="step" data-key="hold" data-d="1">+</span></div></div>
+        <div class="split"><div class="split-l"><div class="split-n">مهلة الإخفاء</div>
+          <div class="split-s">قد إيه يستنوا بعد ما المؤشر يبعد</div></div>
+          <div class="stepper"><span class="step" data-key="hideDelay" data-d="-1">−</span><b id="hideDelay">${ar(d.hideDelay)}</b><span class="step" data-key="hideDelay" data-d="1">+</span></div></div>
+      </div>
       <div class="split"><div class="split-l"><div class="split-n">تكبير الأيقونة</div>
         <div class="split-s">الأيقونة اللي تحت المؤشر تكبر شوية</div></div>
         ${toggle(d.iconBoost, 'act-boost')}</div>
@@ -294,6 +302,23 @@ function wire(id, data) {
       auto.classList.toggle('on'); auto.classList.toggle('off');
       await call('shell.set', {autohide: auto.classList.contains('on')});
     };
+    const autohideRow = box.querySelector('#autohide-row');
+    if (autohideRow) autohideRow.onclick = () => {
+      const panel = box.querySelector('#timing');
+      if (panel) panel.hidden = !panel.hidden;
+    };
+    let timings = {hold: data.hold, hideDelay: data.hideDelay};
+    box.querySelectorAll('.stepper .step').forEach(step => {
+      step.onclick = async event => {
+        event.stopPropagation();
+        const key = step.dataset.key;
+        const next = Math.max(0, Math.min(60, (timings[key] || 0) + Number(step.dataset.d)));
+        timings[key] = next;
+        const label = box.querySelector('#' + key);
+        if (label) label.textContent = ar(next);
+        await call('shell.set', {[key]: next});
+      };
+    });
     const boost = box.querySelector('.act-boost');
     if (boost) boost.onclick = async () => {
       boost.classList.toggle('on'); boost.classList.toggle('off');

@@ -56,12 +56,13 @@ jobs:
             Xvfb :99 -screen 0 1280x800x24 -nolisten tcp >/tmp/xvfb.log 2>&1 &
             sleep 3
             mkdir -p /work/out
-            dbus-run-session -- sh -c "
-              ather-settings --demo --section 0 --capture /work/out/app-net-demo.png || echo net-demo-failed
-              ather-settings --demo --section 5 --capture /work/out/app-appearance-demo.png || echo app-demo-failed
-              ather-settings --section 0 --capture /work/out/app-net-live.png || echo net-live-failed
-              ather-settings --section 5 --capture /work/out/app-appearance-live.png || echo app-live-failed
-            " 2>&1 | tail -12
+            for shot in "demo 0 app-net-demo" "demo 5 app-appearance-demo" "live 0 app-net-live" "live 5 app-appearance-live"; do
+              set -- $shot
+              if [ "$1" = demo ]; then flag=--demo; else flag=; fi
+              timeout 90 dbus-run-session -- ather-settings $flag --section "$2" \
+                  --capture "/work/out/$3.png" --settle 1500 || echo "ATHER-SETTINGS: $3 exited $?"
+              echo "ATHER-SETTINGS: after $3: $(ls -l /work/out/$3.png 2>/dev/null || echo no-file)"
+            done
             import -window root /work/out/screen.png 2>/dev/null || true
             ls -l /work/out
           '

@@ -143,3 +143,12 @@ body{font-family:'IBM Plex Sans Arabic','Noto Sans Arabic',sans-serif;line-heigh
 .btn{height:32px;padding:0 16px;border-radius:10px;display:grid;place-items:center;font-size:12.5px;
   font-weight:500;background:rgba(246,246,247,.92);color:#111214;cursor:pointer}
 .btn.ghost{background:rgba(255,255,255,.06);color:rgba(255,255,255,.7);border:1px solid rgba(255,255,255,.08)}
+
+/* the two timings behind الإخفاء التلقائي, in the same row language */
+.stepper{display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.05);
+  border:1px solid rgba(255,255,255,.08);border-radius:10px;padding:3px 6px}
+.stepper .step{width:20px;height:20px;display:grid;place-items:center;border-radius:6px;
+  color:rgba(255,255,255,.72);font-size:13px;cursor:pointer;line-height:1}
+.stepper .step:hover{background:rgba(255,255,255,.1);color:#fff}
+.stepper b{font-size:12px;font-weight:500;min-width:24px;text-align:center;color:rgba(255,255,255,.9)}
+.split-l#autohide-row{cursor:pointer}
