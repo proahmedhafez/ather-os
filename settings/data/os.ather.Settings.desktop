@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=الإعدادات
+GenericName=إعدادات النظام
+Comment=الشبكة والمظهر وباقي إعدادات أثر
+Exec=ather-settings
+TryExec=ather-settings
+Icon=org.gnome.Settings
+Terminal=false
+StartupNotify=true
+Categories=GNOME;GTK;Settings;DesktopSettings;X-GNOME-Settings-Panel;
+Keywords=إعدادات;شبكة;مظهر;خلفية;صوت;طاقة;بلوتوث;خصوصية;

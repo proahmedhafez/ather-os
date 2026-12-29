@@ -1,0 +1,148 @@
+#!/usr/bin/python3
+"""Ather OS settings.
+
+The window is one HTML page in WebKit, drawn exactly as the approved mockup,
+and every value on it comes from ather_backend, which reads and writes the
+real machine. Nothing in the page fakes a number.
+
+    ather-settings                 open on الشبكة
+    ather-settings --section 5     open on another section (0-based)
+    ather-settings --capture FILE  paint, save the window as PNG, exit
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import sys
+import threading
+
+import gi
+
+gi.require_version("Gtk", "4.0")
+gi.require_version("WebKit", "6.0")
+from gi.repository import Gdk, GLib, Gtk, WebKit  # noqa: E402
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import ather_backend  # noqa: E402
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+UI = os.path.join(HERE, "ui", "index.html")
+
+WINDOW_WIDTH = 1060
+WINDOW_HEIGHT = 632
+
+
+def _arguments() -> dict[str, str]:
+    out: dict[str, str] = {}
+    argv = sys.argv[1:]
+    index = 0
+    while index < len(argv):
+        token = argv[index]
+        if token.startswith("--"):
+            key = token[2:]
+            value = "1"
+            if "=" in key:
+                key, value = key.split("=", 1)
+            elif index + 1 < len(argv) and not argv[index + 1].startswith("--"):
+                value = argv[index + 1]
+                index += 1
+            out[key] = value
+        index += 1
+    return out
+
+
+class SettingsWindow(Gtk.ApplicationWindow):
+    def __init__(self, app: Gtk.Application, options: dict[str, str]):
+        super().__init__(application=app)
+        self.options = options
+        self.set_title("الإعدادات")
+        self.set_default_size(WINDOW_WIDTH, WINDOW_HEIGHT)
+        self.set_resizable(False)
+        self.set_decorated(False)
+        self.add_css_class("settings-window")
+
+        # The page paints its own 26px corners, so the window itself has to be
+        # see-through or the corners would be black squares.
+        self.set_opaque(False)
+
+        provider = Gtk.CssProvider()
+        provider.load_from_data(
+            b"window.settings-window, window.settings-window > * { background: transparent; }"
+        )
+        Gtk.StyleContext.add_provider_for_display(
+            self.get_display(), provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
+        )
+
+        manager = WebKit.UserContentManager()
+        manager.register_script_message_handler("ather")
+        manager.connect("script-message-received::ather", self._on_message)
+
+        settings = WebKit.Settings()
+        settings.set_enable_developer_extras(False)
+        settings.set_enable_write_console_messages_to_stdout(bool(options.get("verbose")))
+
+        self.view = WebKit.WebView(user_content_manager=manager)
+        self.view.set_settings(settings)
+        self.view.set_background_color(Gdk.RGBA(0, 0, 0, 0))
+
+        section = options.get("section")
+        query = "?demo=1" if options.get("demo") else ""
+        target = UI + query + ("" if section is None else f"#s{section}")
+        self.view.load_uri("file://" + target)
+        self.set_child(self.view)
+
+    # -- bridge ---------------------------------------------------------
+    def _on_message(self, _manager, value):
+        try:
+            payload = json.loads(value.to_string())
+        except (TypeError, ValueError):
+            return
+        request_id = payload.get("id")
+        cmd = str(payload.get("cmd", ""))
+        args = payload.get("args") or {}
+        threading.Thread(target=self._work, args=(request_id, cmd, args), daemon=True).start()
+
+    def _work(self, request_id, cmd, args):
+        answer = ather_backend.handle(cmd, args)
+        answer["id"] = request_id
+        body = json.dumps(answer, ensure_ascii=False)
+        script = f"window.atherReply({json.dumps(request_id)}, {body});"
+        GLib.idle_add(self._deliver, script)
+
+    def _deliver(self, script):
+        self.view.evaluate_javascript(script, -1, None, None, None, None, None)
+        return False
+
+    # -- frames ---------------------------------------------------------
+    def capture(self, path: str):
+        try:
+            paintable = Gtk.WidgetPaintable.new(self.view)
+            snapshot = Gtk.Snapshot()
+            paintable.snapshot(snapshot, self.view.get_width(), self.view.get_height())
+            node = snapshot.to_node()
+            texture = self.get_renderer().render_texture(node, None)
+            texture.save_to_png(path)
+            print(f"ATHER-SETTINGS: captured {path}", flush=True)
+        except Exception as exc:  # noqa: BLE001
+            print(f"ATHER-SETTINGS: capture failed: {exc}", flush=True)
+        return False
+
+
+def main() -> int:
+    options = _arguments()
+    app = Gtk.Application(application_id="os.ather.Settings")
+
+    def on_activate(application):
+        window = SettingsWindow(application, options)
+        window.present()
+        if "capture" in options:
+            GLib.timeout_add(int(options.get("settle", 1800)), window.capture, options["capture"])
+            GLib.timeout_add(int(options.get("settle", 1800)) + 1200, lambda: (application.quit(), False)[1])
+
+    app.connect("activate", on_activate)
+    return app.run([])
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

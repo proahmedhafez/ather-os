@@ -23,34 +23,47 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Probe the Fedora 45 surface the app needs
+      - name: Build the package
         run: |
-          mkdir -p out
           docker run --rm -v "$PWD:/work" -w /work fedora:45 bash -c '
-            set -x
-            dnf -y install gtk4 libadwaita webkitgtk6.0 python3-gobject \
-              xorg-x11-server-Xvfb ImageMagick fontconfig \
-              google-noto-sans-arabic-fonts 2>&1 | tail -4
-            ls /usr/lib64/girepository-1.0/ | grep -iE "webkit|Gtk-4|Adw" || true
-            python3 /work/settings/probe-typelib.py
+            set -e
+            dnf -y install rpm-build >/dev/null
+            mkdir -p /tmp/rpmbuild/SOURCES /tmp/rpmbuild/SPECS /tmp/rpmbuild/BUILD /tmp/rpmbuild/RPMS
+            rm -rf /tmp/src && mkdir -p /tmp/src/ather-settings-0.5.0
+            cp -a /work/settings/. /tmp/src/ather-settings-0.5.0/
+            tar czf /tmp/rpmbuild/SOURCES/ather-settings-0.5.0.tar.gz -C /tmp/src ather-settings-0.5.0
+            rpmbuild -bb --define "_topdir /tmp/rpmbuild" /work/settings/ather-settings.spec 2>&1 | tail -6
+            mkdir -p /work/out
+            cp /tmp/rpmbuild/RPMS/noarch/*.rpm /work/out/
+            rpm -qpl /work/out/*.rpm
           '
 
-      - name: Take a frame of the real app
+      - name: Install it and take the frames
         run: |
           docker run --rm -v "$PWD:/work" -w /work fedora:45 bash -c '
             set -e
             dnf -y install gtk4 libadwaita webkitgtk6.0 python3-gobject \
-              xorg-x11-server-Xvfb ImageMagick fontconfig \
-              google-noto-sans-arabic-fonts >/dev/null 2>&1
-            mkdir -p /work/out
-            export DISPLAY=:99
+              xorg-x11-server-Xvfb ImageMagick dbus-daemon fontconfig \
+              google-noto-sans-arabic-fonts NetworkManager >/dev/null
+            rpm -i --nodeps /work/out/*.rpm
+            install -d /usr/share/fonts/ather /usr/share/backgrounds/ather
+            cp /work/branding/fonts/*.ttf /usr/share/fonts/ather/ 2>/dev/null || true
+            fc-cache -f >/dev/null 2>&1 || true
+            cp /work/settings/ui/assets/bg.png /usr/share/backgrounds/ather/wallpaper.png
+            [ -s /etc/machine-id ] || echo 0123456789abcdef0123456789abcdef > /etc/machine-id
+            export DISPLAY=:99 GDK_BACKEND=x11 GSK_RENDERER=cairo LIBGL_ALWAYS_SOFTWARE=1 \
+                   WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1
             Xvfb :99 -screen 0 1280x800x24 -nolisten tcp >/tmp/xvfb.log 2>&1 &
-            sleep 2
-            python3 /work/settings/probe.py >/tmp/app.log 2>&1 &
-            sleep 6
-            import -window root /work/out/probe.png || xwd -root -silent | convert xwd:- /work/out/probe.png
-            ls -l /work/out/probe.png
-            cat /tmp/app.log | tail -20
+            sleep 3
+            mkdir -p /work/out
+            dbus-run-session -- sh -c "
+              ather-settings --demo --section 0 --capture /work/out/app-net-demo.png || echo net-demo-failed
+              ather-settings --demo --section 5 --capture /work/out/app-appearance-demo.png || echo app-demo-failed
+              ather-settings --section 0 --capture /work/out/app-net-live.png || echo net-live-failed
+              ather-settings --section 5 --capture /work/out/app-appearance-live.png || echo app-live-failed
+            " 2>&1 | tail -12
+            import -window root /work/out/screen.png 2>/dev/null || true
+            ls -l /work/out
           '
 
       - uses: actions/upload-artifact@v4
