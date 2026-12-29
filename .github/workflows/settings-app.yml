@@ -44,14 +44,15 @@ jobs:
             set -e
             dnf -y install gtk4 libadwaita webkitgtk6.0 python3-gobject \
               xorg-x11-server-Xvfb ImageMagick dbus-daemon \
-              fontconfig google-noto-sans-arabic-fonts NetworkManager >/dev/null
+              fontconfig google-noto-sans-arabic-fonts NetworkManager \
+              mesa-dri-drivers mesa-libGL mesa-libEGL libglvnd-egl >/dev/null
             rpm -i --nodeps --nosignature --nodigest /work/out/*.rpm
             install -d /usr/share/fonts/ather /usr/share/backgrounds/ather
             cp /work/branding/fonts/*.ttf /usr/share/fonts/ather/ 2>/dev/null || true
             fc-cache -f >/dev/null 2>&1 || true
             cp /work/settings/ui/assets/bg.png /usr/share/backgrounds/ather/wallpaper.png
             [ -s /etc/machine-id ] || echo 0123456789abcdef0123456789abcdef > /etc/machine-id
-            export DISPLAY=:99 GDK_BACKEND=x11 GSK_RENDERER=cairo LIBGL_ALWAYS_SOFTWARE=1 \
+            export DISPLAY=:99 GDK_BACKEND=x11 LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe \
                    WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 WEBKIT_DISABLE_COMPOSITING_MODE=1
             Xvfb :99 -screen 0 1280x800x24 -nolisten tcp >/tmp/xvfb.log 2>&1 &
             sleep 3
