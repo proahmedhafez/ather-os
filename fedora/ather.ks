@@ -554,6 +554,10 @@ echo "wm titlebar-font = $(gsettings get org.gnome.desktop.wm.preferences titleb
 echo "wm monospace-font-name = $(gsettings get org.gnome.desktop.wm.preferences monospace-font-name 2>&1)"
 fc-match "IBM Plex Sans Arabic" 2>&1 | head -1
 fc-match "IBM Plex Sans Arabic:bold" 2>&1 | head -1
+echo "--- our extension"
+UBUSW=unix:path=/run/user/$(id -u ahmed 2>/dev/null)/bus
+echo "info: $(su - ahmed -c "DBUS_SESSION_BUS_ADDRESS=$UBUSW gnome-extensions info ather-widgets@ather.os" 2>&1 | tr '\n' ' ')"
+journalctl -b --no-pager 2>/dev/null | grep -i "ather-widgets" | head -12
 echo "--- ather shell keys"
 for k in autohide reveal-hold hide-delay; do
   echo "$k = $(gsettings get org.gnome.shell.extensions.ather.shell "$k" 2>&1)"

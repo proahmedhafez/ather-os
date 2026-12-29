@@ -368,6 +368,7 @@ class Chrome {
 
 export default class AtherWidgetsExtension extends Extension {
     enable() {
+        console.log('ather-widgets: enable');
         // the bar: the Activities button is the only thing in it that is not the
         // clock or the system status, and the approved desktop has neither; the
         // clock itself moves to the side the owner asked for
@@ -378,9 +379,17 @@ export default class AtherWidgetsExtension extends Extension {
         this._memory = new MemoryCard();
         this._clock = new ClockCard();
 
-        const group = Main.layoutManager._backgroundGroup ?? Main.uiGroup;
-        group.add_child(this._memory);
-        group.add_child(this._clock);
+        // above the wallpaper, below every window. _backgroundGroup is a
+        // Meta.BackgroundGroup and does not paint plain actors, so the cards go into
+        // the window group and are pinned directly above the background instead.
+        const group = global.window_group;
+        for (const card of [this._memory, this._clock]) {
+            group.add_child(card);
+            if (Main.layoutManager._backgroundGroup)
+                group.set_child_above_sibling(card, Main.layoutManager._backgroundGroup);
+        }
+        console.log(`ather-widgets: cards added, parent ${group.constructor.name}, ` +
+                    `monitor ${Main.layoutManager.primaryMonitor?.width}x${Main.layoutManager.primaryMonitor?.height}`);
 
         this._place();
         this._monitorsId = Main.layoutManager.connect('monitors-changed', () => this._place());
@@ -416,14 +425,18 @@ export default class AtherWidgetsExtension extends Extension {
         // the date menu lives in the panel's centre box; the owner wants it at the
         // side, so it is reparented to the box that renders there
         const dateMenu = Main.panel.statusArea.dateMenu;
-        const box = Main.panel._leftBox ?? Main.panel._rightBox;
-        if (!dateMenu || !box || !Main.panel._centerBox)
+        const box = Main.panel._leftBox;
+        if (!dateMenu || !box) {
+            console.log('ather-widgets: no date menu or no left box');
             return;
+        }
         try {
-            Main.panel._centerBox.remove_child(dateMenu);
+            const parent = dateMenu.get_parent();
+            parent?.remove_child(dateMenu);
             box.add_child(dateMenu);
+            console.log(`ather-widgets: clock moved from ${parent?.name ?? 'nothing'} to ${box.name}`);
         } catch (e) {
-            logError(e, 'ather: could not move the clock');
+            logError(e, 'ather-widgets: could not move the clock');
         }
     }
 
