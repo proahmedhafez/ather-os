@@ -76,7 +76,7 @@ mkdir -p "$S/usr/share/doc/ather"
 [ -d /work/branding/icons ] && cp -a /work/branding/icons "$S/usr/share/ather/branding/icons"
 [ -f /work/branding/extensions/blur-my-shell-v81.zip ] && cp -a /work/branding/extensions/blur-my-shell-v81.zip "$S/usr/share/ather/branding/blur-my-shell-v81.zip"
 [ -f /work/branding/extensions/dash-to-dock-v111.zip ] && cp -a /work/branding/extensions/dash-to-dock-v111.zip "$S/usr/share/ather/branding/dash-to-dock-v111.zip"
-[ -f /work/branding/icons-theme/ather-icon-theme-02.tar.gz ] && cp -a /work/branding/icons-theme/ather-icon-theme-02.tar.gz "$S/usr/share/ather/branding/ather-icon-theme-02.tar.gz"
+[ -f /work/branding/icons-theme/ather-icon-theme-03.tar.gz ] && cp -a /work/branding/icons-theme/ather-icon-theme-03.tar.gz "$S/usr/share/ather/branding/ather-icon-theme-03.tar.gz"
 ls -l "$S/usr/share/themes/Ather/gnome-shell/gnome-shell.css" "$S/usr/share/themes/Ather/gtk-4.0/gtk.css" || true
 ls -l "$S/usr/share/plymouth/themes/ather/ather.script" "$S/usr/share/backgrounds/ather/wallpaper.png" || true
 %end
@@ -178,11 +178,11 @@ fi
 # ---- our icon theme ------------------------------------------------------
 # The whole set from the approved sheet, installed as a real theme so every name
 # we do not draw falls back to Adwaita instead of disappearing.
-ICONZIP=/usr/share/ather/branding/ather-icon-theme-02.tar.gz
-ICONSHA=58d9722840a63dde95d694d410eac9206659451f970c2f080927cf2a9d2c5936
+ICONZIP=/usr/share/ather/branding/ather-icon-theme-03.tar.gz
+ICONSHA=c72da2746b835ad389495291fe5bb85a399fd0d49445aac485dcb145bab9014d
 if [ -f "$ICONZIP" ]; then
   echo "ATHER: icon archive sha256 $(sha256sum "$ICONZIP" | awk '{print $1}')"
-  [ "$(sha256sum "$ICONZIP" | awk '{print $1}')" = "$ICONSHA" ] || echo "ATHER: the icon archive is not theme 02, it is installed anyway" >&2
+  [ "$(sha256sum "$ICONZIP" | awk '{print $1}')" = "$ICONSHA" ] || echo "ATHER: the icon archive is not theme 03, it is installed anyway" >&2
   rm -rf /tmp/iconx && mkdir -p /tmp/iconx
   tar -xzf "$ICONZIP" -C /tmp/iconx && echo "ATHER: icon theme unpacked"
   if [ -d /tmp/iconx/Ather ]; then
