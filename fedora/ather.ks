@@ -47,6 +47,22 @@ glibc-langpack-ar
 langpacks-ar
 %end
 
+# The branding lives in the repository and the chroot cannot see it, so it is
+# copied in from the host side of the build first. Nothing here fails: the chroot
+# script below reports what actually arrived.
+%post --nochroot
+set -x
+S="$INSTALL_ROOT"
+[ -d /work/branding/plymouth/ather ] && cp -a /work/branding/plymouth/ather "$S/usr/share/plymouth/themes/ather"
+mkdir -p "$S/usr/share/ather/branding" "$S/usr/share/backgrounds/ather" "$S/usr/share/fonts/ather"
+[ -d /work/branding/fonts ] && cp -a /work/branding/fonts/*.ttf "$S/usr/share/fonts/ather/"
+[ -f /work/branding/wallpapers/galaxy.png ] && cp -a /work/branding/wallpapers/galaxy.png "$S/usr/share/backgrounds/ather/wallpaper.png"
+[ -f /work/branding/ather-logo.svg ] && cp -a /work/branding/ather-logo.svg "$S/usr/share/ather/branding/logo.svg"
+[ -f /work/branding/ather-icon.svg ] && cp -a /work/branding/ather-icon.svg "$S/usr/share/ather/branding/icon.svg"
+[ -f /work/branding/bootmenu.png ] && cp -a /work/branding/bootmenu.png "$S/usr/share/ather/branding/bootmenu.png"
+ls -l "$S/usr/share/plymouth/themes/ather/ather.script" "$S/usr/share/backgrounds/ather/wallpaper.png" || true
+%end
+
 %post
 # Build the initramfs here. Nothing else does: the kernel's own scriptlets skip
 # dracut in a containerised chroot, so /boot came out with a kernel and no
@@ -65,6 +81,50 @@ df -h / /boot || true
 # network module, so network cannot be omitted. What goes is resume, and the
 # package documentation, which frees the room the initramfs needs.
 rm -rf /usr/share/{doc,man,info,locale}/* 2>/dev/null || true
+
+# The theme, the font and the wallpaper, carried over from the Debian line as
+# they were. This has to happen before dracut runs: dracut copies the configured
+# plymouth theme into the initramfs, and a theme set afterwards never reaches it.
+if [ -f /usr/share/plymouth/themes/ather/ather.plymouth ]; then
+  cp -f /usr/share/plymouth/themes/ather/footer-ar.png /usr/share/plymouth/themes/ather/footer.png 2>/dev/null || true
+  plymouth-set-default-theme ather || true
+  echo "ATHER: plymouth theme ather installed"
+else
+  echo "ATHER: the plymouth theme did not arrive" >&2
+fi
+[ -d /usr/share/fonts/ather ] && fc-cache -f >/dev/null 2>&1 || true
+ls -l /usr/share/fonts/ather/*.ttf 2>/dev/null | head -3
+ls -l /usr/share/backgrounds/ather/wallpaper.png 2>/dev/null
+
+# GNOME's own defaults: our wallpaper, our font, no tour, no idle blanking, and
+# the update notice off, because a live image has nothing to update and the
+# notice covers the frame.
+mkdir -p /etc/dconf/db/local.d /etc/dconf/profile
+cat > /etc/dconf/profile/user <<'DPROF'
+user-db:user
+system-db:local
+DPROF
+cat > /etc/dconf/db/local.d/00-ather <<'DKEY'
+[org/gnome/desktop/interface]
+font-name='IBM Plex Sans Arabic 11'
+document-font-name='IBM Plex Sans Arabic 11'
+[org/gnome/desktop/background]
+picture-uri='file:///usr/share/backgrounds/ather/wallpaper.png'
+picture-uri-dark='file:///usr/share/backgrounds/ather/wallpaper.png'
+picture-options='zoom'
+[org/gnome/desktop/session]
+idle-delay=uint32 0
+[org/gnome/desktop/screensaver]
+lock-enabled=false
+[org/gnome/shell]
+welcome-dialog-last-shown-version='99'
+[org/gnome/software]
+download-updates=false
+download-updates-notify=false
+[org/gnome/login-screen]
+logo='file:///usr/share/ather/branding/logo.svg'
+DKEY
+dconf update || true
 dracut --force --no-hostonly --omit "resume" \
        --add "dmsquash-live livenet pollcdrom" \
        "/boot/initramfs-${KV}.img" "$KV"
