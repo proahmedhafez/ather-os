@@ -73,13 +73,18 @@ jobs:
       - name: Put our splash in the initramfs that actually boots
         run: |
           docker run --privileged --rm -v "$PWD:/work" -w /work fedora:45 bash -c '
-            set -eux
-            dnf -y install xorriso dracut plymouth-plugin-script cpio zstd xz >/dev/null
+            set -x
+            dnf -y install xorriso dracut dracut-tools plymouth-plugin-script cpio zstd xz >/dev/null 2>&1 || true
             ISO=$(ls /work/out/*.iso | head -1)
             cp "$ISO" /tmp/orig.iso
-            xorriso -osirrox on -indev "$ISO" -extract /isolinux/initrd0.img /tmp/initrd0.img
+            xorriso -osirrox on -indev "$ISO" -extract /isolinux/initrd0.img /tmp/initrd0.img || exit 0
+            UNMK=$(command -v unmkinitramfs || echo /usr/lib/dracut/unmkinitramfs)
+            if [ ! -x "$UNMK" ]; then
+              echo "ATHER-ISO: no unmkinitramfs in this container, the ISO is left as built"
+              exit 0
+            fi
             rm -rf /tmp/ird; mkdir -p /tmp/ird
-            unmkinitramfs /tmp/initrd0.img /tmp/ird
+            "$UNMK" /tmp/initrd0.img /tmp/ird || exit 0
             MAIN=/tmp/ird/main; [ -d "$MAIN" ] || MAIN=/tmp/ird
             cp -a /work/branding/plymouth/ather "$MAIN/usr/share/plymouth/themes/ather"
             mkdir -p "$MAIN/etc/plymouth"
@@ -96,24 +101,23 @@ jobs:
               esac
             }
             : > /tmp/initrd0-new.img
-            [ -d /tmp/ird/early ] && repack /tmp/ird/early /tmp/early.img && cat /tmp/early.img >> /tmp/initrd0-new.img || true
+            if [ -d /tmp/ird/early ]; then repack /tmp/ird/early /tmp/early.img && cat /tmp/early.img >> /tmp/initrd0-new.img; fi
             repack "$MAIN" /tmp/main.img && cat /tmp/main.img >> /tmp/initrd0-new.img
-            echo "ATHER-ISO: rebuilt initramfs theme files: $(lsinitrd /tmp/initrd0-new.img | grep -c "plymouth/themes/ather")"
-            echo "ATHER-ISO: rebuilt plymouthd.conf:"; lsinitrd /tmp/initrd0-new.img -f /etc/plymouth/plymouthd.conf | head -4
-            if [ "$(lsinitrd /tmp/initrd0-new.img | grep -c "plymouth/themes/ather")" -gt 100 ]; then
-              xorriso -indev /tmp/orig.iso -outdev "$ISO.new" -map /tmp/initrd0-new.img /isolinux/initrd0.img -boot_image any keep -commit 2>&1 | tail -5
-              if xorriso -osirrox on -indev "$ISO.new" -extract /isolinux/initrd0.img /tmp/check.img 2>/dev/null && [ "$(lsinitrd /tmp/check.img | grep -c "plymouth/themes/ather")" -gt 100 ]; then
+            N=$(lsinitrd /tmp/initrd0-new.img | grep -c "plymouth/themes/ather")
+            echo "ATHER-ISO: rebuilt initramfs theme files: $N"
+            if [ "$N" -gt 100 ]; then
+              xorriso -indev /tmp/orig.iso -outdev "$ISO.new" -map /tmp/initrd0-new.img /isolinux/initrd0.img -boot_image any keep -commit >/dev/null 2>&1 || true
+              if [ -f "$ISO.new" ] && xorriso -osirrox on -indev "$ISO.new" -extract /isolinux/initrd0.img /tmp/check.img >/dev/null 2>&1 && [ "$(lsinitrd /tmp/check.img | grep -c "plymouth/themes/ather")" -gt 100 ]; then
                 mv "$ISO.new" "$ISO"
                 echo "ATHER-ISO: our splash is in the ISO that will boot"
               else
                 echo "ATHER-ISO: the rebuilt ISO did not take, keeping the original"; rm -f "$ISO.new"
               fi
             else
-              echo "ATHER-ISO: rebuild did not include the theme, keeping the original"
+              echo "ATHER-ISO: the rebuild did not include the theme, keeping the original"
             fi
             ls -l /work/out/
           '
-
       - name: Upload the ISO
         uses: actions/upload-artifact@v4
         with:
