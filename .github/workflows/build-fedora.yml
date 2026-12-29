@@ -74,18 +74,26 @@ jobs:
         run: |
           docker run --privileged --rm -v "$PWD:/work" -w /work fedora:45 bash -c '
             set -x
-            dnf -y install xorriso dracut plymouth-plugin-script cpio zstd xz python3 >/dev/null 2>&1 || true
+            dnf -y install xorriso dracut plymouth-plugin-script cpio zstd xz file >/dev/null 2>&1 || true
             ISO=$(ls /work/out/*.iso | head -1)
             cp "$ISO" /tmp/orig.iso
             xorriso -osirrox on -indev "$ISO" -extract /isolinux/initrd0.img /tmp/initrd0.img || exit 0
             # no unmkinitramfs in this container, so the archives are split here: a
             # Fedora initramfs can be several concatenated cpio archives (microcode
             # first, then the main tree), and each one ends at its own TRAILER!!!.
-            case "$(file -b /tmp/initrd0.img)" in
-              *Zstandard*) zstd -dc /tmp/initrd0.img > /tmp/all.cpio ;;
-              *XZ*)        xz -dc /tmp/initrd0.img > /tmp/all.cpio ;;
-              *)           gzip -dc /tmp/initrd0.img > /tmp/all.cpio ;;
+            # by magic bytes, not by `file`: file is not installed in this container
+            # and an empty answer sent the archive down the gzip branch, which
+            # produced a zero-byte stream and a silent no-op.
+            MAGIC=$(od -An -N4 -tx1 /tmp/initrd0.img | tr -d ' \n')
+            echo "ATHER-ISO: initramfs magic $MAGIC"
+            case "$MAGIC" in
+              28b52ffd*) zstd -dc /tmp/initrd0.img > /tmp/all.cpio ;;
+              fd377a58*) xz -dc /tmp/initrd0.img > /tmp/all.cpio ;;
+              1f8b*)     gzip -dc /tmp/initrd0.img > /tmp/all.cpio ;;
+              *)         zstd -dc /tmp/initrd0.img > /tmp/all.cpio 2>/dev/null || xz -dc /tmp/initrd0.img > /tmp/all.cpio 2>/dev/null || gzip -dc /tmp/initrd0.img > /tmp/all.cpio 2>/dev/null ;;
             esac
+            echo "ATHER-ISO: decompressed $(stat -c %s /tmp/all.cpio) bytes"
+            [ -s /tmp/all.cpio ] || { echo "ATHER-ISO: the initramfs did not decompress, the ISO is left as built"; exit 0; }
             rm -rf /tmp/ird; mkdir -p /tmp/ird
             prev=0
             for off in $(grep -abo "TRAILER!!!" /tmp/all.cpio | cut -d: -f1); do
@@ -104,10 +112,10 @@ jobs:
             mkdir -p /tmp/ird/usr/lib64/plymouth
             cp -a /usr/lib64/plymouth/script.so /tmp/ird/usr/lib64/plymouth/script.so 2>/dev/null || true
             ( cd /tmp/ird && find . -mindepth 1 -print0 | cpio --null -o -H newc --quiet ) > /tmp/new.cpio
-            case "$(file -b /tmp/initrd0.img)" in
-              *Zstandard*) zstd -q -19 -T0 -o /tmp/initrd0-new.img /tmp/new.cpio ;;
-              *XZ*)        xz -q -9 -c /tmp/new.cpio > /tmp/initrd0-new.img ;;
-              *)           gzip -q -9 -c /tmp/new.cpio > /tmp/initrd0-new.img ;;
+            case "$MAGIC" in
+              28b52ffd*) zstd -q -19 -T0 -o /tmp/initrd0-new.img /tmp/new.cpio ;;
+              fd377a58*) xz -q -9 -c /tmp/new.cpio > /tmp/initrd0-new.img ;;
+              *)         gzip -q -9 -c /tmp/new.cpio > /tmp/initrd0-new.img ;;
             esac
             N=$(lsinitrd /tmp/initrd0-new.img | grep -c "plymouth/themes/ather")
             echo "ATHER-ISO: rebuilt initramfs theme files: $N"
