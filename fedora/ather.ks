@@ -47,6 +47,9 @@ langpacks-ar
 # dracut in a containerised chroot, so /boot came out with a kernel and no
 # initramfs, and livecd-creator copied a menu that pointed at an initrd0.img it
 # never had.
+# %post runs with an empty environment here, and dracut-install dies with
+# "PATH is not set" without one
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
 KV=$(ls /lib/modules | sort -V | tail -1)
 dracut --force --add "livenet dmsquash-live pollcdrom" \
        "/boot/initramfs-${KV}.img" "$KV"
