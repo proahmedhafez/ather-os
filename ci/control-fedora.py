@@ -83,6 +83,16 @@ class Qmp:
             print(f"  could not press {qcode}: {exc}", flush=True)
             return False
 
+    def chord(self, *qcodes):
+        try:
+            self.cmd({"execute": "send-key",
+                      "arguments": {"keys": [{"type": "qcode", "data": q}
+                                             for q in qcodes]}})
+            return True
+        except Exception as exc:
+            print(f"  could not press {'+'.join(qcodes)}: {exc}", flush=True)
+            return False
+
     def enter(self):
         try:
             self.cmd({"execute": "send-key",
@@ -179,6 +189,11 @@ def menu_pass(iso):
         if q.shot(name, mdir):
             shots.append(name)
         print(f"  menu shot at {at}s", flush=True)
+        if at == 270:
+            # gdm started ahmed's session on tty2 and left the greeter on tty1,
+            # so the seat that is on screen is not his desktop. Switch to it.
+            q.chord("ctrl", "alt", "f2")
+            print("  pressed ctrl+alt+f2 to look at the user session on tty2", flush=True)
         if at == 90:
             # plymouth hides the kernel log. Escape puts it back, so the rest of
             # the window shows what dracut is actually doing instead of a
