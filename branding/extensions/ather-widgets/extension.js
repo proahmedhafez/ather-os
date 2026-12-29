@@ -82,7 +82,7 @@ class MemoryCard extends St.BoxLayout {
     _init() {
         super._init({
             style_class: 'ather-widget ather-widget-memory',
-            vertical: false,
+            orientation: Clutter.Orientation.HORIZONTAL,
             reactive: false,
             track_hover: false,
         });
@@ -106,7 +106,7 @@ class MemoryCard extends St.BoxLayout {
         this._ringBox.add_child(this._ringValue);
 
         this._words = new St.BoxLayout({
-            vertical: true,
+            orientation: Clutter.Orientation.VERTICAL,
             x_expand: true,
             x_align: Clutter.ActorAlign.END,
             y_align: Clutter.ActorAlign.CENTER,
@@ -114,7 +114,10 @@ class MemoryCard extends St.BoxLayout {
         });
 
         const group = (titleText, valueText) => {
-            const box = new St.BoxLayout({vertical: true, style_class: 'ather-widget-group'});
+            const box = new St.BoxLayout({
+                orientation: Clutter.Orientation.VERTICAL,
+                style_class: 'ather-widget-group',
+            });
             const title = new St.Label({style_class: 'ather-widget-title', text: titleText});
             const value = new St.Label({style_class: 'ather-widget-sub', text: valueText});
             for (const label of [title, value]) {
@@ -174,7 +177,7 @@ class ClockCard extends St.BoxLayout {
     _init() {
         super._init({
             style_class: 'ather-widget ather-widget-clock',
-            vertical: true,
+            orientation: Clutter.Orientation.VERTICAL,
             reactive: false,
             track_hover: false,
         });
