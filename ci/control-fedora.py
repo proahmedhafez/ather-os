@@ -89,10 +89,22 @@ def main():
     for cand in ("/isolinux/vmlinuz", "/isolinux/initrd.img"):
         pass
     if not (os.path.exists(k) and os.path.exists(i)):
-        subprocess.run(["xorriso", "-osirrox", "on", "-indev", ISO,
-                        "-extract", "/isolinux/vmlinuz", k,
-                        "-extract", "/isolinux/initrd.img", i],
-                       check=True, capture_output=True)
+        got = []
+        for d in ("isolinux", "syslinux", "images/pxeboot"):
+            r = subprocess.run(["xorriso", "-osirrox", "on", "-indev", ISO,
+                                "-extract", f"/{d}/vmlinuz", k,
+                                "-extract", f"/{d}/initrd.img", i],
+                               capture_output=True, text=True)
+            if r.returncode == 0 and os.path.exists(k) and os.path.exists(i):
+                got.append(d)
+                break
+            print(f"  no kernel in /{d}: {r.stderr.strip().splitlines()[-1:] }", flush=True)
+        if not got:
+            print("  the image carries no kernel this script can find; listing it", flush=True)
+            listing = subprocess.run(["xorriso", "-indev", ISO, "-find", "/", "-maxdepth", "2"],
+                                     capture_output=True, text=True)
+            print(listing.stdout[:4000], flush=True)
+            return 1
     probe = subprocess.run(["xorriso", "-indev", ISO, "-pvd_info"],
                            capture_output=True, text=True)
     for line in probe.stdout.splitlines():
