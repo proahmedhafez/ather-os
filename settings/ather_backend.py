@@ -214,13 +214,22 @@ WALLPAPERS = [
 
 
 def _wallpaper_paths() -> list[str]:
-    """The three wallpapers the design ships, as the desktop names them."""
+    """The wallpapers the desktop actually offers, the current one first."""
     root = os.environ.get("ATHER_SETTINGS_WALLPAPERS", "/usr/share/backgrounds/ather")
-    found = []
-    for name, _label in WALLPAPERS:
-        candidate = os.path.join(root, name)
-        found.append(candidate if os.path.exists(candidate) else "")
-    return found
+    names: list[str] = []
+    if os.path.isdir(root):
+        names = sorted(n for n in os.listdir(root) if n.lower().endswith((".png", ".jpg", ".jpeg")))
+    current = (gget("org.gnome.desktop.background", "picture-uri") or "").replace("file://", "")
+    base = os.path.basename(current)
+    if base in names:
+        names.remove(base)
+        names.insert(0, base)
+    paths = [os.path.join(root, name) for name in names[:3]]
+    if not paths:
+        bundled = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ui", "assets")
+        paths = [os.path.join(bundled, n) for n in ("bg.png", "bg2.png", "bg3.png")
+                 if os.path.exists(os.path.join(bundled, n))]
+    return paths
 
 
 def appearance_get(_: dict[str, Any] | None = None) -> dict[str, Any]:

@@ -45,7 +45,7 @@ jobs:
             dnf -y install gtk4 libadwaita webkitgtk6.0 python3-gobject \
               xorg-x11-server-Xvfb ImageMagick dbus-daemon fontconfig \
               google-noto-sans-arabic-fonts NetworkManager >/dev/null
-            rpm -i --nodeps /work/out/*.rpm
+            rpm -i --nodeps --nosignature --nodigest /work/out/*.rpm
             install -d /usr/share/fonts/ather /usr/share/backgrounds/ather
             cp /work/branding/fonts/*.ttf /usr/share/fonts/ather/ 2>/dev/null || true
             fc-cache -f >/dev/null 2>&1 || true
