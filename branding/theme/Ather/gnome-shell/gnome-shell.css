@@ -165,12 +165,21 @@ stage {
 }
 
 /* ---- dash: the floating pill the mockup has --------------------------- */
+/* The overview's dash and the desktop dock are not the same actor. #dash lives
+   inside dash-to-dock's own container on the desktop, and a bottom margin there is
+   clipped by that container: the dock was enabled, configured and invisible. The
+   margin belongs to the overview dash and to the container's own edge. */
+#overview #dash {
+  margin-bottom: 46px;
+}
+
+#dashtodockContainer.bottom {
+  padding-bottom: 46px;
+}
+
 #dash {
   border-radius: 32px;
   padding: 0;
-  /* the mockup puts the dock's bottom edge 46px off the screen edge; stock sits at
-     12 and dash-to-dock's own floating margin lands 34px low */
-  margin-bottom: 46px;
 }
 
 /* Glass, not a panel. The mockup's dock carries its own light: a hairline at luma
