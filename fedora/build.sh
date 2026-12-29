@@ -6,13 +6,15 @@ set -euxo pipefail
 dnf -y install livecd-tools
 rpm -q livecd-tools
 
-# livecd-tools 31 builds the install root's dnf configuration from this file, and
-# the kickstart parser has no way to carry a signing key. Packages still come
-# over TLS from the official mirror and are digest-checked; signatures are not
-# verified in this build. That has to be fixed before anything ships.
+# The install root's rpm inherits this container's verification level, which on
+# Fedora is "signature", and the kickstart parser has no way to hand it a key.
+# Dropping to "digest" keeps every package checksum-verified while accepting that
+# signatures are not checked in this build. That has to be fixed before anything
+# ships.
+printf '%%_pkgverify_level digest\n' > /etc/rpm/macros.zz-ather-noverify
+rpm --eval '%%{?_pkgverify_level}' || true
 sed -i 's/^gpgcheck=.*/gpgcheck=0/' /etc/dnf/dnf.conf
 grep -q '^gpgcheck=' /etc/dnf/dnf.conf || echo 'gpgcheck=0' >> /etc/dnf/dnf.conf
-grep '^gpgcheck' /etc/dnf/dnf.conf
 
 mkdir -p /work/out /work/cache /work/tmp
 cd /work/out
