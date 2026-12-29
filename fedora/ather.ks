@@ -59,6 +59,9 @@ mkdir -p "$S/usr/share/ather/branding" "$S/usr/share/backgrounds/ather" "$S/usr/
 [ -f /work/branding/wallpapers/milkyway-16x10.jpg ] && cp -a /work/branding/wallpapers/milkyway-16x10.jpg "$S/usr/share/backgrounds/ather/wallpaper.jpg"
 mkdir -p "$S/usr/share/doc/ather"
 [ -f /work/branding/WALLPAPER-CREDITS.md ] && cp -a /work/branding/WALLPAPER-CREDITS.md "$S/usr/share/doc/ather/WALLPAPER-CREDITS.md"
+# a second copy inside our own tree: the doc purge below runs in the chroot, where
+# /work is not visible, and the attribution is a licence term for a CC BY image
+[ -f /work/branding/WALLPAPER-CREDITS.md ] && cp -a /work/branding/WALLPAPER-CREDITS.md "$S/usr/share/ather/branding/WALLPAPER-CREDITS.md"
 [ -f /work/branding/ather-logo.svg ] && cp -a /work/branding/ather-logo.svg "$S/usr/share/ather/branding/logo.svg"
 [ -f /work/branding/ather-icon.svg ] && cp -a /work/branding/ather-icon.svg "$S/usr/share/ather/branding/icon.svg"
 [ -f /work/branding/bootmenu.png ] && cp -a /work/branding/bootmenu.png "$S/usr/share/ather/branding/bootmenu.png"
@@ -91,7 +94,12 @@ df -h / /boot || true
 # glibc gives the month name, but every gettext catalogue lives under
 # /usr/share/locale, so deleting it left GNOME with English strings and nothing
 # to fall back to. The install root is 10 GB now, which pays for them.
-rm -rf /usr/share/{doc,man,info}/* 2>/dev/null || true
+find /usr/share/doc /usr/share/man /usr/share/info -mindepth 1 -maxdepth 1 ! -name ather -exec rm -rf {} + 2>/dev/null || true
+# and then put the attribution back regardless, so the file cannot be lost to the
+# purge by ordering again
+mkdir -p /usr/share/doc/ather
+[ -f /usr/share/ather/branding/WALLPAPER-CREDITS.md ] && cp -f /usr/share/ather/branding/WALLPAPER-CREDITS.md /usr/share/doc/ather/WALLPAPER-CREDITS.md
+echo "ATHER: credits in the image:"; ls -l /usr/share/doc/ather/ 2>&1
 
 # The theme, the font and the wallpaper, carried over from the Debian line as
 # they were. This has to happen before dracut runs: dracut copies the configured
@@ -215,7 +223,15 @@ dnf -y install unzip >/dev/null 2>&1 || true
 BMS=/usr/share/gnome-shell/extensions/blur-my-shell@aunetx
 if [ ! -d "$BMS" ] && command -v curl >/dev/null 2>&1; then
   if curl -fsSL --max-time 90 -o /tmp/bms.zip \
-      "https://github.com/aunetx/blur-my-shell/releases/latest/download/blur-my-shell@aunetx.shell-extension.zip"; then
+      "https://github.com/aunetx/blur-my-shell/releases/download/v81/blur-my-shell@aunetx.shell-extension.zip"; then
+    BMS_SHA=$(sha256sum /tmp/bms.zip | awk '{print $1}')
+    echo "ATHER: blur v81 sha256 $BMS_SHA"
+    if [ "$BMS_SHA" != "5a6d33791c03b43ec461d6b461ee39d84ee8d51c39074068edfd8c8cd8c45bde" ]; then
+      echo "ATHER: blur archive is not v81, refusing it" >&2
+      rm -f /tmp/bms.zip
+    fi
+  fi
+  if [ -f /tmp/bms.zip ]; then
     mkdir -p "$BMS"
     if command -v unzip >/dev/null 2>&1; then
       unzip -oq /tmp/bms.zip -d "$BMS" && echo "ATHER: blur extension fetched" || echo "ATHER: blur unzip failed"
