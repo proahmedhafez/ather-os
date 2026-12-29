@@ -90,15 +90,21 @@ def main():
         pass
     if not (os.path.exists(k) and os.path.exists(i)):
         got = []
-        for d in ("isolinux", "syslinux", "images/pxeboot"):
+        # livecd-creator names the live kernel vmlinuz0 and its initramfs
+        # initrd0.img, which is why the first three paths found nothing
+        for d, kname, iname in (("isolinux", "vmlinuz0", "initrd0.img"),
+                                ("isolinux", "vmlinuz", "initrd.img"),
+                                ("syslinux", "vmlinuz", "initrd.img"),
+                                ("images/pxeboot", "vmlinuz", "initrd.img")):
             r = subprocess.run(["xorriso", "-osirrox", "on", "-indev", ISO,
-                                "-extract", f"/{d}/vmlinuz", k,
-                                "-extract", f"/{d}/initrd.img", i],
+                                "-extract", f"/{d}/{kname}", k,
+                                "-extract", f"/{d}/{iname}", i],
                                capture_output=True, text=True)
             if r.returncode == 0 and os.path.exists(k) and os.path.exists(i):
-                got.append(d)
+                got.append(f"{d}/{kname}")
+                print(f"  kernel from /{d}/{kname}", flush=True)
                 break
-            print(f"  no kernel in /{d}: {r.stderr.strip().splitlines()[-1:] }", flush=True)
+            print(f"  no kernel at /{d}/{kname}", flush=True)
         if not got:
             print("  the image carries no kernel this script can find; listing it", flush=True)
             listing = subprocess.run(["xorriso", "-indev", ISO, "-find", "/", "-maxdepth", "2"],
