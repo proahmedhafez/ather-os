@@ -26,7 +26,7 @@ from gi.repository import Gdk, GLib, Gtk, WebKit  # noqa: E402
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ather_backend  # noqa: E402
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+HERE = os.path.dirname(os.path.realpath(__file__))  # the launcher is a symlink in /usr/bin
 UI = os.path.join(HERE, "ui", "index.html")
 
 WINDOW_WIDTH = 1060
@@ -109,8 +109,12 @@ class SettingsWindow(Gtk.ApplicationWindow):
 
         # The page is handed to the web view as content with the ui folder as
         # its base, so nothing depends on how a file: URL with a hash is read.
-        with open(UI, encoding="utf-8") as handle:
-            page = handle.read()
+        try:
+            with open(UI, encoding="utf-8") as handle:
+                page = handle.read()
+        except OSError as exc:
+            print(f"ATHER-SETTINGS: cannot read the page: {exc}", flush=True)
+            raise
         self.view.connect("load-changed", self._on_load)
         print("ATHER-SETTINGS: page handed to the web view", flush=True)
         self.view.load_html(page, "file://" + os.path.dirname(UI) + "/")
