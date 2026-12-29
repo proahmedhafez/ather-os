@@ -309,3 +309,32 @@ stage {
 /* ---- screenshield (the lock screen) ----------------------------------- */
 .screen-shield-background { background-color: #0a0a0c; }
 .unlock-dialog { background-color: transparent; }
+
+/* ---- the glass tile ------------------------------------------------------
+   Every app icon in the dock and the app grid sits in the same rounded tile: our
+   dock body colour, the same hairline at the top edge, the same radius as the pill,
+   and the app's own artwork inset inside it. That is what makes a foreign
+   full-colour icon read as content inside our shape instead of an object sitting
+   beside our marks. Our own marks are drawn inset in their 44 box already. */
+#dash .app-well-app .overview-icon,
+#dash .app-well-app .overview-icon > StIcon,
+.app-grid .app-well-app .overview-icon,
+.app-grid .app-well-app .overview-icon > StIcon,
+.app-folder-dialog .app-well-app .overview-icon {
+  background-color: rgb(25, 25, 28);
+  border-top: 1px solid rgba(255, 255, 255, 0.20);
+  border-left: 1px solid rgba(255, 255, 255, 0.05);
+  border-right: 1px solid rgba(255, 255, 255, 0.05);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+  border-radius: 14px;
+  padding: 5px;
+}
+
+#dash .app-well-app:hover .overview-icon,
+#dash .app-well-app:focus .overview-icon,
+.app-grid .app-well-app:hover .overview-icon,
+.app-grid .app-well-app:focus .overview-icon,
+.app-grid .app-well-app:selected .overview-icon {
+  background-color: rgb(34, 34, 38);
+  border-top-color: rgba(255, 255, 255, 0.30);
+}

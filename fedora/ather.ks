@@ -75,6 +75,7 @@ mkdir -p "$S/usr/share/doc/ather"
 [ -d /work/branding/theme/Ather ] && cp -a /work/branding/theme/Ather "$S/usr/share/themes/Ather"
 [ -d /work/branding/icons ] && cp -a /work/branding/icons "$S/usr/share/ather/branding/icons"
 [ -f /work/branding/extensions/blur-my-shell-v81.zip ] && cp -a /work/branding/extensions/blur-my-shell-v81.zip "$S/usr/share/ather/branding/blur-my-shell-v81.zip"
+[ -f /work/branding/icons-theme/ather-icon-theme-01.tar.gz ] && cp -a /work/branding/icons-theme/ather-icon-theme-01.tar.gz "$S/usr/share/ather/branding/ather-icon-theme-01.tar.gz"
 ls -l "$S/usr/share/themes/Ather/gnome-shell/gnome-shell.css" "$S/usr/share/themes/Ather/gtk-4.0/gtk.css" || true
 ls -l "$S/usr/share/plymouth/themes/ather/ather.script" "$S/usr/share/backgrounds/ather/wallpaper.png" || true
 %end
@@ -173,6 +174,35 @@ else
   echo "ATHER: the theme did not arrive" >&2
 fi
 
+# ---- our icon theme ------------------------------------------------------
+# The whole set from the approved sheet, installed as a real theme so every name
+# we do not draw falls back to Adwaita instead of disappearing.
+ICONZIP=/usr/share/ather/branding/ather-icon-theme-01.tar.gz
+if [ -f "$ICONZIP" ]; then
+  rm -rf /tmp/iconx && mkdir -p /tmp/iconx
+  tar -xzf "$ICONZIP" -C /tmp/iconx && echo "ATHER: icon theme unpacked"
+  if [ -d /tmp/iconx/Ather ]; then
+    rm -rf /usr/share/icons/Ather
+    cp -a /tmp/iconx/Ather /usr/share/icons/Ather
+    gtk-update-icon-cache -f -t /usr/share/icons/Ather >/dev/null 2>&1 && echo "ATHER: icon cache built"
+    echo "ATHER: icon theme files: $(find /usr/share/icons/Ather -type f | wc -l)"
+  fi
+  [ -f /tmp/iconx/dconf/00-ather-icons ] && install -D -m644 /tmp/iconx/dconf/00-ather-icons /etc/dconf/db/local.d/00-ather-icons
+  [ -f /tmp/iconx/dconf/user-profile ] && install -D -m644 /tmp/iconx/dconf/user-profile /etc/dconf/profile/user
+  # every icon name an application actually asks for, checked against our theme
+  MISS=0
+  for n in $(grep -h '^Icon=' /usr/share/applications/*.desktop 2>/dev/null | cut -d= -f2 | sort -u); do
+    [ -z "$n" ] && continue
+    case "$n" in /*) continue ;; esac
+    if ! find /usr/share/icons/Ather -name "$n.*" -o -name "$n-*.*" | grep -q .; then
+      echo "ATHER-ICON-MISSING $n"; MISS=$((MISS+1))
+    fi
+  done
+  echo "ATHER: icon names not in our theme: $MISS"
+else
+  echo "ATHER: no icon theme archive in the tree" >&2
+fi
+
 # our marks in place of Fedora's, and the rest inherited: a half icon set of our
 # own would look worse than stock icons beside our own
 if [ -d /usr/share/ather/branding/icons/on-black ]; then
@@ -195,7 +225,7 @@ mkdir -p /etc/dconf/db/local.d
 cat > /etc/dconf/db/local.d/10-ather-theme <<'DTH'
 [org/gnome/desktop/interface]
 gtk-theme='Ather'
-icon-theme='Adwaita'
+icon-theme='Ather'
 accent-color='slate'
 color-scheme='prefer-dark'
 clock-show-weekday=true
