@@ -77,7 +77,7 @@ jobs:
       # rebuilt whole with its own recorded mkisofs options
       # (xorriso -report_el_torito as_mkisofs) so those tables are written fresh.
       # Until that lands the ISO ships as built, which boots.
-      - name: Splash in the initramfs (off: the in-place swap broke the boot)
+      - name: Splash in the initramfs - off until the ISO is rebuilt whole
         if: ${{ false }}
         run: |
           echo "disabled"
