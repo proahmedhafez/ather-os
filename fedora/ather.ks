@@ -11,6 +11,11 @@
 # verify signatures. Worth fixing before anything ships.
 repo --name=fedora --baseurl=https://mirrors.kernel.org/fedora/releases/45/Everything/x86_64/os/
 
+# The install root is a loop image, and livecd-creator takes its size from this
+# line: the default was 3.9 GB, which held 1254 packages and then had 653 MB left,
+# and the initramfs needs more than that. 8 GB gives it room.
+part / --fstype=ext4 --size=8192
+
 lang ar_EG.UTF-8
 keyboard --vckeymap=ara --xlayouts='ara'
 timezone Africa/Cairo --utc
