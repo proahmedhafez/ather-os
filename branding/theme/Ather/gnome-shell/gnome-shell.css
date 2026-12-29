@@ -22,7 +22,10 @@ stage {
      so nothing else moves, and the marks get a soft shadow instead of a background
      so they stay readable over a bright patch of the image. */
   background-color: transparent;
-  box-shadow: none;
+  /* one hairline, and nothing else: the approved frame's row at y34 is (20,20,20)
+     across the full width, so the line is that value exactly rather than a white
+     alpha, which would be a different number over every part of the wallpaper. */
+  box-shadow: inset 0 -1px 0 0 #141414;
   border: none;
   color: #e9e9ee;
   font-weight: 500;
