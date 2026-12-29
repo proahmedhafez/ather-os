@@ -26,10 +26,13 @@ SERIAL = os.path.join(OUT, "serial.log")
 # every 60-second timeout in the session (the wallpaper, the portals, the
 # screensaver state) is the guest being starved by emulation. Use the
 # accelerator when the runner has one, and say which way it went.
-KVM = ["-enable-kvm", "-cpu", "host"] if os.path.exists("/dev/kvm") else []
+# -cpu takes one value only: passing max and host together makes qemu refuse to
+# start at all, which is how the run after the last one died with no frames.
+KVM = ["-enable-kvm"] if os.path.exists("/dev/kvm") else []
+CPU = ["-cpu", "host"] if KVM else ["-cpu", "max"]
 print(f"  acceleration: {'kvm' if KVM else 'none, /dev/kvm is absent'}", flush=True)
 
-BASE = ["-machine", "q35", "-cpu", "max", "-m", "8192", "-smp", "4",
+BASE = ["-machine", "q35"] + CPU + ["-m", "8192", "-smp", "4",
         "-display", "none", "-serial", f"file:{SERIAL}",
         "-qmp", f"unix:{QMP},server=on,wait=off", "-no-reboot"]
 VIDEO = ["-device", "VGA,edid=on,xres=1280,yres=800,vgamem_mb=64"]
