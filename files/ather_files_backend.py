@@ -180,6 +180,7 @@ def directory(path: str) -> dict[str, Any]:
                     "typeLabel": TYPE_WORDS[kind],
                     "size": size,
                     "sizeLabel": items_label(items) if is_dir else human_size(size),
+                    "sizeCell": "—" if is_dir else human_size(size),
                     "items": items,
                     "date": info.st_mtime,
                     "dateLabel": arabic_date(info.st_mtime),
@@ -193,7 +194,8 @@ def directory(path: str) -> dict[str, Any]:
     total_bytes = sum(e["size"] for e in entries)
     return {
         "path": target,
-        "label": os.path.basename(target.rstrip("/")) or "المنزل",
+        "label": "المنزل" if target.rstrip("/") == os.path.expanduser("~").rstrip("/")
+                 else (os.path.basename(target.rstrip("/")) or "/"),
         "crumbs": crumbs(target),
         "entries": entries,
         "total": len(entries),
@@ -203,6 +205,21 @@ def directory(path: str) -> dict[str, Any]:
     }
 
 
+PLACE_NAMES = {
+    "Downloads": "التنزيلات", "Documents": "المستندات", "Pictures": "الصور",
+    "Music": "الموسيقى", "Videos": "الفيديو", "Desktop": "سطح المكتب",
+}
+
+
+def crumb_name(walk: str, part: str) -> str:
+    home = os.path.expanduser("~").rstrip("/")
+    if walk.rstrip("/") == home:
+        return "المنزل"
+    if os.path.dirname(walk.rstrip("/")) == home and part in PLACE_NAMES:
+        return PLACE_NAMES[part]
+    return part
+
+
 def crumbs(path: str) -> list[dict[str, str]]:
     home = os.path.expanduser("~")
     parts = [p for p in path.split(os.sep) if p]
@@ -210,8 +227,7 @@ def crumbs(path: str) -> list[dict[str, str]]:
     walk = os.sep
     for part in parts:
         walk = os.path.join(walk, part)
-        label = "المنزل" if walk.rstrip("/") == home else part
-        out.append({"name": label, "path": walk})
+        out.append({"name": crumb_name(walk, part), "path": walk})
     if path.rstrip("/") == home:
         return [{"name": "المنزل", "path": home}]
     if path.startswith(home + os.sep):
@@ -220,7 +236,7 @@ def crumbs(path: str) -> list[dict[str, str]]:
         walk = home
         for part in rest:
             walk = os.path.join(walk, part)
-            head.append({"name": part, "path": walk})
+            head.append({"name": crumb_name(walk, part), "path": walk})
         return head
     return out
 

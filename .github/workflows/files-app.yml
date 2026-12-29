@@ -65,7 +65,7 @@ jobs:
             truncate -s 13421773 "$D/أرشيف الثيم.zip"
             truncate -s 9216    "$D/سجل التغييرات.md"
             truncate -s 2048    "$D/الترخيص.txt"
-            convert -size 1600x1000 xc:"#17181B" \
+            convert -size 1600x1000 gradient:"#17181B-#0B0B0D" \
               -fill "#0B0B0D" -draw "roundrectangle 64,120 216,360 16,16" \
               -fill "#171719" -draw "roundrectangle 248,120 400,360 16,16" \
               -fill "#212224" -draw "roundrectangle 432,120 584,360 16,16" \
@@ -74,7 +74,9 @@ jobs:
               -fill "#9EA0A4" -draw "roundrectangle 984,120 1136,360 16,16" \
               -fill "#C9CACE" -draw "roundrectangle 1168,120 1320,360 16,16" \
               -fill "#F5F6F8" -draw "roundrectangle 1352,120 1504,360 16,16" \
-              -attenuate 0.06 +noise Gaussian "$D/نموذج الألوان.png"
+              "$D/نموذج الألوان.png"
+            # pad up to 840 KiB with bytes after IEND: the picture is untouched
+            # and the tile reads the size the approved frame shows
             truncate -s 860160 "$D/نموذج الألوان.png"
             ls -l "$D"
 
@@ -93,7 +95,7 @@ jobs:
                   --opaque --capture /work/out/$name.png --settle 5000 >/tmp/app-$name.log 2>&1 &
               pid=$!
               sleep 7
-              import -window root /tmp/root-$name.png 2>/dev/null || true
+              import -display :99 -window root -depth 8 /tmp/root-$name.png 2>/dev/null || true
               if [ -s /tmp/root-$name.png ]; then cp /tmp/root-$name.png /work/out/screen-$name.png; fi
               wait $pid || true
               echo "---- $name"; tail -14 /tmp/app-$name.log

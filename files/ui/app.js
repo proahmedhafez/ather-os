@@ -120,7 +120,7 @@ function listView() {
     row.dataset.i = i;
     row.innerHTML = `<div class="lname">${ico(TYPE_ICON[e.kind] || 'document', 19, 1.55)}`
       + `<span>${esc(e.name)}</span></div>`
-      + `<div class="c-size">${esc(e.sizeLabel || '')}</div>`
+      + `<div class="c-size">${esc(e.sizeCell || e.sizeLabel || '')}</div>`
       + `<div class="c-date">${esc(e.dateLabel || '')}</div>`
       + `<div class="c-kind">${esc(e.typeLabel || '')}</div>`;
     wireItem(row, e, i);
