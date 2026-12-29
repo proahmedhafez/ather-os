@@ -2,9 +2,11 @@
    invents a value. Opened with ?demo it draws the mockup's own values instead,
    which is how the approved frames are compared with the built app. */
 
-const PARAMS = new URLSearchParams(location.search);
-const DEMO = PARAMS.has('demo');
-const OPAQUE = PARAMS.has('opaque');
+/* The page is opened from file://, where a ?query is part of the file name and
+   the file is then not found: flags live in the hash instead. */
+const HASH = location.hash.replace(/^#/, '').split(',').filter(Boolean);
+const DEMO = HASH.includes('demo');
+const OPAQUE = HASH.includes('opaque');
 const AR = {0:'٠',1:'١',2:'٢',3:'٣',4:'٤',5:'٥',6:'٦',7:'٧',8:'٨',9:'٩'};
 const ar = v => String(v).replace(/[0-9]/g, d => AR[d]);
 
@@ -451,8 +453,8 @@ function start() {
   document.getElementById('btn-search').onclick = () => query.focus();
   document.addEventListener('keydown', event => { if (event.key === 'Escape') window.close(); });
 
-  const hash = location.hash.replace('#s', '');
-  const index = Number.isFinite(+hash) && hash !== '' ? Math.min(SECTIONS.length - 1, Math.max(0, +hash)) : 0;
+  const section = HASH.find(token => /^s\d+$/.test(token));
+  const index = section ? Math.min(SECTIONS.length - 1, +section.slice(1)) : 0;
   show(index);
 
   const wall = document.getElementById('wall');
