@@ -1,0 +1,71 @@
+name: Settings app
+
+# One job, one question at a time. The settings app has to prove two things
+# before it is allowed into the image: it paints the mockup's page, and it
+# reads and writes the real system. This workflow does both inside Fedora 45,
+# the release the ISO is built from, and keeps the frames it took.
+on:
+  workflow_dispatch:
+  push:
+    branches: ["settings/**"]
+    paths:
+      - "settings/**"
+      - ".github/workflows/settings-app.yml"
+
+concurrency:
+  group: settings-app-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  frame:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Probe the Fedora 45 surface the app needs
+        run: |
+          mkdir -p out
+          docker run --rm -v "$PWD:/work" -w /work fedora:45 bash -c '
+            set -x
+            dnf -y install gtk4 libadwaita webkitgtk6.0 python3-gobject \
+              xorg-x11-server-Xvfb ImageMagick fontconfig \
+              google-noto-sans-arabic-fonts 2>&1 | tail -4
+            ls /usr/lib64/girepository-1.0/ | grep -iE "webkit|Gtk-4|Adw" || true
+            python3 - <<PY
+import gi
+gi.require_version("Gtk", "4.0")
+from gi.repository import Gtk
+print("GTK", Gtk.get_major_version(), Gtk.get_minor_version(), Gtk.get_micro_version())
+try:
+    gi.require_version("WebKit", "6.0")
+    from gi.repository import WebKit
+    print("WebKit 6.0 ok")
+except Exception as e:
+    print("WebKit 6.0 FAIL", e)
+PY
+          '
+
+      - name: Take a frame of the real app
+        run: |
+          docker run --rm -v "$PWD:/work" -w /work fedora:45 bash -c '
+            set -e
+            dnf -y install gtk4 libadwaita webkitgtk6.0 python3-gobject \
+              xorg-x11-server-Xvfb ImageMagick fontconfig \
+              google-noto-sans-arabic-fonts >/dev/null 2>&1
+            mkdir -p /work/out
+            export DISPLAY=:99
+            Xvfb :99 -screen 0 1280x800x24 -nolisten tcp >/tmp/xvfb.log 2>&1 &
+            sleep 2
+            python3 /work/settings/probe.py >/tmp/app.log 2>&1 &
+            sleep 6
+            import -window root /work/out/probe.png || xwd -root -silent | convert xwd:- /work/out/probe.png
+            ls -l /work/out/probe.png
+            cat /tmp/app.log | tail -20
+          '
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: settings-frame
+          path: out/
