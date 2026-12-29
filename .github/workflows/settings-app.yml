@@ -43,8 +43,8 @@ jobs:
           docker run --rm -v "$PWD:/work" -w /work fedora:45 bash -c '
             set -e
             dnf -y install gtk4 libadwaita webkitgtk6.0 python3-gobject \
-              xorg-x11-server-Xvfb ImageMagick dbus-daemon fontconfig \
-              google-noto-sans-arabic-fonts NetworkManager >/dev/null
+              xorg-x11-server-Xvfb xorg-x11-apps xorg-x11-utils ImageMagick dbus-daemon \
+              fontconfig google-noto-sans-arabic-fonts NetworkManager >/dev/null
             rpm -i --nodeps --nosignature --nodigest /work/out/*.rpm
             install -d /usr/share/fonts/ather /usr/share/backgrounds/ather
             cp /work/branding/fonts/*.ttf /usr/share/fonts/ather/ 2>/dev/null || true
@@ -52,18 +52,31 @@ jobs:
             cp /work/settings/ui/assets/bg.png /usr/share/backgrounds/ather/wallpaper.png
             [ -s /etc/machine-id ] || echo 0123456789abcdef0123456789abcdef > /etc/machine-id
             export DISPLAY=:99 GDK_BACKEND=x11 GSK_RENDERER=cairo LIBGL_ALWAYS_SOFTWARE=1 \
-                   WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1
+                   WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 WEBKIT_DISABLE_COMPOSITING_MODE=1
             Xvfb :99 -screen 0 1280x800x24 -nolisten tcp >/tmp/xvfb.log 2>&1 &
             sleep 3
             mkdir -p /work/out
-            for shot in "demo 0 app-net-demo" "demo 5 app-appearance-demo" "live 0 app-net-live" "live 5 app-appearance-live"; do
-              set -- $shot
-              if [ "$1" = demo ]; then flag=--demo; else flag=; fi
-              timeout 90 dbus-run-session -- ather-settings $flag --section "$2" \
-                  --capture "/work/out/$3.png" --settle 1500 || echo "ATHER-SETTINGS: $3 exited $?"
-              echo "ATHER-SETTINGS: after $3: $(ls -l /work/out/$3.png 2>/dev/null || echo no-file)"
-            done
-            import -window root /work/out/screen.png 2>/dev/null || true
+            shot() {
+              name=$1; flag=$2; section=$3
+              timeout 60 dbus-run-session -- ather-settings $flag --section $section \
+                  --capture /work/out/$name.png --settle 2000 >/tmp/app-$name.log 2>&1 &
+              pid=$!
+              sleep 5
+              xwd -root -silent -out /tmp/root-$name.xwd 2>/dev/null && \
+                convert /tmp/root-$name.xwd /work/out/screen-$name.png 2>/dev/null || true
+              wid=$(xwininfo -root -tree 2>/dev/null | grep -E "^ +0x[0-9a-f]+ " | head -1 | awk "{print \$1}")
+              if [ -n "$wid" ]; then
+                xwd -id "$wid" -silent -out /tmp/win-$name.xwd 2>/dev/null && \
+                  convert /tmp/win-$name.xwd /work/out/window-$name.png 2>/dev/null || true
+              fi
+              wait $pid || true
+              echo "ATHER-SETTINGS: $name -> $(ls -l /work/out/*$name.png 2>/dev/null | wc -l) files"
+              cat /tmp/app-$name.log | grep -E "ATHER-SETTINGS" || true
+            }
+            shot app-net-demo --demo 0
+            shot app-appearance-demo --demo 5
+            shot app-net-live "" 0
+            shot app-appearance-live "" 5
             ls -l /work/out
           '
 
