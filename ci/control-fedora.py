@@ -195,7 +195,10 @@ def main():
     # No key is sent. Pressing Enter on the isolinux menu landed in its
     # Troubleshooting submenu and stayed there for seven minutes; the image has
     # its own timeout and boots the default entry by itself.
-    for at in (20, 45, 90, 150, 210, 270, 330, 420, 480, 540, 600):
+    # this image takes ten minutes to reach switch-root in this lab, so the
+    # window is long: a desktop that appears at minute twelve is still an answer
+    for at in (20, 45, 90, 150, 210, 270, 330, 420, 480, 540, 600, 660, 720,
+               780, 840, 900):
         while time.time() - t0 < at:
             if proc.poll() is not None:
                 print(f"  guest exited before {at}s", flush=True)
