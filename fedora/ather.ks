@@ -56,8 +56,12 @@ df -h / /boot || true
 # the whole firmware set does not fit in what is left after 1254 packages. This
 # one carries what a local CD boot needs and nothing it does not: no network
 # modules, no resume.
-dracut --force --no-hostonly --omit "resume network" \
-       --add "dmsquash-live pollcdrom" \
+# 99-liveos.conf, written by livecd-creator, adds livenet, and livenet needs the
+# network module, so network cannot be omitted. What goes is resume, and the
+# package documentation, which frees the room the initramfs needs.
+rm -rf /usr/share/{doc,man,info,locale}/* 2>/dev/null || true
+dracut --force --no-hostonly --omit "resume" \
+       --add "dmsquash-live livenet pollcdrom" \
        "/boot/initramfs-${KV}.img" "$KV"
 ls -l "/boot/initramfs-${KV}.img" /boot/vmlinuz-* || true
 
