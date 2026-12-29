@@ -63,10 +63,10 @@ jobs:
           # to exist first
           mkdir -p ci-out/fedora
           python3 ci/control-fedora.py "$(ls out/*.iso | head -1)" ci-out/fedora 2>&1 | tee ci-out/fedora.log
-          # two paths, both required: the menu pass photographs the image's own
-          # boot menu, the kernel pass photographs the session behind it
-          test -n "$(ls ci-out/fedora/menu/*.png 2>/dev/null)" || { echo "::error::the menu pass produced no frames"; exit 1; }
-          test -n "$(ls ci-out/fedora/shots/*.png 2>/dev/null)" || { echo "::error::the session pass produced no frames"; exit 1; }
+          # one path now: the image booted the way a person boots it. The
+          # direct-kernel path went, because it photographed firmware and
+          # reported frames.
+          test -n "$(ls ci-out/fedora/menu/*.png 2>/dev/null)" || { echo "::error::the boot produced no frames"; exit 1; }
 
       - name: Upload the frames
         if: always()
@@ -74,7 +74,6 @@ jobs:
         with:
           name: fedora-frames
           path: |
-            ci-out/fedora/shots/*.png
             ci-out/fedora/menu/*.png
             ci-out/fedora.log
             ci-out/fedora/serial.log

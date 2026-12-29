@@ -168,102 +168,24 @@ def menu_pass(iso):
 
 def main():
     t0 = time.time()
+    # One path only: boot the image the way a person does. The direct-kernel
+    # path is gone. It photographed SeaBIOS and iPXE while reporting frames,
+    # and the ISO path already proves everything it was there to prove.
     menu_shots = menu_pass(ISO)
-    print(f"menu pass frames: {len(menu_shots)}", flush=True)
-    if os.path.exists(QMP):
-        os.unlink(QMP)
-    open(SERIAL, "w").close()
-    # Boot the image's own kernel, the way the Debian lab does, instead of
-    # sitting on its boot menu: livecd-creator writes an isolinux menu with no
-    # timeout, so the machine waits there forever unless a key is pressed, and a
-    # keypress lands wherever the selection happens to be.
-    kdir = os.path.join(OUT, "kernel")
-    os.makedirs(kdir, exist_ok=True)
-    k, i = os.path.join(kdir, "vmlinuz"), os.path.join(kdir, "initrd.img")
-    label = ""
-    for cand in ("/isolinux/vmlinuz", "/isolinux/initrd.img"):
-        pass
-    if not (os.path.exists(k) and os.path.exists(i)):
-        got = []
-        # livecd-creator names the live kernel vmlinuz0 and its initramfs
-        # initrd0.img, which is why the first three paths found nothing
-        for d, kname, iname in (("isolinux", "vmlinuz0", "initrd0.img"),
-                                ("isolinux", "vmlinuz", "initrd.img"),
-                                ("syslinux", "vmlinuz", "initrd.img"),
-                                ("images/pxeboot", "vmlinuz", "initrd.img")):
-            # separately, so a missing initramfs does not make the kernel look
-            # missing too: that is exactly what it did last run
-            rk = subprocess.run(["xorriso", "-osirrox", "on", "-indev", ISO,
-                                 "-extract", f"/{d}/{kname}", k],
-                                capture_output=True, text=True)
-            ri = subprocess.run(["xorriso", "-osirrox", "on", "-indev", ISO,
-                                 "-extract", f"/{d}/{iname}", i],
-                                capture_output=True, text=True)
-            r = rk if rk.returncode else ri
-            if r.returncode == 0 and os.path.exists(k) and os.path.exists(i):
-                got.append(f"{d}/{kname}")
-                print(f"  kernel from /{d}/{kname}", flush=True)
-                break
-            print(f"  no kernel at /{d}/{kname}", flush=True)
-        if not got:
-            print("  the image carries no kernel this script can find; listing it", flush=True)
-            listing = subprocess.run(["xorriso", "-indev", ISO, "-find", "/", "-maxdepth", "2"],
-                                     capture_output=True, text=True)
-            print(listing.stdout[:4000], flush=True)
-            return 1
-    probe = subprocess.run(["xorriso", "-indev", ISO, "-pvd_info"],
-                           capture_output=True, text=True)
-    for line in probe.stdout.splitlines():
-        if line.lower().startswith("volume id"):
-            label = line.split(":", 1)[1].strip()
-    print(f"  volume id: {label}", flush=True)
-    own = image_cmdline(ISO)
-    if own:
-        print(f"  image cmdline: {own}", flush=True)
-        tokens = [t for t in own.split() if not t.startswith("initrd=")]
-        append = " ".join(tokens) + " console=ttyS0"
-    else:
-        append = (f"root=live:CDLABEL={label} rd.live.image rd.live.overlay.overlayfs=1 "
-                  f"quiet console=tty0 console=ttyS0")
-    print(f"  kernel pass cmdline: {append}", flush=True)
-    proc = subprocess.Popen(["qemu-system-x86_64"] + BASE + VIDEO
-                            + ["-kernel", k, "-initrd", i, "-append", append,
-                               "-cdrom", ISO],
-                            stdout=open(os.path.join(OUT, "qemu.log"), "w"),
-                            stderr=subprocess.STDOUT)
-    time.sleep(3)
-    if proc.poll() is not None:
-        print("qemu would not start", flush=True)
-        return 1
-    q = Qmp(QMP)
-    # No key is sent. Pressing Enter on the isolinux menu landed in its
-    # Troubleshooting submenu and stayed there for seven minutes; the image has
-    # its own timeout and boots the default entry by itself.
-    # this image takes ten minutes to reach switch-root in this lab, so the
-    # window is long: a desktop that appears at minute twelve is still an answer
-    for at in (20, 45, 90, 150, 210, 270, 300):
-        while time.time() - t0 < at:
-            if proc.poll() is not None:
-                print(f"  guest exited before {at}s", flush=True)
-                break
-            time.sleep(1)
-        if proc.poll() is not None:
-            break
-        q.shot(f"fedora-{at:03d}.png")
-        print(f"  shot at {at}s", flush=True)
-    if proc.poll() is None:
-        proc.kill()
+    print(f"frames: {len(menu_shots)}", flush=True)
     try:
         from PIL import Image
     except ImportError:
         print("no PIL on the runner", flush=True)
         return 0
-    print(f"\nmenu frames: {menu_shots}", flush=True)
-    text = open(SERIAL, errors="replace").read() if os.path.exists(SERIAL) else ""
+    text = open(os.path.join(OUT, "menu", "serial.log"), errors="replace").read() \
+        if os.path.exists(os.path.join(OUT, "menu", "serial.log")) else ""
     print(f"serial lines: {len(text.splitlines())}", flush=True)
     print("\nframe                                   size        colours  largest", flush=True)
-    for name in sorted(os.listdir(SHOTS)):
-        path = os.path.join(SHOTS, name)
+    for name in sorted(os.listdir(os.path.join(OUT, "menu"))):
+        if not name.endswith(".png"):
+            continue
+        path = os.path.join(OUT, "menu", name)
         try:
             im = Image.open(path).convert("RGB")
             cols = im.getcolors(1_000_000) or []

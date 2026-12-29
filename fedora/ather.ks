@@ -80,4 +80,53 @@ AutomaticLogin=ahmed
 TimedLoginEnable=False
 CONF
 systemctl enable gdm
+
+# The session draws a bar and a blue dither and nothing else. A frame cannot say
+# why, so the image says it itself: this runs after the session is up and writes
+# to the serial console the lab already records.
+cat > /usr/local/bin/ather-diag <<'DIAG'
+#!/bin/bash
+exec >/dev/ttyS0 2>&1
+echo "=== ather diag start ==="
+echo "--- kernel"; uname -r
+echo "--- graphics modules"
+lsmod | grep -iE 'drm|virtio|qxl|bochs|vesa|simpledrm' || echo "none loaded"
+echo "--- drm connectors"
+for f in /sys/class/drm/*/status; do echo "$f: $(cat "$f" 2>/dev/null)"; done
+echo "--- framebuffer geometry"
+for f in /sys/class/graphics/fb0/virtual_size /sys/class/graphics/fb0/stride \
+         /sys/class/graphics/fb0/bits_per_pixel; do
+  echo "$f = $(cat "$f" 2>/dev/null)"
+done
+echo "--- kernel says"
+dmesg | grep -iE 'drm|fb0|simpledrm|vesa|Console: switching' | tail -25
+echo "--- sessions"
+loginctl list-sessions --no-pager
+for s in $(loginctl list-sessions --no-pager --no-legend | awk '{print $1}'); do
+  echo "session $s: $(loginctl show-session "$s" -p Type -p Class -p Name -p State -p Active | tr '\n' ' ')"
+done
+echo "--- gdm"
+systemctl is-active gdm
+journalctl -b -u gdm --no-pager | tail -25
+echo "--- shell"
+pgrep -a gnome-shell || echo "no gnome-shell process"
+echo "--- failed units"
+systemctl --failed --no-pager
+echo "--- warnings this boot"
+journalctl -b -p warning --no-pager | tail -60
+echo "=== ather diag end ==="
+DIAG
+chmod 755 /usr/local/bin/ather-diag
+cat > /etc/systemd/system/ather-diag.service <<'UNIT'
+[Unit]
+Description=Ather diagnostics on the serial console
+After=multi-user.target
+[Service]
+Type=oneshot
+ExecStartPre=/bin/sleep 240
+ExecStart=/usr/local/bin/ather-diag
+[Install]
+WantedBy=multi-user.target
+UNIT
+systemctl enable ather-diag.service
 %end
