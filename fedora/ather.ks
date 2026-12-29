@@ -267,7 +267,7 @@ custom-background-color=true
 background-color='rgba(16,16,20,0.66)'
 transparency-mode='FIXED'
 running-indicator-style='DOTS'
-show-apps-at-top=true
+show-apps-at-top=false
 show-trash=false
 show-mounts=false
 click-action='minimize-or-previews'
@@ -370,6 +370,13 @@ if [ -d "$WIDSRC" ]; then
   cp -a "$WIDSRC"/. "$WID"/
   chmod -R a+rX "$WID"
   echo "ATHER: widgets installed: $(ls "$WID" | tr '\n' ' ')"
+  # the bar and dock timings are gsettings keys, so the schema has to be compiled
+  # into the system schemas or getSettings() finds nothing at all
+  if [ -d "$WID/schemas" ]; then
+    glib-compile-schemas "$WID/schemas" && echo "ATHER: widget schemas compiled" || echo "ATHER: widget schema compile failed"
+    cp -f "$WID/schemas/org.gnome.shell.extensions.ather.shell.gschema.xml" /usr/share/glib-2.0/schemas/ 2>/dev/null || true
+    glib-compile-schemas /usr/share/glib-2.0/schemas && echo "ATHER: system schemas recompiled with ours" || echo "ATHER: system schema compile failed"
+  fi
   sed -i "s/^enabled-extensions=.*/enabled-extensions=['user-theme@gnome-shell-extensions.gcampax.github.com', 'dash-to-dock@micxgx.gmail.com', 'blur-my-shell@aunetx', 'ather-widgets@ather.os']/" /etc/dconf/db/local.d/10-ather-theme
   dconf update || true
   echo "ATHER: enabled extensions now $(grep '^enabled-extensions' /etc/dconf/db/local.d/10-ather-theme)"
@@ -508,6 +515,10 @@ gsettings get org.gnome.shell.extensions.dash-to-dock dock-position 2>&1
 gsettings get org.gnome.shell.extensions.dash-to-dock autohide 2>&1
 gsettings get org.gnome.shell.extensions.dash-to-dock intellihide 2>&1
 ls /usr/share/gnome-shell/extensions 2>&1
+echo "--- ather shell keys"
+for k in autohide reveal-hold hide-delay; do
+  echo "$k = $(gsettings get org.gnome.shell.extensions.ather.shell "$k" 2>&1)"
+done
 echo "--- dash-to-dock in detail"
 echo "shell version: $(gnome-shell --version 2>&1)"
 echo "dock metadata: $(tr -d ' \n' < /usr/share/gnome-shell/extensions/dash-to-dock@micxgx.gmail.com/metadata.json 2>&1 | head -c 400)"

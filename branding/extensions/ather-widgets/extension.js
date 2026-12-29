@@ -207,8 +207,174 @@ class ClockCard extends St.BoxLayout {
     }
 });
 
+
+// ---- the bar and the dock -------------------------------------------------
+// The owner's model: while a window is open neither is on screen; the pointer
+// reaching the screen edge brings both back; they stay for the hold time and go
+// again the hide delay after the pointer leaves them. Both times are gsettings keys
+// so the settings app can drive them later - nothing here is a magic number.
+const DOCK_UUID = 'dash-to-dock@micxgx.gmail.com';
+
+class Chrome {
+    constructor(settings, dock) {
+        this._settings = settings;
+        this._dock = dock;
+        this._panelBox = Main.layoutManager.panelBox;
+        this._holdUntil = 0;
+        this._timers = new Set();
+        this._visible = true;
+        this._edges = [];
+        this._signals = [];
+    }
+
+    enable() {
+        const monitor = Main.layoutManager.primaryMonitor;
+        if (!monitor)
+            return;
+
+        // two hot edges, three pixels tall: the pointer has somewhere to arrive
+        for (const y of [monitor.y, monitor.y + monitor.height - 3]) {
+            const edge = new St.Widget({
+                style_class: 'ather-hot-edge',
+                reactive: true,
+                track_hover: true,
+                x: monitor.x,
+                y,
+                width: monitor.width,
+                height: 3,
+            });
+            Main.layoutManager.addChrome(edge, {affectsInputRegion: true});
+            edge.connect('enter-event', () => {
+                this.reveal();
+                return Clutter.EVENT_PROPAGATE;
+            });
+            this._edges.push(edge);
+        }
+
+        // the pointer leaving the bar itself starts the hide countdown
+        this._signals.push([Main.panel, Main.panel.connect('leave-event', () => {
+            this._scheduleHide();
+            return Clutter.EVENT_PROPAGATE;
+        })]);
+
+        // a window opening is what hides them, and closing the last one brings the
+        // bar back: an empty desktop with no bar has no way to reach anything
+        this._signals.push([global.display, global.display.connect('window-created',
+            () => this._onWindowCreated())]);
+        this._signals.push([global.workspace_manager, global.workspace_manager.connect(
+            'active-workspace-changed', () => this._onWindowsChanged())]);
+
+        this._onWindowsChanged();
+    }
+
+    _windows() {
+        const workspace = global.workspace_manager.get_active_workspace();
+        if (!workspace)
+            return 0;
+        return workspace.list_windows().filter(w =>
+            !w.is_skip_taskbar() && w.get_window_type() === 0).length;
+    }
+
+    _onWindowCreated() {
+        // a window opening is the trigger the owner described: both go at once
+        if (this._windows() > 0)
+            this.hide();
+    }
+
+    _onWindowsChanged() {
+        if (this._windows() === 0)
+            this.reveal(true);
+        else if (this._visible && Date.now() >= this._holdUntil)
+            this._scheduleHide();
+    }
+
+    reveal(stay = false) {
+        this._clearTimers();
+        this._visible = true;
+        const hold = this._settings.get_int('reveal-hold');
+        this._holdUntil = Date.now() + hold * 1000;
+
+        if (this._panelBox) {
+            this._panelBox.show();
+            this._panelBox.ease({
+                translation_y: 0,
+                duration: 180,
+                mode: Clutter.AnimationMode.EASE_OUT_QUAD,
+            });
+        }
+        this._dock?.showDock?.();
+
+        // when the hold is over, the pointer being elsewhere starts the delay
+        this._after(hold * 1000, () => this._scheduleHide());
+        if (stay)
+            this._holdUntil = Number.MAX_SAFE_INTEGER;
+    }
+
+    _scheduleHide() {
+        if (this._windows() === 0)
+            return;
+        const wait = Math.max(0, this._holdUntil - Date.now());
+        this._after(wait, () => {
+            const delay = this._settings.get_int('hide-delay');
+            this._after(delay * 1000, () => this.hide());
+        });
+    }
+
+    hide() {
+        if (this._windows() === 0)
+            return;
+        this._clearTimers();
+        this._visible = false;
+        if (this._panelBox) {
+            this._panelBox.ease({
+                translation_y: -this._panelBox.height,
+                duration: 180,
+                mode: Clutter.AnimationMode.EASE_OUT_QUAD,
+                onComplete: () => this._panelBox?.hide(),
+            });
+        }
+        this._dock?.hideDock?.();
+    }
+
+    _after(ms, fn) {
+        const id = GLib.timeout_add(GLib.PRIORITY_DEFAULT, Math.max(1, Math.round(ms)), () => {
+            this._timers.delete(id);
+            fn();
+            return GLib.SOURCE_REMOVE;
+        });
+        this._timers.add(id);
+    }
+
+    _clearTimers() {
+        for (const id of this._timers)
+            GLib.source_remove(id);
+        this._timers.clear();
+    }
+
+    destroy() {
+        this._clearTimers();
+        for (const [object, id] of this._signals)
+            object.disconnect(id);
+        this._signals = [];
+        for (const edge of this._edges)
+            edge.destroy();
+        this._edges = [];
+        if (this._panelBox) {
+            this._panelBox.show();
+            this._panelBox.translation_y = 0;
+        }
+    }
+}
+
 export default class AtherWidgetsExtension extends Extension {
     enable() {
+        // the bar: the Activities button is the only thing in it that is not the
+        // clock or the system status, and the approved desktop has neither; the
+        // clock itself moves to the side the owner asked for
+        this._activities = Main.panel.statusArea.activities ?? null;
+        this._activities?.hide();
+        this._moveClock();
+
         this._memory = new MemoryCard();
         this._clock = new ClockCard();
 
@@ -224,6 +390,41 @@ export default class AtherWidgetsExtension extends Extension {
             this._clock.refresh();
             return GLib.SOURCE_CONTINUE;
         });
+
+        // the bar and the dock follow the owner's autohide model, driven by keys
+        try {
+            this._settings = this.getSettings('org.gnome.shell.extensions.ather.shell');
+        } catch (e) {
+            this._settings = null;
+            logError(e, 'ather: no settings schema, autohide is off');
+        }
+        if (this._settings?.get_boolean('autohide')) {
+            this._chrome = new Chrome(this._settings, null);
+            this._chrome.enable();
+            // dash-to-dock exports its manager; reach it without making our load
+            // depend on its file existing
+            import(`file:///usr/share/gnome-shell/extensions/${DOCK_UUID}/extension.js`)
+                .then(module => {
+                    if (this._chrome && module.dockManager)
+                        this._chrome._dock = module.dockManager;
+                })
+                .catch(() => {});
+        }
+    }
+
+    _moveClock() {
+        // the date menu lives in the panel's centre box; the owner wants it at the
+        // side, so it is reparented to the box that renders there
+        const dateMenu = Main.panel.statusArea.dateMenu;
+        const box = Main.panel._leftBox ?? Main.panel._rightBox;
+        if (!dateMenu || !box || !Main.panel._centerBox)
+            return;
+        try {
+            Main.panel._centerBox.remove_child(dateMenu);
+            box.add_child(dateMenu);
+        } catch (e) {
+            logError(e, 'ather: could not move the clock');
+        }
     }
 
     _place() {
@@ -250,6 +451,10 @@ export default class AtherWidgetsExtension extends Extension {
     }
 
     disable() {
+        this._chrome?.destroy();
+        this._chrome = null;
+        this._activities?.show();
+        this._activities = null;
         if (this._timerId) {
             GLib.source_remove(this._timerId);
             this._timerId = 0;

@@ -208,17 +208,16 @@ stage {
   margin: 6px 4px;
 }
 
-/* The mockup puts the app-grid button at the right end, after a vertical hairline:
-   six icons, a rule, then the grid. The shell builds the dash as [icons][grid], so
-   the button is already last in the container, and dash-to-dock's show-apps-at-top
-   keeps it at the start of the dock, which is the right end in an RTL session. The
-   rule is the button's own left border, which puts it exactly where the mockup has
-   it without touching the shell's layout. */
+/* The app-grid button sits at the left end of the dock, with the hairline on its
+   right, on the side of the icons: six icons, then the rule, then the grid at the
+   far left. That is the owner's call on the running desktop, and it overrides the
+   mockup's arrangement, which had the button at the right. The rule is the button's
+   own border, so the shell's layout is untouched and only the paint is ours. */
 #dash .show-apps,
 #dashtodockContainer .show-apps {
-  border-left: 1px solid rgba(255, 255, 255, 0.18);
-  margin-left: 6px;
-  padding-left: 10px;
+  border-right: 1px solid rgba(255, 255, 255, 0.18);
+  margin-right: 6px;
+  padding-right: 10px;
 }
 
 /* ... and the grid button carries no filled tile of its own: in the mockup it is a
