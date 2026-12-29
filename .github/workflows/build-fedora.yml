@@ -46,6 +46,24 @@ jobs:
           docker run --privileged --rm -v "$PWD:/work" -w /work fedora:45 \
             bash -c 'dnf -y install xorriso >/dev/null && bash /work/fedora/check-iso.sh'
 
+      # The splash question has been answered by guessing twice. This asks the ISO
+      # itself: pull the initrd out of the finished image and say what plymouth
+      # would find in it, before anything boots.
+      - name: What the ISO's own initramfs carries for plymouth
+        run: |
+          docker run --privileged --rm -v "$PWD:/work" -w /work fedora:45 bash -c '
+            set -x
+            dnf -y install xorriso dracut >/dev/null
+            ISO=$(ls /work/out/*.iso | head -1)
+            xorriso -osirrox on -indev "$ISO" -extract /isolinux/initrd0.img /tmp/initrd0.img 2>/dev/null ||
+            xorriso -osirrox on -indev "$ISO" -extract /images/pxeboot/initrd.img /tmp/initrd0.img 2>/dev/null ||
+            ls -l /tmp/initrd0.img
+            echo "ATHER-ISO: theme files in the ISO initramfs: $(lsinitrd /tmp/initrd0.img 2>/dev/null | grep -c "plymouth/themes/ather")"
+            echo "ATHER-ISO: plymouthd.conf in the ISO initramfs:"
+            lsinitrd /tmp/initrd0.img 2>/dev/null | grep -E "plymouthd.conf|script.so|plymouth/themes" | head -10
+            lsinitrd /tmp/initrd0.img -f /etc/plymouth/plymouthd.conf 2>/dev/null | head -6 || true
+          '
+
       - name: Upload the ISO
         uses: actions/upload-artifact@v4
         with:
