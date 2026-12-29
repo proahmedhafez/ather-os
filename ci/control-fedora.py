@@ -1,0 +1,127 @@
+#!/usr/bin/env python3
+"""Does Fedora's GNOME paint in this lab?
+
+The question he asked: if Fedora works here and ours does not, the problem is in
+our base; if Fedora paints nothing either, the lab is the variable. Same QEMU
+machine, same display device, same capture path as the Ather lab. One variable
+changed: the distribution.
+
+Fedora's live ISO carries its own bootloader, so this boots the ISO the way a
+person would, presses Enter on the menu, and photographs it at fixed intervals.
+"""
+import json
+import os
+import socket
+import subprocess
+import sys
+import time
+
+ISO = os.path.abspath(sys.argv[1])
+OUT = os.path.abspath(sys.argv[2] if len(sys.argv) > 2 else "ci-out/fedora")
+SHOTS = os.path.join(OUT, "shots")
+os.makedirs(SHOTS, exist_ok=True)
+QMP = os.path.join(OUT, "qmp.sock")
+SERIAL = os.path.join(OUT, "serial.log")
+
+BASE = ["-machine", "q35", "-cpu", "max", "-m", "8192", "-smp", "4",
+        "-display", "none", "-serial", f"file:{SERIAL}",
+        "-qmp", f"unix:{QMP},server=on,wait=off", "-no-reboot"]
+VIDEO = ["-device", "VGA,edid=on,xres=1280,yres=800,vgamem_mb=64"]
+
+
+class Qmp:
+    def __init__(self, path, wait=90):
+        end = time.time() + wait
+        while time.time() < end:
+            try:
+                s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+                s.connect(path)
+                break
+            except OSError:
+                time.sleep(0.5)
+        else:
+            raise RuntimeError("qmp never appeared")
+        self.f = s.makefile("rw", encoding="utf-8")
+        self.f.readline()
+        self.cmd({"execute": "qmp_capabilities"})
+
+    def cmd(self, obj):
+        self.f.write(json.dumps(obj) + "\n")
+        self.f.flush()
+        while True:
+            line = self.f.readline()
+            if not line:
+                return None
+            msg = json.loads(line)
+            if "return" in msg or "error" in msg:
+                return msg
+
+    def shot(self, name):
+        path = os.path.join(SHOTS, name)
+        try:
+            self.cmd({"execute": "screendump",
+                      "arguments": {"filename": path, "format": "png"}})
+        except Exception as exc:
+            print(f"  screendump {name} failed: {exc}", flush=True)
+        return os.path.exists(path)
+
+    def enter(self):
+        try:
+            self.cmd({"execute": "send-key",
+                      "arguments": {"keys": [{"type": "qcode", "data": "ret"}]}})
+        except Exception as exc:
+            print(f"  could not press Enter: {exc}", flush=True)
+
+
+def main():
+    t0 = time.time()
+    if os.path.exists(QMP):
+        os.unlink(QMP)
+    open(SERIAL, "w").close()
+    proc = subprocess.Popen(["qemu-system-x86_64"] + BASE + VIDEO + ["-cdrom", ISO, "-boot", "d"],
+                            stdout=open(os.path.join(OUT, "qemu.log"), "w"),
+                            stderr=subprocess.STDOUT)
+    time.sleep(3)
+    if proc.poll() is not None:
+        print("qemu would not start", flush=True)
+        return 1
+    q = Qmp(QMP)
+    pressed = False
+    for at in (20, 45, 90, 150, 210, 270, 330, 420):
+        while time.time() - t0 < at:
+            if proc.poll() is not None:
+                print(f"  guest exited before {at}s", flush=True)
+                break
+            time.sleep(1)
+        if proc.poll() is not None:
+            break
+        if not pressed and at >= 20:
+            # Fedora's menu counts down; Enter takes the default entry now
+            q.enter()
+            pressed = True
+        q.shot(f"fedora-{at:03d}.png")
+        print(f"  shot at {at}s", flush=True)
+    if proc.poll() is None:
+        proc.kill()
+    try:
+        from PIL import Image
+    except ImportError:
+        print("no PIL on the runner", flush=True)
+        return 0
+    text = open(SERIAL, errors="replace").read() if os.path.exists(SERIAL) else ""
+    print(f"serial lines: {len(text.splitlines())}", flush=True)
+    print("\nframe                                   size        colours  largest", flush=True)
+    for name in sorted(os.listdir(SHOTS)):
+        path = os.path.join(SHOTS, name)
+        try:
+            im = Image.open(path).convert("RGB")
+            cols = im.getcolors(1_000_000) or []
+            top = max((c[0] for c in cols), default=0) / (im.width * im.height)
+            print(f"{name:38s} {im.width}x{im.height:<6d} {len(cols):7d}  {top * 100:5.1f}%",
+                  flush=True)
+        except Exception as exc:
+            print(f"{name}: {exc}", flush=True)
+    return 0
+
+
+sys.exit(main())
