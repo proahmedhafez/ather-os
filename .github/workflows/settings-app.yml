@@ -32,18 +32,7 @@ jobs:
               xorg-x11-server-Xvfb ImageMagick fontconfig \
               google-noto-sans-arabic-fonts 2>&1 | tail -4
             ls /usr/lib64/girepository-1.0/ | grep -iE "webkit|Gtk-4|Adw" || true
-            python3 - <<PY
-import gi
-gi.require_version("Gtk", "4.0")
-from gi.repository import Gtk
-print("GTK", Gtk.get_major_version(), Gtk.get_minor_version(), Gtk.get_micro_version())
-try:
-    gi.require_version("WebKit", "6.0")
-    from gi.repository import WebKit
-    print("WebKit 6.0 ok")
-except Exception as e:
-    print("WebKit 6.0 FAIL", e)
-PY
+            python3 /work/settings/probe-typelib.py
           '
 
       - name: Take a frame of the real app
