@@ -114,7 +114,9 @@ mkdir -p "$S/usr/share/doc/ather"
 mkdir -p "$S/usr/share/ather/branding/extensions"
 [ -d /work/branding/extensions/ather-widgets ] && cp -a /work/branding/extensions/ather-widgets "$S/usr/share/ather/branding/extensions/ather-widgets"
 mkdir -p "$S/usr/share/applications"
-[ -f /work/branding/applications/ather.desktop ] && cp -a /work/branding/applications/ather.desktop "$S/usr/share/applications/ather.desktop"
+# branding/applications/ather.desktop is no longer installed: the dock carries one
+# Ather icon (ather-slot.desktop) and a second entry with the same name would be
+# exactly the duplication this build is trying to remove
 
 # ---- Ather settings ------------------------------------------------------
 # Our own settings window replaces gnome-control-center's: the same gear in the
@@ -754,7 +756,7 @@ clock-format='24h'
 enabled-extensions=['user-theme@gnome-shell-extensions.gcampax.github.com', 'dash-to-dock@micxgx.gmail.com']
 # the approved dock starts with the brand mark, so the Ather launcher is pinned
 # first; the rest is the short list the mockup shows
-favorite-apps=['ather-install.desktop', 'ather.desktop', 'org.gnome.Nautilus.desktop', 'org.gnome.Calculator.desktop', 'org.gnome.Ptyxis.desktop', 'org.gnome.Calendar.desktop']
+favorite-apps=['ather-slot.desktop', 'org.gnome.Nautilus.desktop', 'org.gnome.Calculator.desktop', 'org.gnome.Ptyxis.desktop', 'org.gnome.Calendar.desktop']
 [org/gnome/shell/extensions/user-theme]
 name='Ather'
 [org/gnome/shell/extensions/dash-to-dock]
@@ -1405,63 +1407,86 @@ WantedBy=multi-user.target
 UNIT
 systemctl enable ather-diag.service
 
-# ---- the way in -------------------------------------------------------------
-# Ahmed asked "أثبت منين؟" and the honest answer was that the image carried no way
-# in at all. But the launcher must exist in the live session and nowhere else: a
-# copy in /etc/skel or /usr/share/applications travels into the installed system,
-# where liveinst does not exist, and leaves a dead icon in the dock. So it is
-# written at boot by a unit that only runs when the live media is mounted.
-cat > /usr/libexec/ather-live-launcher <<'LIVEIN'
+# ---- one icon, one place ----------------------------------------------------
+# Ahmed's own answer: "في اللايف تفتح التثبيت وبعد التسطيب تبقى انفو". One dock entry
+# with one id and one icon, whose name and command change with the system it is in.
+# The live session runs liveinst; the installed system opens the About page. Nothing
+# is left behind and nothing appears twice.
+cat > /usr/libexec/ather-slot <<'SLOT'
 #!/bin/sh
-# live session only. Writes the installer launcher into the live user's own
-# application directory and desktop, so nothing of it survives an install.
-set -e
-U=${1:-ahmed}
-H=$(getent passwd "$U" | cut -d: -f6)
-[ -n "$H" ] || exit 0
-D="$H/.local/share/applications"
-mkdir -p "$D" "$H/Desktop"
-cat > "$D/ather-install.desktop" <<'DESK'
+# the command behind the dock's Ather icon: install on the live media, About after
+if [ -e /run/initramfs/live ]; then
+  exec liveinst
+fi
+exec gnome-control-center info-overview
+SLOT
+chmod 755 /usr/libexec/ather-slot
+cat > /usr/share/applications/ather-slot.desktop <<'SLOTDESK'
 [Desktop Entry]
 Type=Application
 Name=ثبّت أثر
 Name[ar]=ثبّت أثر
 Comment=ثبّت أثر على القرص
 Comment[ar]=ثبّت أثر على القرص
-Exec=liveinst
+Exec=/usr/libexec/ather-slot
 Icon=ather-logo
 Terminal=false
 Categories=System;
 StartupNotify=true
+SLOTDESK
+chmod 755 /usr/share/applications/ather-slot.desktop
+# the installed system renames the same id once, in the user's own application
+# directory, so the name reads "عن هذا النظام" and the command is the About page
+cat > /usr/libexec/ather-slot-installed <<'SINST'
+#!/bin/sh
+# runs on an installed system only: same id, same icon, the name and command of a
+# system that no longer has an installer on it
+set -e
+for h in /home/*; do
+  [ -d "$h" ] || continue
+  u=$(stat -c %U "$h" 2>/dev/null) || continue
+  [ "$u" = root ] && continue
+  d="$h/.local/share/applications"
+  mkdir -p "$d"
+  cat > "$d/ather-slot.desktop" <<'DESK'
+[Desktop Entry]
+Type=Application
+Name=عن هذا النظام
+Name[ar]=عن هذا النظام
+Comment=أثر 0.5.0
+Comment[ar]=أثر 0.5.0
+Exec=gnome-control-center info-overview
+Icon=ather-logo
+Terminal=false
+Categories=System;
 DESK
-cp -f "$D/ather-install.desktop" "$H/Desktop/ather-install.desktop"
-chmod 755 "$H/Desktop/ather-install.desktop"
-chown "$(id -u "$U"):$(id -g "$U")" "$D/ather-install.desktop" "$H/Desktop/ather-install.desktop" 2>/dev/null || true
-LIVEIN
-chmod 755 /usr/libexec/ather-live-launcher
-cat > /etc/systemd/system/ather-live-launcher.service <<'UNIT'
+  chown -R "$u": "$d" 2>/dev/null || true
+  echo "ATHER-SLOT: $d/ather-slot.desktop -> عن هذا النظام"
+done
+SINST
+chmod 755 /usr/libexec/ather-slot-installed
+cat > /etc/systemd/system/ather-slot-installed.service <<'UNIT'
 [Unit]
-Description=Ather OS: the installer launcher, on the live session only
-ConditionPathExists=/run/initramfs/live
+Description=Ather OS: the dock icon becomes the system page on an installed system
+ConditionPathExists=!/run/initramfs/live
 After=graphical.target
 
 [Service]
 Type=oneshot
-ExecStart=/usr/libexec/ather-live-launcher ahmed
+ExecStart=/usr/libexec/ather-slot-installed
 
 [Install]
 WantedBy=graphical.target
 UNIT
-systemctl enable ather-live-launcher.service >/dev/null 2>&1 || true
-# and the proof, read back from disk rather than from the intention
-echo "ATHER: live launcher unit: $(systemctl is-enabled ather-live-launcher.service 2>/dev/null || echo NOT-ENABLED)"
-if [ -e /etc/skel/Desktop/ather-install.desktop ] || [ -e /usr/share/applications/ather-install.desktop ]; then
-  echo "ATHER: the installer launcher is baked into the image - it would survive an install" >&2
-else
-  echo "ATHER: installer launcher absent from the image itself (correct: live only)"
-fi
-echo "ATHER: desktop icon support: $(ls /usr/bin/nautilus-desktop /usr/libexec/nautilus-desktop 2>/dev/null | tr '\n' ' ' || true)$(rpm -q gnome-shell-extension-desktop-icons-ng 2>/dev/null || echo none-extension)"
-echo "ATHER: dock favourites: $(grep '^favorite-apps' /etc/dconf/db/local.d/* 2>/dev/null | head -1)"
+systemctl enable ather-slot-installed.service >/dev/null 2>&1 || true
+# the old two-entry arrangement goes
+rm -f /usr/share/applications/ather.desktop /usr/share/applications/ather-install.desktop
+rm -f /etc/skel/Desktop/ather-install.desktop /home/ahmed/Desktop/ather-install.desktop 2>/dev/null || true
+echo "ATHER: the dock's Ather entry: $(grep -m1 '^Name=' /usr/share/applications/ather-slot.desktop) / $(grep -m1 '^Exec=' /usr/share/applications/ather-slot.desktop)"
+echo "ATHER: in the live session the icon runs: $(grep -A2 'initramfs/live' /usr/libexec/ather-slot | head -2 | tr '\n' ' ')"
+echo "ATHER: on an installed system the icon becomes: $(grep -m1 '^Name\[ar\]=' /usr/libexec/ather-slot-installed)"
+echo "ATHER: installed-name unit: $(systemctl is-enabled ather-slot-installed.service 2>/dev/null || echo NOT-ENABLED)"
+echo "ATHER: other Ather entries left: $(ls /usr/share/applications/ather*.desktop 2>/dev/null | tr '\n' ' ')"
 
 # ---- size ------------------------------------------------------------------
 # Run 93's image was 2,332,643,859 bytes and a GitHub release refuses any file of
