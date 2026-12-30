@@ -185,20 +185,40 @@ class ClockCard extends St.BoxLayout {
             track_hover: false,
         });
 
-        this._time = new St.Label({style_class: 'ather-clock-time', text: ''});
+        // One cell per digit, each a fixed width: the ink of the time changed with
+        // its digits (112 for 08:57, 94 for 10:37) and St has no font-feature-settings,
+        // so tabular figures are not available here. Fixed cells give the same total
+        // width whatever the digits are, and each digit sits centred in its cell.
+        this._timeBox = new St.BoxLayout({
+            orientation: Clutter.Orientation.HORIZONTAL,
+            x_align: Clutter.ActorAlign.START,
+            x_expand: true,
+            style_class: 'ather-clock-timebox',
+        });
+        this._cells = [];
+        for (const wide of [false, false, true, false, false]) {
+            const cell = new St.Label({
+                style_class: wide ? 'ather-clock-colon' : 'ather-clock-digit',
+                text: '',
+                x_align: Clutter.ActorAlign.CENTER,
+                y_align: Clutter.ActorAlign.CENTER,
+            });
+            this._cells.push(cell);
+            this._timeBox.add_child(cell);
+        }
         this._date = new St.Label({style_class: 'ather-clock-date', text: ''});
         this._second = new St.Label({style_class: 'ather-clock-second', text: ''});
         // every line is aligned to the card's right edge, including the small second
         // clock: the mockup puts its right edge at x1204, which is the card's own
         // margin, not the opposite corner
-        for (const label of [this._time, this._date, this._second]) {
+        for (const label of [this._timeBox, this._date, this._second]) {
             label.x_align = Clutter.ActorAlign.START;
             label.x_expand = true;
         }
 
         this._spacer = new St.Widget({y_expand: true});
 
-        this.add_child(this._time);
+        this.add_child(this._timeBox);
         this.add_child(this._date);
         this.add_child(this._spacer);
         this.add_child(this._second);
@@ -207,7 +227,8 @@ class ClockCard extends St.BoxLayout {
 
     refresh() {
         const now = GLib.DateTime.new_now_local();
-        this._time.set_text(toArabic(now.format('%H:%M')));
+        const digits = toArabic(now.format('%H:%M')).split('');
+        digits.forEach((d, i) => this._cells?.[i]?.set_text(d));
         this._date.set_text(toArabic(now.format('%A، %e %B')));
         // the small line under the date is a second clock in the mockup; Riyadh is the
         // nearest city a desktop in Egypt would carry a second time for. The plain

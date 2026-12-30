@@ -58,6 +58,21 @@
   font-feature-settings: "tnum";
 }
 
+/* fixed cells, so the time's width does not move with its digits */
+.ather-clock-digit {
+  min-width: 34px;
+  color: #f2f2f5;
+  font-size: 56px;
+  font-weight: 300;
+}
+
+.ather-clock-colon {
+  min-width: 16px;
+  color: #f2f2f5;
+  font-size: 56px;
+  font-weight: 300;
+}
+
 .ather-clock-date {
   color: rgba(233, 233, 238, 0.78);
   font-size: 14px;
