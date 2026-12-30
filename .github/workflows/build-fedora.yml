@@ -144,39 +144,32 @@ jobs:
             N=$(lsinitrd /tmp/initrd0-new.img 2>/dev/null | grep -c "plymouth/themes/ather")
             echo "ATHER-ISO: rebuilt initramfs theme files: $N"
             [ "$N" -gt 100 ] || { echo "ATHER-ISO: the rebuild did not include the theme, keeping the original"; exit 0; }
-            # rebuild the image whole so the boot info tables are written again
-            rm -rf /tmp/tree; mkdir -p /tmp/tree
-            xorriso -osirrox on -indev /tmp/orig.iso -extract / /tmp/tree >/dev/null 2>&1 || {
-              echo "ATHER-ISO: could not extract the image, keeping the original"; exit 0; }
-            chmod -R u+w /tmp/tree
-            cp /tmp/initrd0-new.img /tmp/tree/isolinux/initrd0.img
-            # The report is not one line, and taking its tail gave "-boot-info-table"
-            # alone: the rebuilt image then had no boot record at all and the guard
-            # below threw it away, which is what run 71 did. The whole report is read
-            # here, and if it does not name a boot image the options are written out
-            # from the image's own layout instead of from a parsed line.
-            echo "ATHER-ISO: tree boot files: $(ls /tmp/tree/isolinux/isolinux.bin /tmp/tree/isolinux/boot.cat /tmp/tree/images/efiboot.img 2>&1 | tr '\n' ' ')"
-            REPORT=$(xorriso -indev /tmp/orig.iso -report_el_torito as_mkisofs 2>&1 | tr '\n' ' ')
-            echo "ATHER-ISO: the image reports: $REPORT"
-            OPTS=$(printf '%s' "$REPORT" | sed -e 's/.*xorriso -as mkisofs //' -e 's/ *-o .*//')
-            if ! printf '%s' "$OPTS" | grep -q -- '-b isolinux'; then
-              OPTS="-b isolinux/isolinux.bin -c isolinux/boot.cat -no-emul-boot -boot-load-size 4 -boot-info-table"
-              [ -f /tmp/tree/images/efiboot.img ] && OPTS="$OPTS -eltorito-alt-boot -e images/efiboot.img -no-emul-boot"
-              echo "ATHER-ISO: the report did not carry the boot image, using the image's own layout"
-            fi
-            echo "ATHER-ISO: rebuilding with: $OPTS"
+            # The rebuild-whole approach lost the boot record twice, and its own
+            # errors were hidden both times. This is the other way round: xorriso
+            # copies the image and keeps its El Torito record as it is
+            # (-boot_image any keep), replacing only the one file - which is what
+            # "swap a file in a working ISO" should have been from the start. The
+            # earlier attempt used -map without keep, and the boot info tables went
+            # stale.
             rm -f /tmp/new.iso
-            # nothing is hidden here: the rebuild failed twice with its own words
-            # thrown away, which is why the reason took two builds to find
-            xorriso -as mkisofs $OPTS -o /tmp/new.iso /tmp/tree 2>&1 | tail -25 || true
-            if [ -s /tmp/new.iso ] &&
-               xorriso -osirrox on -indev /tmp/new.iso -extract /isolinux/initrd0.img /tmp/check.img >/dev/null 2>&1 &&
-               [ "$(lsinitrd /tmp/check.img 2>/dev/null | grep -c "plymouth/themes/ather")" -gt 100 ] &&
-               xorriso -indev /tmp/new.iso -report_el_torito 2>/dev/null | grep -qi "El Torito"; then
-              cp /tmp/new.iso "$ISO"
-              echo "ATHER-ISO: our splash is in the ISO that will boot, rebuilt whole"
+            xorriso -indev /tmp/orig.iso -outdev /tmp/new.iso \
+                    -boot_image any keep \
+                    -map /tmp/initrd0-new.img /isolinux/initrd0.img \
+                    2>&1 | tail -20 || true
+            if [ -s /tmp/new.iso ]; then
+              rm -f /tmp/check.img
+              xorriso -osirrox on -indev /tmp/new.iso -extract /isolinux/initrd0.img /tmp/check.img >/dev/null 2>&1 || true
+              N2=$(lsinitrd /tmp/check.img 2>/dev/null | grep -c "plymouth/themes/ather")
+              ET=$(xorriso -indev /tmp/new.iso -report_el_torito 2>/dev/null | grep -ci "El Torito")
+              echo "ATHER-ISO: the mapped image: $N2 theme files in its initramfs, El Torito lines $ET"
+              if [ "$N2" -gt 100 ] && [ "$ET" -gt 0 ]; then
+                cp /tmp/new.iso "$ISO"
+                echo "ATHER-ISO: our splash is in the ISO that will boot, boot record kept"
+              else
+                echo "ATHER-ISO: the mapped image did not take, keeping the original"
+              fi
             else
-              echo "ATHER-ISO: the rebuilt image did not take, keeping the original"
+              echo "ATHER-ISO: xorriso produced no image, keeping the original"
             fi
             ls -l "$(dirname "$ISO")" || true
             # this step patches an image that is already good: a failure here must
