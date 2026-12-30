@@ -253,9 +253,12 @@ distributor = Ather OS
 APROD
   mkdir -p /usr/share/anaconda/pixmaps
   B=/usr/share/ather/branding
-  [ -f "$B/installer-logo.png" ] && cp -f "$B/installer-logo.png" /usr/share/anaconda/pixmaps/sidebar-logo.png
-  [ -f "$B/installer-header.png" ] && cp -f "$B/installer-header.png" /usr/share/anaconda/pixmaps/sidebar-bg.png
-  [ -f "$B/installer-header.png" ] && cp -f "$B/installer-header.png" /usr/share/anaconda/pixmaps/topbar-bg.png
+  # anaconda draws these at their true pixel size - its own documentation says PNG
+  # backgrounds do not scale - so they are generated at the screen's size, 1280 wide,
+  # rather than resized from a 1440 mockup that would be cut off or leave a band.
+  for f in sidebar-bg.png sidebar-logo.png topbar-bg.png; do
+    [ -f "$B/installer/$f" ] && cp -f "$B/installer/$f" "/usr/share/anaconda/pixmaps/$f"
+  done
   for f in sidebar-logo.png sidebar-bg.png topbar-bg.png; do
     if [ -f "/usr/share/anaconda/pixmaps/$f" ]; then
       echo "ATHER: anaconda pixmap $f $(stat -c %s "/usr/share/anaconda/pixmaps/$f") bytes"
