@@ -143,7 +143,10 @@ def _wifi_rows() -> list[dict[str, Any]]:
 DEFAULT_WIRED = re.compile(r"^Wired connection (\d+)$")
 
 
-def wired_label(raw: str, index: int) -> tuple[str, bool]:
+DEVICE_NAME = re.compile(r"^(eth|en|ens|eno|enp|em|wl|wlan|wlp|lo|br|virbr|veth|docker|tun|tap|bond)\w*\d+$")
+
+
+def wired_label(raw: str, index: int, device: str = "") -> tuple[str, bool]:
     """A profile's own name if a person gave it one, otherwise a readable
     Arabic label. NetworkManager's own "Wired connection 1" and the name our
     kickstart writes are machine names, not something to put in front of a
@@ -154,6 +157,12 @@ def wired_label(raw: str, index: int) -> tuple[str, bool]:
     if match:
         return f"اتصال سلكي {arabic(match.group(1))}", False
     if raw in ("ather-wired", "ather", "Wired connection"):
+        return f"اتصال سلكي {arabic(index)}", False
+    # a connection named after its own interface ("eth0") is the system
+    # talking to itself, not a name a person gave it
+    if device and raw == device:
+        return f"اتصال سلكي {arabic(index)}", False
+    if DEVICE_NAME.match(raw):
         return f"اتصال سلكي {arabic(index)}", False
     return raw, True
 
@@ -173,12 +182,14 @@ def net_status(_: dict[str, Any] | None = None) -> dict[str, Any]:
             if len(parts) < 4 or parts[1] != "ethernet":
                 continue
             raw = parts[3] if parts[3] != "--" else ""
-            label, named = wired_label(raw, len(wired) + 1)
+            label, named = wired_label(raw, len(wired) + 1, parts[0])
             wired.append(
                 {
                     "device": parts[0],
                     "state": parts[2],
-                    "connected": parts[2] == "connected",
+                    # "connected (externally)" is a live link NetworkManager
+                    # did not set up itself — still a cable you can use
+                    "connected": parts[2].startswith("connected"),
                     "connection": raw,
                     "label": label,
                     "named": named,
