@@ -14,9 +14,10 @@
 }
 
 .ather-widget-words {
-  /* the two groups sit further apart than they were: the mockup has "النظام يعمل"
-     half a line lower than build 70 drew it */
+  /* the two groups sit further apart than they were, and the whole block sits
+     13px lower: the mockup's title starts 35px under the card's edge, not 22 */
   spacing: 30px;
+  padding-top: 13px;
 }
 
 .ather-widget-group {
@@ -41,8 +42,10 @@
 }
 
 .ather-widget-clock {
-  padding: 22px;
-  spacing: 2px;
+  /* the small second clock was landing outside the card: the three lines and a
+     22px padding do not fit in 153, so the padding is 16 and the lines are tight */
+  padding: 16px 22px;
+  spacing: 0;
 }
 
 .ather-clock-time {
@@ -55,13 +58,13 @@
 .ather-clock-date {
   color: rgba(233, 233, 238, 0.78);
   font-size: 14px;
-  padding-top: 6px;
+  padding-top: 2px;
 }
 
 .ather-clock-second {
   color: rgba(233, 233, 238, 0.45);
   font-size: 12px;
-  padding-top: 6px;
+  padding-top: 2px;
 }
 
 /* the bar's date, centred on its own rather than glued to the clock */
@@ -85,4 +88,16 @@
 /* the bar hairline, an actor because the panel does not paint its own shadow */
 .ather-hairline {
   background-color: #141414;
+}
+
+/* the dock's own backing: the mockup has a 1px edge line on the dock and a 15.2px
+   padding inside a 20px wall, and dash-to-dock draws neither */
+#dashtodockContainer .dash-background {
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  border-radius: 19px;
+}
+#dashtodockContainer.bottom .dash-background,
+#dashtodockContainer.bottom #dash {
+  padding-top: 13px;
+  padding-bottom: 13px;
 }

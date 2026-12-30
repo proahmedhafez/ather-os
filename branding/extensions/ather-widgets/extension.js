@@ -591,6 +591,12 @@ export default class AtherWidgetsExtension extends Extension {
             logError(e, 'ather-widgets: the hairline');
         }
 
+        // The panel's own clock formats its text inside the shell, and the shell's
+        // numeric locale is not ours to set: LC_NUMERIC made our label Arabic and left
+        // the clock's digits Latin. So the clock's text is rewritten whenever it
+        // changes, which fixes the digits without touching how the clock works.
+        this._arabizeClock();
+
         this._place();
         this._monitorsId = Main.layoutManager.connect('monitors-changed', () => this._place());
 
@@ -653,6 +659,38 @@ export default class AtherWidgetsExtension extends Extension {
                     logError(e, 'ather-widgets: no dock manager, the dock uses its own autohide key');
                 }
             });
+    }
+
+    _arabizeClock() {
+        const menu = Main.panel.statusArea.dateMenu;
+        if (!menu) {
+            console.log('ather-widgets: no date menu to arabize');
+            return;
+        }
+        const labels = [];
+        const walk = actor => {
+            if (actor instanceof St.Label)
+                labels.push(actor);
+            for (const child of actor.get_children())
+                walk(child);
+        };
+        walk(menu);
+        console.log(`ather-widgets: clock labels found: ${labels.length}`);
+        for (const label of labels) {
+            const fix = () => {
+                if (this._arabizing)
+                    return;
+                const text = label.get_text();
+                const arabic = toArabic(text);
+                if (arabic === text)
+                    return;
+                this._arabizing = true;
+                label.set_text(arabic);
+                this._arabizing = false;
+            };
+            label.connect('notify::text', fix);
+            fix();
+        }
     }
 
     _moveClock() {
