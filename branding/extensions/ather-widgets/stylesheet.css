@@ -50,9 +50,12 @@
 
 .ather-clock-time {
   color: #f2f2f5;
-  /* the mockup's time is 86x35 on a 1440 frame; at 44px it came out 71x27 */
-  font-size: 56px;
+  /* the mockup's time is 86x35 on a 1440 frame, so 76x31 at 1280. One label, no
+     per-digit cells: run 93 measured 126x23 with the cells, which is the cells'
+     own spacing, not the type. */
+  font-size: 52px;
   font-weight: 300;
+  min-width: 76px;
   /* tabular figures: the width of the clock moved with its digits (91 with 08:20,
      112 with 09:57) and pulled the card's layout with it */
   font-feature-settings: "tnum";

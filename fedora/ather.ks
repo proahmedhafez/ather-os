@@ -591,6 +591,13 @@ i[class*="fa-"], .pf-v6-c-icon__content, .pf-v6-c-button__icon i {
   border: 1px solid rgba(255,255,255,0.22) !important;
   color: #e9e9ee !important;
 }
+/* "Quit" is a link button, and PatternFly paints those in the link colour: run 93's
+   frame has it at (185,218,252), a blue that belongs to no part of this design. */
+.pf-v6-c-button.pf-m-link, .pf-v6-c-button.pf-m-link .pf-v6-c-button__text,
+.pf-v6-c-button.pf-m-link:visited {
+  color: #e9e9ee !important;
+}
+.pf-v6-c-button.pf-m-link:hover { color: #ffffff !important; }
 
 /* surfaces: one shade apart, a fine light edge, no gradient anywhere */
 body, .pf-v6-c-page, .pf-v6-c-page__main, .pf-v6-c-page__main-section,
@@ -611,7 +618,9 @@ body, .pf-v6-c-page, .pf-v6-c-page__main, .pf-v6-c-page__main-section,
 #sidebar {
   background-color: #101014 !important;
   background-image: none !important;
-  border-inline-end: 1px solid rgba(255,255,255,0.07) !important;
+  /* the edge that separates the steps from the page: 1px at brightness 77, which is
+     what run 0685d6d had and run 93 lost */
+  border-inline-end: 1px solid #4d4d4d !important;
   flex: 0 0 240px !important;
   max-inline-size: 240px !important;
 }

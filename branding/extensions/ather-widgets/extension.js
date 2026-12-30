@@ -187,56 +187,37 @@ class ClockCard extends St.BoxLayout {
             track_hover: false,
         });
 
-        // One cell per digit, each a fixed width: the ink of the time changed with
-        // its digits (112 for 08:57, 94 for 10:37) and St has no font-feature-settings,
-        // so tabular figures are not available here. Fixed cells give the same total
-        // width whatever the digits are, and each digit sits centred in its cell.
-        this._timeBox = new St.BoxLayout({
-            orientation: Clutter.Orientation.HORIZONTAL,
+        // One label for the whole time, drawn the way the bar draws its own clock.
+        // The card used to hold one cell per digit so the width would not move with
+        // the digits; measured on run 93's frame that put 126px of ink where the
+        // mockup has 86, spread the digits apart, and pushed the colon off its line
+        // (a diagonal 32px by 11px). A single label in LTR is the path that already
+        // renders correctly in the top bar, so the card uses it too.
+        this._time = new St.Label({
+            style_class: 'ather-clock-time',
+            text: '',
             x_align: Clutter.ActorAlign.START,
             x_expand: true,
-            style_class: 'ather-clock-timebox',
         });
-        // The session runs right-to-left, and a horizontal box lays its children out
-        // in the session's direction: the time 14:10 was drawn as 01:41. Pinning the
-        // box to LTR changed nothing in run 84's frame, so the cells are added in the
-        // order that *renders* as the string: under RTL the box takes them right to
-        // left, so they go in backwards. The cells themselves stay in string order,
-        // because refresh() writes the digits by position.
-        let rtl = false;
         try {
-            rtl = this.get_text_direction() === Clutter.TextDirection.RTL;
+            this._time.set_text_direction(Clutter.TextDirection.LTR);
         } catch (e) {
-            logError(e, 'ather-widgets: could not read the text direction');
+            logError(e, 'ather-widgets: the clock card could not be pinned to LTR');
         }
-        const cells = [];
-        for (const wide of [false, false, true, false, false]) {
-            cells.push(new St.Label({
-                style_class: wide ? 'ather-clock-colon' : 'ather-clock-digit',
-                text: '',
-                x_align: Clutter.ActorAlign.CENTER,
-                y_align: Clutter.ActorAlign.CENTER,
-            }));
-        }
-        this._cells = cells;
-        for (const cell of (rtl ? cells.slice().reverse() : cells))
-            this._timeBox.add_child(cell);
-        console.log(`ather-widgets: time cells added ${rtl ? 'reversed' : 'in order'} ` +
-                    `for direction ${rtl ? 'RTL' : 'LTR'}`);
 
         this._date = new St.Label({style_class: 'ather-clock-date', text: ''});
         this._second = new St.Label({style_class: 'ather-clock-second', text: ''});
         // every line is aligned to the card's right edge, including the small second
         // clock: the mockup puts its right edge at x1204, which is the card's own
         // margin, not the opposite corner
-        for (const label of [this._timeBox, this._date, this._second]) {
+        for (const label of [this._time, this._date, this._second]) {
             label.x_align = Clutter.ActorAlign.START;
             label.x_expand = true;
         }
 
         this._spacer = new St.Widget({y_expand: true});
 
-        this.add_child(this._timeBox);
+        this.add_child(this._time);
         this.add_child(this._date);
         this.add_child(this._spacer);
         this.add_child(this._second);
@@ -245,14 +226,14 @@ class ClockCard extends St.BoxLayout {
 
     refresh() {
         const now = GLib.DateTime.new_now_local();
-        const digits = toArabic(now.format('%H:%M')).split('');
-        digits.forEach((d, i) => this._cells?.[i]?.set_text(d));
+        const digits = toArabic(now.format('%H:%M'));
+        this._time.set_text(digits);
         // one line a minute, in ASCII, so a frame that looks wrong can be checked
         // against what the card actually holds instead of against a guess
         const stamp = now.format('%H:%M');
         if (stamp !== this._stamp) {
             this._stamp = stamp;
-            console.log(`ather-widgets: clock card ${stamp} cells ${digits.join('')}`);
+            console.log(`ather-widgets: clock card ${stamp} label ${digits}`);
         }
         this._date.set_text(toArabic(now.format('%A، %e %B')));
         // the small line under the date is a second clock in the mockup; Riyadh is the
