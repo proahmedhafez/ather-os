@@ -66,6 +66,25 @@ jobs:
           echo "ATHER-DEMO: the way in is open; the next step keeps it alive"
           # the job log cannot be read while the job is alive, so the address is
           # also written to a branch nothing watches, where it can be fetched
+          # a printed URL is not a working one: the first attempt wrote an address
+          # that answered NXDOMAIN to the whole internet. The tunnel is only
+          # announced after the runner itself can fetch the page through it.
+          OK=no
+          for i in $(seq 1 20); do
+            code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 15 "$HOST/vnc.html" || true)
+            echo "ATHER-DEMO: check $i through the tunnel -> $code"
+            [ "$code" = "200" ] && { OK=yes; break; }
+            sleep 5
+          done
+          if [ "$OK" != "yes" ]; then
+            echo "ATHER-DEMO: the tunnel does not serve the page - not announcing it" >&2
+            tail -30 /tmp/tunnel.log >&2
+            tail -10 /tmp/ws.log >&2
+            B64=$(printf 'status=failed\ntunnel_log:\n%s\nws_log:\n%s\n' "$(tail -30 /tmp/tunnel.log)" "$(tail -10 /tmp/ws.log)" | base64 -w0)
+            gh api -X PUT "repos/${{ github.repository }}/contents/demo-url.txt" \
+              -f message="the live demo did not come up" -f content="$B64" -f branch=status || true
+            exit 1
+          fi
           B64=$(printf 'url=%s/vnc.html?autoconnect=1&host=%s&port=443&path=websockify\npassword=%s\n' "$HOST" "$NAME" "$PW" | base64 -w0)
           gh api -X PUT "repos/${{ github.repository }}/contents/demo-url.txt" \
             -f message="the live demo address" -f content="$B64" -f branch=status || true
