@@ -489,11 +489,26 @@ if [ -f /tmp/ather-settings.rpm ]; then
     tail -5 /tmp/ather-settings.log >&2
   fi
 fi
+# One gear, one name. The package ships os.ather.Settings.desktop and this step
+# copies it over org.gnome.Settings.desktop - and the copy is what the shell shows,
+# so the package's own file has to go or the grid carries the same gear twice with
+# the same Arabic name. The stock gnome-control-center is hidden rather than
+# removed: it is still what some deep links and the "Open settings" buttons call.
 if [ -f /usr/share/applications/os.ather.Settings.desktop ]; then
   cp -a /usr/share/applications/os.ather.Settings.desktop /usr/share/applications/org.gnome.Settings.desktop
   sed -i 's/^Keywords=/Keywords=settings;system;control;إعدادات;/' /usr/share/applications/org.gnome.Settings.desktop
-  echo "ATHER: the gear opens our settings app"
+  rm -f /usr/share/applications/os.ather.Settings.desktop
+  echo "ATHER: the gear opens our settings app, and only once"
 fi
+for f in /usr/share/applications/org.gnome.Settings.desktop /usr/share/applications/gnome-control-center.desktop; do
+  [ -f "$f" ] || continue
+  case "$f" in
+    *gnome-control-center.desktop)
+      grep -q '^NoDisplay=' "$f" && sed -i 's/^NoDisplay=.*/NoDisplay=true/' "$f" || sed -i '/^Name\[/i NoDisplay=true' "$f"
+      echo "ATHER: the stock settings panel is hidden: $f" ;;
+  esac
+done
+echo "ATHER: application entries named الإعدادات: $(grep -l '^Name\[ar\]=الإعدادات' /usr/share/applications/*.desktop 2>/dev/null | wc -l) (must be 1)"
 echo "ATHER: settings app on disk: $(ls /usr/libexec/ather-settings 2>/dev/null | tr '\n' ' ')"
 
 # ---- the installer's own page -------------------------------------------
