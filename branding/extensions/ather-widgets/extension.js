@@ -335,11 +335,10 @@ class Chrome {
                 mode: Clutter.AnimationMode.EASE_OUT_QUAD,
             });
         }
-        if (this._dock) {
-            this._dock.showDock?.();
-        } else {
-            this._dockAutohide(false);
-        }
+        // and the reverse: autohide off first, so intellihide does not pull it back
+        // out of sight behind showDock()
+        this._dockAutohide(false);
+        this._dock?.showDock?.();
 
         // when the hold is over, the pointer being elsewhere starts the delay
         this._after(hold * 1000, () => this._scheduleHide());
@@ -379,13 +378,13 @@ class Chrome {
                 onComplete: () => this._hairline?.hide(),
             });
         }
-        if (this._dock) {
-            this._dock.hideDock?.();
-        } else {
-            // no manager: the extension's own key is the only lever left, and it is
-            // the same visual result - the dock leaves the screen when a window opens
-            this._dockAutohide(true);
-        }
+        // hideDock() alone does not hold: dash-to-dock's intellihide re-shows the dock
+        // whenever no window overlaps it, which is exactly the case here - the settings
+        // window stops short of the dock. Build 64's settings frame has the dock still
+        // on screen with the manager found and hideDock called. So its own autohide key
+        // goes on as well, which keeps it away until the pointer reaches the edge.
+        this._dock?.hideDock?.();
+        this._dockAutohide(true);
     }
 
     _dockAutohide(on) {
