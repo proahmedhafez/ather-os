@@ -224,6 +224,8 @@ jobs:
           path: |
             ci-out/fedora/menu/*.png
             ci-out/fedora/menu/serial.log
+            ci-out/fedora/greeter/*.png
+            ci-out/fedora/greeter/serial.log
             ci-out/fedora.log
           if-no-files-found: ignore
           retention-days: 30

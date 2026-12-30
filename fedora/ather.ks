@@ -435,6 +435,39 @@ click-action='minimize-or-previews'
 DTH
 dconf update || true
 
+# ---- the greeter wears the theme too -------------------------------------
+# gdm runs the greeter as its own user with its own dconf database, so a theme
+# installed for ahmed is invisible there. Run 83 photographed the greeter for the
+# first time and it was stock GNOME: flat grey, no wallpaper, generic avatar. The
+# greeter's own database is written here, with the wallpaper, the icon theme and
+# the user-theme extension switched on for it.
+mkdir -p /etc/dconf/db/gdm.d
+cat > /etc/dconf/db/gdm.d/00-ather <<'DGDM'
+[org/gnome/desktop/interface]
+gtk-theme='Ather'
+icon-theme='Ather'
+font-name='IBM Plex Sans Arabic 11'
+[org/gnome/desktop/background]
+picture-uri='file:///usr/share/backgrounds/ather/wallpaper.png'
+picture-uri-dark='file:///usr/share/backgrounds/ather/wallpaper.png'
+picture-options='zoom'
+primary-color='#050505'
+[org/gnome/shell]
+enabled-extensions=['user-theme@gnome-shell-extensions.gcampax.github.com']
+[org/gnome/shell/extensions/user-theme]
+name='Ather'
+DGDM
+if [ ! -f /etc/dconf/profile/gdm ]; then
+  cat > /etc/dconf/profile/gdm <<'DGPROF'
+user-db:user
+system-db:gdm
+DGPROF
+elif ! grep -q '^system-db:gdm' /etc/dconf/profile/gdm; then
+  echo 'system-db:gdm' >> /etc/dconf/profile/gdm
+fi
+dconf update || true
+echo "ATHER: greeter theme: $(grep -c . /etc/dconf/db/gdm.d/00-ather) lines, profile $(tr '\n' ' ' < /etc/dconf/profile/gdm)"
+
 # ---- nothing in English at first sight -----------------------------------
 # A notification banner in English over an Arabic desktop is the first thing a
 # person sees on this system, and it is not ours to translate: gnome-software's
@@ -652,13 +685,15 @@ systemctl enable gdm
 
 # ---- the greeter, for the one capture nobody has made ---------------------
 # This image logs in by itself, which is right for live media and is exactly why
-# gdm's own login screen with our theme has never been photographed. The lab VM
-# carries the serial ATHER-LAB; on that machine, and only there, autologin is
-# switched off before gdm starts so the greeter is what the screen shows. A real
-# machine never runs this: the first thing the script does is check the serial.
+# gdm's own login screen has never been photographed. The lab boots the same ISO a
+# second time with the serial ATHER-LAB-GREETER, and on that machine only,
+# autologin is switched off before gdm starts so the greeter is what the screen
+# shows. The main pass keeps the serial ATHER-LAB and logs in as it always did. A
+# real machine never runs this: the first thing the script does is check the
+# serial.
 cat > /usr/libexec/ather-lab-greeter <<'LABG'
 #!/bin/sh
-[ "$(cat /sys/class/dmi/id/product_serial 2>/dev/null)" = "ATHER-LAB" ] || exit 0
+[ "$(cat /sys/class/dmi/id/product_serial 2>/dev/null)" = "ATHER-LAB-GREETER" ] || exit 0
 [ -f /etc/gdm/custom.conf ] || exit 0
 sed -i 's/^AutomaticLoginEnable=.*/AutomaticLoginEnable=False/' /etc/gdm/custom.conf
 sed -i '/^AutomaticLogin=/d' /etc/gdm/custom.conf

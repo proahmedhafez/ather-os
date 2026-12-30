@@ -308,17 +308,6 @@ def menu_pass(iso):
         if q.shot(name, mdir):
             shots.append(name)
         print(f"  {'install' if installer_started else 'menu'} shot at {at}s", flush=True)
-        if at == 90:
-            # the greeter is on screen here only because the lab marker turned
-            # autologin off. Select the one account and give it the password the
-            # image sets; if autologin did its usual job these keys land on a
-            # desktop and cost a frame, not the run.
-            q.enter()
-            time.sleep(2)
-            q.text("ather")
-            time.sleep(1)
-            q.enter()
-            print("  asked the greeter to log ahmed in", flush=True)
         if at == 210:
             session_visible(q, mdir)
         if at == 240:
@@ -402,11 +391,70 @@ def menu_pass(iso):
     return shots
 
 
+def greeter_pass(iso):
+    """Photograph gdm's own login screen, on a boot that stops there.
+
+    The image logs in by itself, so the greeter is never on screen in the main
+    pass. This boots the same ISO with a different SMBIOS serial, which is the
+    only thing that switches autologin off in the image, and stops after the
+    greeter has been photographed. It is short on purpose: nothing else happens
+    on this boot."""
+    gdir = os.path.join(OUT, "greeter")
+    os.makedirs(gdir, exist_ok=True)
+    qmp = os.path.join(gdir, "qmp.sock")
+    ser = os.path.join(gdir, "serial.log")
+    for p in (qmp,):
+        if os.path.exists(p):
+            os.unlink(p)
+    open(ser, "w").close()
+    args = ["-machine", "q35", "-cpu", "max", "-m", "8192", "-smp", "4",
+            "-smbios", "type=1,serial=ATHER-LAB-GREETER",
+            "-display", "none", "-serial", f"file:{ser}",
+            "-qmp", f"unix:{qmp},server=on,wait=off", "-no-reboot",
+            "-device", "virtio-tablet-pci"]
+    proc = None
+    for accel in ([KVM, []] if KVM else [[]]):
+        qlog = os.path.join(gdir, "qemu.log")
+        proc = subprocess.Popen(["qemu-system-x86_64"] + args + VIDEO + accel
+                                + ["-cdrom", iso, "-boot", "d"],
+                                stdout=open(qlog, "w"),
+                                stderr=subprocess.STDOUT)
+        time.sleep(3)
+        if proc.poll() is None:
+            break
+        print("  greeter pass: qemu refused to start", flush=True)
+        proc = None
+    if proc is None:
+        return []
+    q = Qmp(qmp)
+    shots = []
+    t0 = time.time()
+    for at in (45, 60, 75, 90, 120):
+        while time.time() - t0 < at:
+            if proc.poll() is not None:
+                break
+            time.sleep(1)
+        if proc.poll() is not None:
+            break
+        name = f"greeter-{at:03d}.png"
+        if q.shot(name, gdir):
+            shots.append(name)
+        print(f"  greeter shot at {at}s", flush=True)
+    try:
+        proc.terminate()
+        proc.wait(timeout=15)
+    except Exception:
+        proc.kill()
+    return shots
+
+
 def main():
     t0 = time.time()
     # One path only: boot the image the way a person does. The direct-kernel
     # path is gone. It photographed SeaBIOS and iPXE while reporting frames,
     # and the ISO path already proves everything it was there to prove.
+    greeter_shots = greeter_pass(ISO)
+    print(f"greeter frames: {len(greeter_shots)}", flush=True)
     menu_shots = menu_pass(ISO)
     print(f"frames: {len(menu_shots)}", flush=True)
     try:
@@ -424,10 +472,13 @@ def main():
         print(text[-12000:], flush=True)
         print("--- end serial console ---", flush=True)
     print("\nframe                                   size        colours  largest", flush=True)
-    for name in sorted(os.listdir(os.path.join(OUT, "menu"))):
-        if not name.endswith(".png"):
-            continue
-        path = os.path.join(OUT, "menu", name)
+    paths = []
+    for sub in ("greeter", "menu"):
+        d = os.path.join(OUT, sub)
+        if os.path.isdir(d):
+            paths += [os.path.join(d, n) for n in sorted(os.listdir(d)) if n.endswith(".png")]
+    for path in paths:
+        name = os.path.basename(path)
         try:
             im = Image.open(path).convert("RGB")
             cols = im.getcolors(1_000_000) or []
