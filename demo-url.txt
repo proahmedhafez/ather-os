@@ -1,0 +1,2 @@
+url=https://sodium-appendix-prize-striking.trycloudflare.com/vnc.html?autoconnect=1&host=sodium-appendix-prize-striking.trycloudflare.com&port=443&path=websockify
+password=ather-304515115
