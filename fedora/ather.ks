@@ -545,6 +545,17 @@ if [ -f /usr/share/plymouth/plymouthd.defaults ]; then
 fi
 echo "ATHER: plymouth defaults:"; head -5 /usr/share/plymouth/plymouthd.defaults 2>&1
 PLUG=$(ls /usr/lib64/plymouth/script.so /usr/lib/plymouth/script.so 2>/dev/null | head -1)
+# Before the first dracut run, not after it: the file was written below this point,
+# so the initramfs this script builds never saw it, and neither did any later one that
+# read the same configuration.
+mkdir -p /etc/dracut.conf.d
+THEME_FILES=$(find /usr/share/plymouth/themes/ather -type f | tr '\n' ' ')
+{
+  echo 'add_dracutmodules+=" plymouth "'
+  echo "install_items+=\" /etc/plymouth/plymouthd.conf $THEME_FILES \""
+} > /etc/dracut.conf.d/99-ather-plymouth.conf
+echo "ATHER: dracut plymouth conf:"; cat /etc/dracut.conf.d/99-ather-plymouth.conf
+
 dracut --force --no-hostonly --omit "resume" \
        --add "dmsquash-live livenet pollcdrom plymouth" \
        --install "/usr/share/plymouth/themes/ather${PLUG:+ $PLUG}" \
@@ -555,18 +566,6 @@ echo "ATHER: theme inside the initramfs:"
 lsinitrd "/boot/initramfs-${KV}.img" 2>/dev/null | grep -E "plymouth/themes/ather|plymouth/script.so|plymouthd.conf" | head -20
 echo "ATHER: theme files inside: $(lsinitrd "/boot/initramfs-${KV}.img" 2>/dev/null | grep -c "plymouth/themes/ather")"
 
-# livecd-creator builds the ISO's own initramfs after this script runs, so a theme
-# installed by hand into /boot is not the one that boots. This makes the theme part
-# of every initramfs dracut builds in this image, whenever it is built.
-mkdir -p /etc/dracut.conf.d
-# install_items takes files, not a directory: naming the directory left the ISO's
-# initramfs with zero theme files, which the workflow now checks before booting.
-THEME_FILES=$(find /usr/share/plymouth/themes/ather -type f | tr '\n' ' ')
-{
-  echo 'add_dracutmodules+=" plymouth "'
-  echo "install_items+=\" /etc/plymouth/plymouthd.conf $THEME_FILES \""
-} > /etc/dracut.conf.d/99-ather-plymouth.conf
-echo "ATHER: dracut plymouth conf:"; cat /etc/dracut.conf.d/99-ather-plymouth.conf
 echo "ATHER: translations inside gtk4: $(rpm -ql gtk4 2>/dev/null | grep -c '/usr/share/locale')"
 echo "ATHER: locale dirs: $(ls /usr/share/locale 2>/dev/null | wc -l)"; ls /usr/share/locale 2>/dev/null | head -8
 

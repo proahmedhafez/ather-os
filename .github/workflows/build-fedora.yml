@@ -77,7 +77,15 @@ jobs:
       # with the mkisofs options the image itself reports, which writes those tables
       # fresh. If anything here fails the original ISO is kept, because a Fedora
       # splash is better than an image that does not boot.
+      # Off again, and this time for a reason worth writing down: keeping the boot
+      # record is not enough. xorriso says "Keeping boot image unchanged" and the
+      # image still answers "ISOLINUX 6.04 ETCDisolinux: Image checksum error" on a
+      # real boot, because the boot info table inside isolinux.bin carries the old
+      # image's checksum. Seven builds died on this. The theme reaches the booting
+      # initramfs through /etc/dracut.conf.d/99-ather-plymouth.conf instead, which
+      # needs no ISO surgery at all.
       - name: Splash in the initramfs, by rebuilding the ISO whole
+        if: ${{ false }}
         run: |
           docker run --privileged --rm -v "$PWD:/work" -w /work fedora:45 bash -c '
             set -x
