@@ -336,9 +336,21 @@ class Chrome {
             });
         }
         // and the reverse: autohide off first, so intellihide does not pull it back
-        // out of sight behind showDock()
-        this._dockAutohide(false);
-        this._dock?.showDock?.();
+        // out of sight behind showDock(), then the dash back where it belongs
+        try {
+            this._dockAutohide(false);
+            const dash = this._dock?.dash ?? null;
+            if (dash) {
+                dash.ease({
+                    translation_y: 0,
+                    duration: 180,
+                    mode: Clutter.AnimationMode.EASE_OUT_QUAD,
+                });
+            }
+            this._dock?.showDock?.();
+        } catch (e) {
+            logError(e, 'ather-widgets: the dock would not come back');
+        }
 
         // when the hold is over, the pointer being elsewhere starts the delay
         this._after(hold * 1000, () => this._scheduleHide());
@@ -378,13 +390,28 @@ class Chrome {
                 onComplete: () => this._hairline?.hide(),
             });
         }
-        // hideDock() alone does not hold: dash-to-dock's intellihide re-shows the dock
-        // whenever no window overlaps it, which is exactly the case here - the settings
-        // window stops short of the dock. Build 64's settings frame has the dock still
-        // on screen with the manager found and hideDock called. So its own autohide key
-        // goes on as well, which keeps it away until the pointer reaches the edge.
-        this._dock?.hideDock?.();
-        this._dockAutohide(true);
+        // Build 65 asked dash-to-dock to hide and the frame still shows the dock, with
+        // nothing in the journal to say which of the three steps failed. So each one is
+        // reported here, and the dash is moved as well as asked: the actor is the one
+        // thing that cannot disagree with the picture.
+        try {
+            const before = this._dockAutohide(true);
+            const dash = this._dock?.dash ?? null;
+            console.log(`ather-widgets: dock hide - manager ${this._dock ? 'yes' : 'no'}, ` +
+                        `state ${this._dock?.dockState ?? 'n/a'}, ` +
+                        `dash ${dash ? `${dash.width}x${dash.height}` : 'none'}, ` +
+                        `autohide was ${before}`);
+            this._dock?.hideDock?.();
+            if (dash) {
+                dash.ease({
+                    translation_y: dash.height,
+                    duration: 180,
+                    mode: Clutter.AnimationMode.EASE_OUT_QUAD,
+                });
+            }
+        } catch (e) {
+            logError(e, 'ather-widgets: the dock would not hide');
+        }
     }
 
     _dockAutohide(on) {
@@ -394,12 +421,15 @@ class Chrome {
                     schema_id: 'org.gnome.shell.extensions.dash-to-dock',
                 });
             }
-            if (this._dockSettings.get_boolean('autohide') !== on) {
+            const before = this._dockSettings.get_boolean('autohide');
+            if (before !== on) {
                 this._dockSettings.set_boolean('autohide', on);
                 console.log(`ather-widgets: dash-to-dock autohide ${on ? 'on' : 'off'}`);
             }
+            return before;
         } catch (e) {
             logError(e, 'ather-widgets: the dock settings');
+            return null;
         }
     }
 
