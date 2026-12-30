@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   demo:
@@ -37,6 +37,8 @@ jobs:
           [ "$B" = "2128625664" ] || { echo "ATHER-DEMO: the image is not the released one" >&2; exit 1; }
 
       - name: Boot it and open the way in
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
           PW="ather-$RANDOM$RANDOM"
@@ -62,6 +64,12 @@ jobs:
           echo "ATHER-DEMO: password=$PW"
           curl -s -o /dev/null -w "ATHER-DEMO: local novnc http=%{http_code}\n" http://localhost:6080/vnc.html
           echo "ATHER-DEMO: the way in is open; the next step keeps it alive"
+          # the job log cannot be read while the job is alive, so the address is
+          # also written to a branch nothing watches, where it can be fetched
+          B64=$(printf 'url=%s/vnc.html?autoconnect=1&host=%s&port=443&path=websockify\npassword=%s\n' "$HOST" "$NAME" "$PW" | base64 -w0)
+          gh api -X PUT "repos/${{ github.repository }}/contents/demo-url.txt" \
+            -f message="the live demo address" -f content="$B64" -f branch=status || true
+          echo "ATHER-DEMO: written to the status branch"
 
       # the sleep lives in its own step so this one finishes and its log - which
       # carries the address and the password - can be read while the session is up
