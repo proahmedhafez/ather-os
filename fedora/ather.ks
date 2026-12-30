@@ -290,6 +290,17 @@ BugURL=https://github.com/proahmedhafez/ather-os/issues
 IsFinal=True
 BSTAMP
   echo "ATHER: buildstamp product: $(grep '^Product=' /.buildstamp)"
+  # and the installer's own first screen: it starts in the language anaconda is
+  # told to start in, not in the session's. Run 85's install screen was the first
+  # one ever photographed and it was English, with العربية (مصر) three lines down
+  # the list. This is the key that decides it.
+  mkdir -p /etc/anaconda
+  if [ -f /etc/anaconda/anaconda.conf ] && grep -q '^\[Localization\]' /etc/anaconda/anaconda.conf; then
+    sed -i 's/^default_language\s*=.*/default_language = ar_EG.UTF-8/' /etc/anaconda/anaconda.conf
+  else
+    printf '\n[Localization]\ndefault_language = ar_EG.UTF-8\n' >> /etc/anaconda/anaconda.conf
+  fi
+  echo "ATHER: anaconda default language: $(grep -A2 '^\[Localization\]' /etc/anaconda/anaconda.conf | grep default_language)"
   # and the strings that are baked into the web interface itself. The HTML and the
   # JSON are safe to rewrite; the minified bundles are not, so they are counted and
   # printed here instead - a name this build cannot change is worth seeing in the

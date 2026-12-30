@@ -292,6 +292,14 @@ class Chrome {
         this._visible = true;
         this._edges = [];
         this._signals = [];
+        this._cards = [];
+    }
+
+    // the two cards belong to the same model as the bar: while a window is open
+    // they are not on screen either. Run 85's installer frame has them floating
+    // over the installer, because they were never told to leave.
+    setCards(cards) {
+        this._cards = cards;
     }
 
     enable() {
@@ -371,6 +379,8 @@ class Chrome {
                 mode: Clutter.AnimationMode.EASE_OUT_QUAD,
             });
         }
+        for (const card of this._cards)
+            card?.show();
         if (this._hairline) {
             this._hairline.show();
             this._hairline.ease({
@@ -427,6 +437,8 @@ class Chrome {
                 onComplete: () => this._panelBox?.hide(),
             });
         }
+        for (const card of this._cards)
+            card?.hide();
         // the hairline is an actor of its own, so it has to travel with the bar
         if (this._hairline) {
             this._hairline.ease({
@@ -678,6 +690,7 @@ export default class AtherWidgetsExtension extends Extension {
         }
         if (this._settings?.get_boolean('autohide')) {
             this._chrome = new Chrome(this._settings, null, this._hairline ?? null);
+            this._chrome.setCards([this._memory, this._clock].filter(Boolean));
             try {
                 this._chrome.enable();
             } catch (e) {
