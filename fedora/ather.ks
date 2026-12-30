@@ -55,6 +55,9 @@ langpacks-ar
 # installed neither of them and came up as stock GNOME with our wallpaper.
 gnome-shell-extension-user-theme
 gnome-shell-extension-dash-to-dock
+# GNOME 40+ has no desktop icons without this, so a launcher written to ~/Desktop
+# is a file nobody can see - which is worse than no launcher at all
+gnome-shell-extension-desktop-icons-ng
 unzip
 gettext
 # the settings app is GTK4 + WebKit 6 + Python, and its spec asks for the Noto
@@ -986,7 +989,7 @@ fi
 # extension out because of the order it ran in. All four are named here whatever
 # happened earlier, and the list is read back from disk afterwards rather than
 # reported from the intention.
-ENABLED="['user-theme@gnome-shell-extensions.gcampax.github.com', 'dash-to-dock@micxgx.gmail.com', 'blur-my-shell@aunetx', 'ather-widgets@ather.os']"
+ENABLED="['user-theme@gnome-shell-extensions.gcampax.github.com', 'dash-to-dock@micxgx.gmail.com', 'blur-my-shell@aunetx', 'ather-widgets@ather.os', 'ding@rastersoft.com']"
 sed -i "s|^enabled-extensions=.*|enabled-extensions=$ENABLED|" /etc/dconf/db/local.d/10-ather-theme
 # ---- the names that are ours to give --------------------------------------
 # Run 88's app grid still said "Utilities" under the folder while every other
@@ -1071,7 +1074,7 @@ else
 fi
 dconf update || true
 echo "ATHER: enabled-extensions in dconf: $(grep '^enabled-extensions' /etc/dconf/db/local.d/10-ather-theme)"
-for e in user-theme@gnome-shell-extensions.gcampax.github.com dash-to-dock@micxgx.gmail.com blur-my-shell@aunetx ather-widgets@ather.os; do
+for e in user-theme@gnome-shell-extensions.gcampax.github.com dash-to-dock@micxgx.gmail.com blur-my-shell@aunetx ather-widgets@ather.os ding@rastersoft.com; do
   if [ -d "/usr/share/gnome-shell/extensions/$e" ]; then
     echo "ATHER: extension on disk: $e ($(stat -c %a "/usr/share/gnome-shell/extensions/$e/metadata.json" 2>/dev/null) metadata)"
   else
@@ -1400,6 +1403,46 @@ ExecStart=/usr/local/bin/ather-diag
 WantedBy=multi-user.target
 UNIT
 systemctl enable ather-diag.service
+
+# ---- the way in -------------------------------------------------------------
+# Ahmed asked "أثبت منين؟" and the honest answer was that the image carried no way
+# in at all: Fedora puts an installer launcher on the live desktop and this image
+# put nothing. The launcher goes into /etc/skel so a new account gets it, and into
+# the live user's own Desktop so the person in front of the screen gets it now.
+INSTDESK=/usr/share/applications/ather-install.desktop
+mkdir -p /usr/share/applications
+cat > "$INSTDESK" <<'INSTLAUNCH'
+[Desktop Entry]
+Type=Application
+Name=ثبّت أثر
+Name[ar]=ثبّت أثر
+Comment=ثبّت أثر على القرص
+Comment[ar]=ثبّت أثر على القرص
+Exec=liveinst
+Icon=anaconda
+Terminal=false
+Categories=System;
+StartupNotify=true
+INSTLAUNCH
+chmod 755 "$INSTDESK"
+for home in /etc/skel /home/ahmed; do
+  mkdir -p "$home/Desktop"
+  cp -f "$INSTDESK" "$home/Desktop/ather-install.desktop"
+  chmod 755 "$home/Desktop/ather-install.desktop"
+  chown 1000:1000 "$home/Desktop/ather-install.desktop" 2>/dev/null || true
+  # GNOME will not launch a desktop file it has not been told to trust; the mark
+  # lives in gvfs metadata, which cannot be written for a user that is not running,
+  # so this is attempted and its failure is reported rather than hidden.
+  gio set "$home/Desktop/ather-install.desktop" metadata::trusted true 2>/dev/null \
+    && echo "ATHER: installer launcher trusted in $home" \
+    || echo "ATHER: installer launcher written in $home, trust mark not set (gio has no session)"
+done
+echo "ATHER: installer launcher: $(ls -l /etc/skel/Desktop/ather-install.desktop 2>/dev/null | awk '{print $1, $3}')"
+echo "ATHER: desktop icons extension: $(rpm -q gnome-shell-extension-desktop-icons-ng 2>/dev/null || echo MISSING)"
+echo "ATHER: what the image calls the installer:"
+for f in $(grep -rIl 'liveinst' /usr/share/applications/*.desktop 2>/dev/null); do
+  echo "  $(basename "$f"): $(grep -m1 '^Name=' "$f") / $(grep -m1 '^Name\[ar\]=' "$f")"
+done
 
 # ---- size ------------------------------------------------------------------
 # Run 93's image was 2,332,643,859 bytes and a GitHub release refuses any file of
