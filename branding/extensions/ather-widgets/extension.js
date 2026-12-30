@@ -137,9 +137,11 @@ class MemoryCard extends St.BoxLayout {
         };
 
         const memory = group('الذاكرة', '');
-        // the fourth line is the mockup's, not an uptime: "last updated" and the time
-        // it happened, which is a real clock reading and moves with it
-        const updated = group('آخر تحديث', '');
+        // the mockup's second group is a title with a line under it: "النظام يعمل"
+        // and "آخر تحديث 12:05". Ours carried the second line's words as the title
+        // and dropped the first, which is a difference from the approved desktop
+        // even though the time itself was right.
+        const updated = group('النظام يعمل', 'آخر تحديث');
         this._memoryValue = memory.value;
         this._updatedValue = updated.value;
 
@@ -171,7 +173,7 @@ class MemoryCard extends St.BoxLayout {
         }
 
         const now = GLib.DateTime.new_now_local();
-        this._updatedValue?.set_text(toArabic(now.format('%H:%M')));
+        this._updatedValue?.set_text(`آخر تحديث ${toArabic(now.format('%H:%M'))}`);
     }
 });
 
