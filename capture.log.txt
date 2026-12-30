@@ -1,0 +1,44 @@
+  acceleration: kvm
+  qemu refused to start with kvm, its own words:
+qemu-system-x86_64: CPU model 'host' requires KVM or HVF
+
+  running without kvm
+  qemu pid 3710
+  t+8s bright pixels in the top rows: 18
+  t+16s bright pixels in the top rows: 0
+  t+24s bright pixels in the top rows: 18
+  t+32s bright pixels in the top rows: 0
+  t+40s bright pixels in the top rows: 0
+  t+48s bright pixels in the top rows: 0
+  t+56s bright pixels in the top rows: 0
+  t+64s bright pixels in the top rows: 0
+  t+72s bright pixels in the top rows: 0
+  t+80s bright pixels in the top rows: 0
+  t+88s bright pixels in the top rows: 0
+  t+96s bright pixels in the top rows: 0
+  t+104s bright pixels in the top rows: 0
+  t+112s bright pixels in the top rows: 0
+  t+120s bright pixels in the top rows: 0
+  t+128s bright pixels in the top rows: 0
+  t+136s bright pixels in the top rows: 0
+  t+144s bright pixels in the top rows: 0
+  t+152s bright pixels in the top rows: 0
+  t+160s bright pixels in the top rows: 0
+  t+168s bright pixels in the top rows: 0
+  t+176s bright pixels in the top rows: 0
+  t+184s bright pixels in the top rows: 0
+  t+192s bright pixels in the top rows: 0
+  t+200s bright pixels in the top rows: 0
+  t+208s bright pixels in the top rows: 4162
+  session up: True
+  frame 01-desktop.png: written
+  frame 02-quick-settings.png: written
+  frame 03-overview.png: written
+  frame 04-app-grid.png: written
+  frame 05-lock-screen.png: written
+  frames written: 5 -> 01-desktop.png, 02-quick-settings.png, 03-overview.png, 04-app-grid.png, 05-lock-screen.png
+  01-desktop.png: 1 distinct colours
+  02-quick-settings.png: 1 distinct colours
+  03-overview.png: 1 distinct colours
+  04-app-grid.png: 1 distinct colours
+  05-lock-screen.png: 1 distinct colours
