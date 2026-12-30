@@ -48,6 +48,13 @@ plymouth-plugin-two-step
 NetworkManager
 flatpak
 glibc-langpack-ar
+# run 103's installer sat on "Initializing..." for seven minutes and the serial log
+# says why: pyanaconda/modules/common/__init__.py line 61 calls
+# locale.setlocale(LC_ALL, DEFAULT_LANG) and DEFAULT_LANG is en_US.UTF-8, which is
+# not in the image once glibc-all-langpacks is gone. "locale.Error: unsupported
+# locale setting", the Boss exits, and the page waits for it forever. English is a
+# build dependency of the installer, not a nicety.
+glibc-langpack-en
 langpacks-ar
 # the shell can only draw a theme of its own through User Themes, and a dock that
 # stays on screen is not stock GNOME. Both have to come from the package list: dnf
@@ -1517,6 +1524,8 @@ AR_OK=0
 if rpm -q glibc-langpack-ar >/dev/null 2>&1 && locale -a 2>/dev/null | grep -qi '^ar_EG'; then
   AR_OK=1
   echo "ATHER: locale -a says: $(locale -a 2>/dev/null | grep -i '^ar' | tr '\n' ' ')"
+echo "ATHER: the installer's own default language: $(grep -m1 '^default_language' /etc/anaconda/anaconda.conf 2>/dev/null)"
+echo "ATHER: en_US resolves: $(locale -a 2>/dev/null | grep -ci '^en_US')"
 else
   echo "ATHER: the Arabic locale does not resolve - glibc-all-langpacks stays" >&2
 fi
