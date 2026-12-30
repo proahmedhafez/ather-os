@@ -1,0 +1,73 @@
+name: Live demo
+
+# Ahmed wants to try the system himself instead of downloading 2.13 GB. This boots
+# the released ISO on a runner and puts its screen behind a tunnel with a password.
+on:
+  push:
+    branches: ["demo/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  demo:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Tools
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq qemu-system-x86 novnc websockify >/dev/null
+          curl -sSL -o /tmp/cloudflared https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64
+          sudo install -m755 /tmp/cloudflared /usr/local/bin/cloudflared
+          cloudflared --version
+          ls /usr/share/novnc | head -5
+
+      - name: The image
+        run: |
+          set -euo pipefail
+          curl -sSL -o /tmp/ather.iso \
+            "https://github.com/proahmedhafez/ather-os/releases/download/v0.5.0/Ather-OS-0.5.0-x86_64.iso"
+          B=$(stat -c %s /tmp/ather.iso)
+          echo "ATHER-DEMO: iso bytes=$B (expected 2128625664)"
+          [ "$B" = "2128625664" ] || { echo "ATHER-DEMO: the image is not the released one" >&2; exit 1; }
+
+      - name: Boot it and open the way in
+        run: |
+          set -euo pipefail
+          PW="ather-$RANDOM$RANDOM"
+          echo "ATHER-DEMO: password=$PW" | tee /tmp/demo.txt
+          nohup python3 ci/start-demo.py /tmp/ather.iso "$PW" > /tmp/demo-boot.log 2>&1 &
+          sleep 25
+          cat /tmp/demo-boot.log
+          nohup websockify --web /usr/share/novnc 6080 localhost:5901 > /tmp/ws.log 2>&1 &
+          sleep 5
+          nohup cloudflared tunnel --no-autoupdate --url http://localhost:6080 > /tmp/tunnel.log 2>&1 &
+          for i in $(seq 1 40); do
+            HOST=$(grep -oE 'https://[a-z0-9-]+\.trycloudflare\.com' /tmp/tunnel.log | head -1 || true)
+            [ -n "$HOST" ] && break
+            sleep 3
+          done
+          if [ -z "$HOST" ]; then
+            echo "ATHER-DEMO: the tunnel did not come up - tail of its log:" >&2
+            tail -20 /tmp/tunnel.log >&2
+            exit 1
+          fi
+          NAME=${HOST#https://}
+          echo "ATHER-DEMO: url=$HOST/vnc.html?autoconnect=1&host=$NAME&port=443&path=websockify"
+          echo "ATHER-DEMO: password=$PW"
+          curl -s -o /dev/null -w "ATHER-DEMO: local novnc http=%{http_code}\n" http://localhost:6080/vnc.html
+          echo "ATHER-DEMO: keeping the session open for 170 minutes"
+          sleep 10200
+
+      - name: Always show the logs
+        if: always()
+        run: |
+          echo "=== boot ==="; tail -30 /tmp/demo-boot.log || true
+          echo "=== websockify ==="; tail -10 /tmp/ws.log || true
+          echo "=== tunnel ==="; tail -20 /tmp/tunnel.log || true
+          echo "=== serial ==="; tail -30 /tmp/demo-serial.log || true
