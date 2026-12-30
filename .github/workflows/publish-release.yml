@@ -1,0 +1,75 @@
+name: Publish the release
+
+# The ISO is 2.13 GB. Uploading it from outside the runner does not fit in the
+# tooling's time limit (14 MB/s, 2.1 GB = 148 s against a 120 s ceiling), so the
+# runner does it: it already has the artifact and a fast path to GitHub.
+on:
+  push:
+    branches: ["release/**"]
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: the build run that carries the ISO
+        required: true
+        default: "52811819114"
+      release_id:
+        description: the draft release to fill
+        required: true
+        default: "504390976"
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      RUN_ID: ${{ github.event.inputs.run_id || '52811819114' }}
+      RELEASE_ID: ${{ github.event.inputs.release_id || '504390976' }}
+    steps:
+      - name: Take the ISO out of the build run
+        run: |
+          set -euo pipefail
+          gh api "repos/${{ github.repository }}/actions/runs/${RUN_ID}/artifacts" \
+            --jq '.artifacts[] | select(.name=="fedora-iso") | .id' > /tmp/aid
+          AID=$(cat /tmp/aid)
+          echo "artifact id: $AID"
+          gh api "repos/${{ github.repository }}/actions/artifacts/${AID}/zip" > /tmp/iso.zip
+          mkdir -p out && cd out && unzip -o -q /tmp/iso.zip
+          ls -l
+          ISO=$(ls *.iso | head -1)
+          echo "ISO=$ISO" >> "$GITHUB_ENV"
+          echo "ATHER: ISO bytes: $(stat -c %s "$ISO") (limit 2147483648, headroom $((2147483648-$(stat -c %s "$ISO"))))"
+          sha256sum "$ISO" | tee /tmp/sha.txt
+          echo "SHA_LINE=$(cat /tmp/sha.txt)" >> "$GITHUB_ENV"
+
+      - name: Put it on the release
+        run: |
+          set -euo pipefail
+          gh api "repos/${{ github.repository }}/releases/${RELEASE_ID}/assets" \
+            --jq '.[].name' | while read -r n; do
+              [ -z "$n" ] && continue
+              id=$(gh api "repos/${{ github.repository }}/releases/${RELEASE_ID}/assets" --jq ".[] | select(.name==\"$n\") | .id")
+              echo "removing the old asset $n ($id)"; gh api -X DELETE "repos/${{ github.repository }}/releases/assets/$id" || true
+            done
+          gh release upload "v0.5.0" "out/${ISO}" --repo "${{ github.repository }}" --clobber
+          gh api "repos/${{ github.repository }}/releases/${RELEASE_ID}" --jq '{tag: .tag_name, assets: [.assets[] | {name, size, state}]}'
+
+      - name: Publish it
+        run: |
+          set -euo pipefail
+          gh api -X PATCH "repos/${{ github.repository }}/releases/${RELEASE_ID}" \
+            -f draft=false -f prerelease=false \
+            -f body="Ather OS 0.5.0 — صورة حيّة مبنية على فيدورا ٤٥.
+
+- سطح مكتب عربي بالكامل: ar_EG، اتجاه من اليمين لليسار، IBM Plex Sans Arabic
+- المثبّت (أنكوندا) بواجهته العربية وألوان أثر
+- ثيم أيقونات Ather
+- «ثبّت أثر» في الدوك: يفتح المثبّت على الصورة الحيّة، ويصبح «عن هذا النظام» بعد التثبيت
+
+${SHA_LINE}"
+          gh api "repos/${{ github.repository }}/releases/${RELEASE_ID}" \
+            --jq '{draft, tag_name, html_url, assets: [.assets[] | {name, size, state}]}'
