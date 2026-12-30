@@ -959,6 +959,33 @@ fi
 # reported from the intention.
 ENABLED="['user-theme@gnome-shell-extensions.gcampax.github.com', 'dash-to-dock@micxgx.gmail.com', 'blur-my-shell@aunetx', 'ather-widgets@ather.os']"
 sed -i "s|^enabled-extensions=.*|enabled-extensions=$ENABLED|" /etc/dconf/db/local.d/10-ather-theme
+# ---- the names that are ours to give --------------------------------------
+# Run 88's app grid still said "Utilities" under the folder while every other
+# name on the screen was Arabic. That word is not in gnome-shell.mo: a folder's
+# name comes from a .directory file, and this is that file. The scanner is the
+# same story one level down - its Arabic name was cut to "ماسح المس..." in the
+# grid, so it is given the short word the word list already settled on.
+install -d /usr/share/desktop-directories
+cat > /usr/share/desktop-directories/gnome-utilities.directory <<'UTILDIR'
+[Desktop Entry]
+Type=Directory
+Name=Utilities
+Name[ar]=الأدوات
+Comment=Utilities
+Comment[ar]=أدوات النظام
+Icon=applications-utilities
+UTILDIR
+echo "ATHER: the Utilities folder name: $(grep -m1 '^Name\[ar\]=' /usr/share/desktop-directories/gnome-utilities.directory)"
+for f in /usr/share/applications/org.gnome.SimpleScan.desktop /usr/share/applications/simple-scan.desktop; do
+  [ -f "$f" ] || continue
+  if ! grep -q '^Name\[ar\]=' "$f"; then
+    sed -i '/^Name=/a Name[ar]=الماسح' "$f"
+  else
+    sed -i 's/^Name\[ar\]=.*/Name[ar]=الماسح/' "$f"
+  fi
+  echo "ATHER: the scanner's name in $f: $(grep -m1 '^Name\[ar\]=' "$f")"
+done
+
 # ---- the icon theme -------------------------------------------------------
 # 146 names across seven sizes, installed as the theme the session asks for. The
 # count is read back from disk: a theme with an index.theme and no icons looks
