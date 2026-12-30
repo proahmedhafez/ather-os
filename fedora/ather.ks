@@ -278,6 +278,29 @@ APROD
     fi
   done
   echo "ATHER: anaconda product: $(grep product_name /etc/anaconda/product.d/ather.conf)"
+  # anaconda reads the product name from .buildstamp, and its web interface draws
+  # that name in its own top bar. Without this the installer says Fedora whatever
+  # product.d says.
+  cat > /.buildstamp <<'BSTAMP'
+[Main]
+Product=Ather OS
+Version=0.5.0
+BugURL=https://github.com/proahmedhafez/ather-os/issues
+IsFinal=True
+BSTAMP
+  echo "ATHER: buildstamp product: $(grep '^Product=' /.buildstamp)"
+  # and the strings that are baked into the web interface itself. The HTML and the
+  # JSON are safe to rewrite; the minified bundles are not, so they are counted and
+  # printed here instead - a name this build cannot change is worth seeing in the
+  # log rather than finding in a frame.
+  for f in $(grep -rIl -E 'Anaconda|Fedora' /usr/share/cockpit/anaconda-webui \
+             --include='*.html' --include='*.json' 2>/dev/null); do
+    sed -i 's/Anaconda Installer/Ather OS/g; s/Anaconda/Ather OS/g; s/Fedora Linux/Ather OS/g' "$f"
+    echo "ATHER: brand string rewritten in $f"
+  done
+  echo "ATHER: brand strings left in the web interface:"
+  grep -rIoh -E 'Anaconda Installer|Anaconda|Fedora Linux|Test Day' \
+    /usr/share/cockpit/anaconda-webui 2>/dev/null | sort | uniq -c | sort -rn | head -10
   [ -x /usr/bin/liveinst ] && echo "ATHER: liveinst present" || echo "ATHER: liveinst MISSING" >&2
 else
   echo "ATHER: anaconda did not arrive" >&2
@@ -434,6 +457,38 @@ show-mounts=false
 click-action='minimize-or-previews'
 DTH
 dconf update || true
+
+# ---- the system says its own name ---------------------------------------
+# The kernel's console banner, the login screen's footer and everything that reads
+# os-release said "Fedora Linux 45 (Forty Five)". ID stays fedora because dnf,
+# systemd and the release packages look at it, and everything a person reads says
+# Ather OS.
+if [ -f /usr/lib/os-release ]; then
+  cat > /usr/lib/os-release <<'OSREL'
+NAME="Ather OS"
+VERSION="0.5.0"
+ID=fedora
+ID_LIKE="fedora"
+VERSION_ID=45
+VERSION_CODENAME=""
+PLATFORM_ID="platform:f45"
+PRETTY_NAME="Ather OS 0.5.0"
+ANSI_COLOR="0;38;2;20;20;26"
+LOGO=ather-logo
+CPE_NAME="cpe:/o:ather:ather_os:0.5"
+HOME_URL="https://github.com/proahmedhafez/ather-os"
+DOCUMENTATION_URL="https://github.com/proahmedhafez/ather-os"
+SUPPORT_URL="https://github.com/proahmedhafez/ather-os/issues"
+BUG_REPORT_URL="https://github.com/proahmedhafez/ather-os/issues"
+VARIANT="Ather OS"
+VARIANT_ID=ather
+OSREL
+  cp -f /usr/lib/os-release /etc/os-release
+  cat > /etc/issue <<'ISSUE'
+Ather OS 0.5.0 \n \l
+ISSUE
+  echo "ATHER: os-release: $(grep PRETTY_NAME /etc/os-release)"
+fi
 
 # ---- the greeter wears the theme too -------------------------------------
 # gdm runs the greeter as its own user with its own dconf database, so a theme
