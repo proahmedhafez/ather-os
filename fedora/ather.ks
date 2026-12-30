@@ -991,6 +991,10 @@ primary-color='#050505'
 enabled-extensions=['user-theme@gnome-shell-extensions.gcampax.github.com', 'ather-widgets@ather.os']
 [org/gnome/shell/extensions/user-theme]
 name='Ather'
+# the greeter has one keyboard layout and nothing to switch to, so it has no
+# reason to carry a layout indicator in its bar
+[org/gnome/desktop/input-sources]
+sources=[('xkb','us')]
 DGDM
 if [ ! -f /etc/dconf/profile/gdm ]; then
   cat > /etc/dconf/profile/gdm <<'DGPROF'
