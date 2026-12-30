@@ -645,6 +645,21 @@ export default class AtherWidgetsExtension extends Extension {
                 if (module.dockManager && this._chrome) {
                     this._chrome._dock = module.dockManager;
                     console.log('ather-widgets: dash-to-dock manager found, the dock follows the bar');
+                    // dash-to-dock loads its own stylesheet when it enables, and its
+                    // rules for the dock's background have the same specificity as
+                    // ours - so whichever loaded last wins, and the frame showed a
+                    // zero-pixel change in the dock's region. Ours is loaded again
+                    // here, after it, so our edge line and padding are the ones that
+                    // apply.
+                    try {
+                        if (this._theme && this._css) {
+                            this._theme.unload_stylesheet(this._css);
+                            this._theme.load_stylesheet(this._css);
+                            console.log('ather-widgets: stylesheet loaded again after dash-to-dock');
+                        }
+                    } catch (e) {
+                        logError(e, 'ather-widgets: the stylesheet would not reload');
+                    }
                     return;
                 }
                 throw new Error('the module has no dockManager export');
