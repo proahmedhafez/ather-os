@@ -356,9 +356,15 @@ def menu_pass(iso):
             q.click("left")
             print("  double-clicked a picture to open the viewer", flush=True)
         if at == 330:
-            q.chord("alt_l", "f4")
+            # run 86 pressed Alt+F4 here and the file manager stayed on screen for the
+            # rest of the pass, so the installer was never asked for. The viewer's own
+            # close button is at 145,118 - measured in that frame - and it is the
+            # control the application actually draws.
+            q.pointer(145, 118)
+            time.sleep(1)
+            q.click("left")
             time.sleep(2)
-            print("  closed the file manager", flush=True)
+            print("  closed the file manager with its own close button", flush=True)
         if at == 360:
             q.pointer(640, 400)
             time.sleep(1)

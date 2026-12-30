@@ -56,6 +56,7 @@ langpacks-ar
 gnome-shell-extension-user-theme
 gnome-shell-extension-dash-to-dock
 unzip
+gettext
 # the settings app is GTK4 + WebKit 6 + Python, and its spec asks for the Noto
 # Arabic family beside our own Plex
 webkitgtk6.0
@@ -92,6 +93,9 @@ mkdir -p "$S/usr/share/doc/ather"
 # section below). Without this line the copy below finds nothing and anaconda keeps
 # its own artwork, which is exactly what run 81 shipped while reporting success.
 [ -d /work/branding/installer ] && cp -a /work/branding/installer "$S/usr/share/ather/branding/installer"
+# the .po files the build merges: run 86 looked for them, found nothing, and said
+# so only in a log nobody reads. They travel with the image now.
+[ -d /work/branding/locale ] && cp -a /work/branding/locale "$S/usr/share/ather/branding/locale"
 [ -f /work/branding/packages/ather-files-0.1.0-1.fc45.noarch.rpm ] && cp -a /work/branding/packages/ather-files-0.1.0-1.fc45.noarch.rpm "$S/tmp/ather-files.rpm"
 [ -f /work/branding/packages/ather-settings-0.5.0-1.fc45.noarch.rpm ] && cp -a /work/branding/packages/ather-settings-0.5.0-1.fc45.noarch.rpm "$S/tmp/ather-settings.rpm"
 [ -f /work/branding/extensions/blur-my-shell-v81.zip ] && cp -a /work/branding/extensions/blur-my-shell-v81.zip "$S/usr/share/ather/branding/blur-my-shell-v81.zip"
@@ -282,12 +286,15 @@ BSTAMP
   # one ever photographed and it was English, with العربية (مصر) three lines down
   # the list. This is the key that decides it.
   mkdir -p /etc/anaconda
-  if [ -f /etc/anaconda/anaconda.conf ] && grep -q '^\[Localization\]' /etc/anaconda/anaconda.conf; then
-    sed -i 's/^default_language\s*=.*/default_language = ar_EG.UTF-8/' /etc/anaconda/anaconda.conf
+  if grep -q '^\[Localization\]' /etc/anaconda/anaconda.conf 2>/dev/null; then
+    sed -i 's/^default_language.*/default_language = ar_EG.UTF-8/' /etc/anaconda/anaconda.conf
   else
     printf '\n[Localization]\ndefault_language = ar_EG.UTF-8\n' >> /etc/anaconda/anaconda.conf
   fi
-  echo "ATHER: anaconda default language: $(grep -A2 '^\[Localization\]' /etc/anaconda/anaconda.conf | grep default_language)"
+  # printed whole, because run 86's one-line check printed an empty value and the
+  # reason was not in the log
+  echo "ATHER: anaconda.conf, last lines:"
+  tail -6 /etc/anaconda/anaconda.conf
   # and the strings that are baked into the web interface itself. The HTML and the
   # JSON are safe to rewrite; the minified bundles are not, so they are counted and
   # printed here instead - a name this build cannot change is worth seeing in the
@@ -1097,6 +1104,10 @@ ls -l /usr/share/locale/ar/LC_MESSAGES/gnome-shell.mo /usr/share/locale/ar/LC_ME
 ls -l /usr/share/locale/ar/LC_MESSAGES/gnome-software.mo 2>&1
 echo "--- the clock card's own reading"
 journalctl -b --no-pager 2>/dev/null | grep -F 'ather-widgets: clock card' | tail -6
+echo "--- the greeter's database"
+ls -l /etc/dconf/db/gdm /etc/dconf/profile/gdm 2>&1
+grep -c . /etc/dconf/db/gdm.d/00-ather 2>/dev/null
+grep -ao 'ather-widgets@ather.os' /etc/dconf/db/gdm 2>/dev/null | head -2
 echo "--- update banner settings"
 gsettings get org.gnome.software allow-updates 2>&1
 gsettings get org.gnome.software download-updates 2>&1
