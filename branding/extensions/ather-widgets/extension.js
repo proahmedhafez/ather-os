@@ -197,26 +197,12 @@ class ClockCard extends St.BoxLayout {
             x_expand: true,
             style_class: 'ather-clock-timebox',
         });
-        this._cells = [];
-        for (const wide of [false, false, true, false, false]) {
-            const cell = new St.Label({
-                style_class: wide ? 'ather-clock-colon' : 'ather-clock-digit',
-                text: '',
-                x_align: Clutter.ActorAlign.CENTER,
-                y_align: Clutter.ActorAlign.CENTER,
-            });
-            this._cells.push(cell);
-            cells.push(cell);
-        }
-        for (const cell of (rtl ? cells.slice().reverse() : cells))
-            this._timeBox.add_child(cell);
-        console.log(`ather-widgets: time cells added ${rtl ? 'reversed' : 'in order'} ` +
-                    `for direction ${rtl ? 'RTL' : 'LTR'}`);
         // The session runs right-to-left, and a horizontal box lays its children out
         // in the session's direction: the time 14:10 was drawn as 01:41. Pinning the
-        // box to LTR did not change that - run 84's frame still shows the digits in
-        // reverse - so the cells are added in the order that *renders* as the string:
-        // under RTL the box takes them right to left, so they go in backwards.
+        // box to LTR changed nothing in run 84's frame, so the cells are added in the
+        // order that *renders* as the string: under RTL the box takes them right to
+        // left, so they go in backwards. The cells themselves stay in string order,
+        // because refresh() writes the digits by position.
         let rtl = false;
         try {
             rtl = this.get_text_direction() === Clutter.TextDirection.RTL;
@@ -224,6 +210,19 @@ class ClockCard extends St.BoxLayout {
             logError(e, 'ather-widgets: could not read the text direction');
         }
         const cells = [];
+        for (const wide of [false, false, true, false, false]) {
+            cells.push(new St.Label({
+                style_class: wide ? 'ather-clock-colon' : 'ather-clock-digit',
+                text: '',
+                x_align: Clutter.ActorAlign.CENTER,
+                y_align: Clutter.ActorAlign.CENTER,
+            }));
+        }
+        this._cells = cells;
+        for (const cell of (rtl ? cells.slice().reverse() : cells))
+            this._timeBox.add_child(cell);
+        console.log(`ather-widgets: time cells added ${rtl ? 'reversed' : 'in order'} ` +
+                    `for direction ${rtl ? 'RTL' : 'LTR'}`);
 
         this._date = new St.Label({style_class: 'ather-clock-date', text: ''});
         this._second = new St.Label({style_class: 'ather-clock-second', text: ''});
