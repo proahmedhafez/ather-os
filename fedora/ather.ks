@@ -522,6 +522,17 @@ LOGINCSS
   background-color: #07070c;
 }
 
+/* ---- no accent colour --------------------------------------------------
+   This desktop is white and charcoal; a coloured accent pulls the eye to a
+   control that is not the point. St takes -st-accent-color from the accent-color
+   setting and cascades it, and nothing in the sheet declares it, so declaring it
+   on stage is what makes a checked quick toggle, a selection and a switch our
+   near-white instead of the setting's slate. */
+stage {
+  -st-accent-color: #e8e8ee;
+  -st-accent-fg-color: #101013;
+}
+
 /* ---- the workspace switcher above the app grid -------------------------
    Two live window previews sit between the search field and the first row of
    icons, and they push the grid down. They are not part of the grid and nothing in
