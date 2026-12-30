@@ -63,13 +63,6 @@ jobs:
           set -euo pipefail
           gh api -X PATCH "repos/${{ github.repository }}/releases/${RELEASE_ID}" \
             -f draft=false -f prerelease=false \
-            -f body="Ather OS 0.5.0 — صورة حيّة مبنية على فيدورا ٤٥.
-
-- سطح مكتب عربي بالكامل: ar_EG، اتجاه من اليمين لليسار، IBM Plex Sans Arabic
-- المثبّت (أنكوندا) بواجهته العربية وألوان أثر
-- ثيم أيقونات Ather
-- «ثبّت أثر» في الدوك: يفتح المثبّت على الصورة الحيّة، ويصبح «عن هذا النظام» بعد التثبيت
-
-${SHA_LINE}"
+            -F body=@docs/release-notes-0.5.0.md
           gh api "repos/${{ github.repository }}/releases/${RELEASE_ID}" \
             --jq '{draft, tag_name, html_url, assets: [.assets[] | {name, size, state}]}'
