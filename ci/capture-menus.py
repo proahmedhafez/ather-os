@@ -223,10 +223,9 @@ def main():
     time.sleep(4)
     q.shot("03-overview.png")
 
-    # the app grid is the nine-dot button at the left of the dock
-    q.pointer(509, 714)
-    time.sleep(1)
-    q.click()
+    # the app grid: Super+A is the shell's own binding for it, and a click on the
+    # nine-dot button only worked while the pointer happened to be over the dock
+    q.chord("meta_l", "a")
     time.sleep(4)
     q.shot("04-app-grid.png")
     q.key("esc")
