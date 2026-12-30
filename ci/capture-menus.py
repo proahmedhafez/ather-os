@@ -113,6 +113,22 @@ def colours(path):
         return 0
 
 
+def panel_bright(path):
+    """Bright pixels in the top forty rows.
+
+    The top bar's clock and status icons are near-white; plymouth's splash has
+    nothing in those rows at all. This is the difference between a boot and a
+    session, which a colour count cannot tell apart."""
+    try:
+        from PIL import Image
+        im = Image.open(path).convert("L")
+        w, h = im.size
+        top = im.crop((0, 0, w, 40))
+        return sum(1 for p in top.getdata() if p > 140)
+    except Exception:
+        return 0
+
+
 def main():
     # try the accelerator, and fall back rather than fail the run: /dev/kvm
     # existing does not mean this machine can use it
@@ -147,21 +163,28 @@ def main():
     print(f"  qemu pid {proc.pid}", flush=True)
     q = Qmp(QMP)
 
-    # wait for a painted screen, not for a stopwatch
+    # wait for the panel, not for a stopwatch and not for "some colours".
+    # The first attempt counted colours and called plymouth's splash a session:
+    # five frames of the boot logo, every one of them reported as a surface. The
+    # panel's clock and status icons are bright pixels in the top forty rows, and
+    # the splash has none there, so that is the signal.
     up = False
-    for i in range(40):
-        time.sleep(10)
-        probe = os.path.join(OUT, "probe.png")
+    probe = os.path.join(OUT, "probe.png")
+    for i in range(45):
+        time.sleep(8)
         q.cmd({"execute": "screendump", "arguments": {"filename": probe, "format": "png"}})
-        n = colours(probe)
-        print(f"  t+{(i + 1) * 10}s distinct colours: {n}", flush=True)
-        if n > 60:
+        bright = panel_bright(probe)
+        print(f"  t+{(i + 1) * 8}s bright pixels in the top rows: {bright}", flush=True)
+        if bright > 30:
             up = True
             break
     print(f"  session up: {up}", flush=True)
     if not up:
         q.shot("00-not-up.png")
-
+        sys.exit(1)
+    # the shell draws the panel before the session has finished starting, and a
+    # first-run dialog or the wallpaper still settling would land in the frames
+    time.sleep(15)
     time.sleep(8)
     q.shot("01-desktop.png")
 

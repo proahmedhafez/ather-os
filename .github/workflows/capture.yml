@@ -59,14 +59,20 @@ jobs:
             name="capture-$(basename "$f")"
             B64=$(base64 -w0 "$f")
             SHA=$(gh api "repos/${{ github.repository }}/contents/$name?ref=status" --jq .sha 2>/dev/null || true)
-            gh api -X PUT "repos/${{ github.repository }}/contents/$name" \
-              -f message="a frame of the shell: $name" -f content="$B64" -f branch=status ${SHA:+-f sha=$SHA} \
-              --jq .commit.sha && echo "ATHER-CAP: $name written"
+            # the body goes through a file: a 175 KB frame's base64 in argv is
+            # "Argument list too long", which is how the first pass lost its frames
+            jq -n --arg m "a frame of the shell: $name" --arg c "$B64" \
+                  --arg b "status" --arg s "$SHA" \
+                  '{message:$m,content:$c,branch:$b} + (if $s == "" then {} else {sha:$s} end)' > /tmp/body.json
+            gh api -X PUT "repos/${{ github.repository }}/contents/$name" --input /tmp/body.json > /dev/null \
+              && echo "ATHER-CAP: $name written"
           done
-          R=$(tail -c 60000 ci-out.log | base64 -w0)
+          B64=$(tail -c 60000 ci-out.log | base64 -w0)
           SHA=$(gh api "repos/${{ github.repository }}/contents/capture.log.txt?ref=status" --jq .sha 2>/dev/null || true)
-          gh api -X PUT "repos/${{ github.repository }}/contents/capture.log.txt" \
-            -f message="the capture pass log" -f content="$R" -f branch=status ${SHA:+-f sha=$SHA} --jq .commit.sha
+          jq -n --arg m "the capture pass log" --arg c "$B64" --arg b "status" --arg s "$SHA" \
+                '{message:$m,content:$c,branch:$b} + (if $s == "" then {} else {sha:$s} end)' > /tmp/body.json
+          gh api -X PUT "repos/${{ github.repository }}/contents/capture.log.txt" --input /tmp/body.json > /dev/null \
+            && echo "ATHER-CAP: the log written"
 
       - name: Upload the frames
         if: always()
