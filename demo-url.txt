@@ -1,4 +1,3 @@
-status=live
-url=https://sodium-appendix-prize-striking.trycloudflare.com/vnc.html?autoconnect=1&resize=scale
-password=ather-304515115
-checked=200 with <title>noVNC</title> at 2026-12-30T21:55Z
+status=closed
+closed_at=2026-12-30T20:07Z
+note=Ahmed finished trying. The tunnel was not cancelled: the token cannot cancel runs (403 Resource not accessible by personal access token, on both cancel and force-cancel). The runner ends it when its 170-minute keep-open step finishes.
