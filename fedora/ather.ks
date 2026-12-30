@@ -1177,22 +1177,27 @@ short_name /usr/share/applications/org.gnome.Terminal.desktop الطرفية
 short_name /usr/share/applications/org.gnome.Ptyxis.desktop الطرفية
 short_name /usr/share/applications/org.gnome.Snapshot.desktop الكاميرا
 short_name /usr/share/applications/snapshot.desktop الكاميرا
-short_name /usr/share/applications/org.gnome.Contacts.desktop جهات الاتصال
-short_name /usr/share/applications/gnome-contacts.desktop جهات الاتصال
+short_name /usr/share/applications/org.gnome.Contacts.desktop الأشخاص
+short_name /usr/share/applications/gnome-contacts.desktop الأشخاص
 # the rest of the word list, approved one by one: each was a clipped, machine-cut
 # or wrong Arabic name in the grid. Latin brand names are left alone on purpose -
 # "Firefox" is a brand, not a translation.
-short_name /usr/share/applications/org.gnome.Characters.desktop الحروف والرموز
 short_name /usr/share/applications/org.gnome.Tour.desktop جولة تعريفية
 short_name /usr/share/applications/org.gnome.TextEditor.desktop محرر النصوص
 short_name /usr/share/applications/org.gnome.Software.desktop البرمجيات
-short_name /usr/share/applications/org.gnome.SimpleScan.desktop ماسح المستندات
+short_name /usr/share/applications/org.gnome.SimpleScan.desktop الماسح
 short_name /usr/share/applications/org.gnome.SystemMonitor.desktop مراقب النظام
 short_name /usr/share/applications/org.gnome.Logs.desktop السجلات
 short_name /usr/share/applications/org.gnome.Decibels.desktop مشغل الصوت
 short_name /usr/share/applications/org.gnome.Showtime.desktop مشغل الفيديو
 short_name /usr/share/applications/org.gnome.Connections.desktop الاتصالات
 short_name /usr/share/applications/org.gnome.ColorProfileViewer.desktop ملفات الألوان
+# the tile is about eleven characters wide, and a name that does not fit is drawn
+# with an ellipsis, which is what made the grid look broken: seven clipped names in
+# one screen. These are the long ones, shortened before a frame has to say so.
+short_name /usr/share/applications/org.gnome.Papers.desktop المستندات
+short_name /usr/share/applications/org.gnome.baobab.desktop مساحة القرص
+short_name /usr/share/applications/org.freedesktop.MalcontentControl.desktop الرقابة
 # two entries in the grid are not applications a person launches: a media-server
 # preferences dialog and a second copy of the system monitor. Hidden, not removed.
 hide_entry() {
@@ -1206,6 +1211,9 @@ hide_entry() {
   echo "ATHER: hidden from the grid: $(basename "$f")"
 }
 hide_entry /usr/share/applications/rygel-preferences.desktop
+# a character map and a font manager side by side read as two font apps: the map is
+# for people who need a code point, the font manager is the one a person opens
+hide_entry /usr/share/applications/org.gnome.Characters.desktop
 hide_entry /usr/share/applications/gnome-system-monitor-kde.desktop
 
 # ---- the keyboard and the surfaces that still read as the distribution -----
