@@ -53,3 +53,9 @@ msgstr "حدّد التطبيقات التي تفتح الروابط والمل�
 
 msgid "Scanner"
 msgstr "الماسح"
+
+# gnome-shell, the lock screen's date. The shell asks for this C format string
+# through gettext, so the order is ours to set: "%A %B %-d" reads "الأربعاء ديسمبر
+# 30" - Arabic words in English order - and "%A %e %B" reads "الأربعاء 30 ديسمبر".
+msgid "%A %B %-d"
+msgstr "%A %e %B"
