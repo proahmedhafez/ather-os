@@ -302,6 +302,25 @@ BSTAMP
   grep -rIoh -E 'Anaconda Installer|Anaconda|Fedora Linux|Test Day' \
     /usr/share/cockpit/anaconda-webui 2>/dev/null | sort | uniq -c | sort -rn | head -10
   [ -x /usr/bin/liveinst ] && echo "ATHER: liveinst present" || echo "ATHER: liveinst MISSING" >&2
+  # The installer asked for a password in run 84, and the dialog it put up is in
+  # English - the text comes from the action's own policy file, not from a
+  # translation anyone can install. Asking the person sitting in the live session
+  # for the password of that same session is a dialog with no decision in it, so it
+  # is answered for them: the live user, the installer, nothing else.
+  mkdir -p /etc/polkit-1/rules.d
+  cat > /etc/polkit-1/rules.d/49-ather-liveinst.rules <<'PKRULE'
+// the live user may start the installer without re-entering their own password
+polkit.addRule(function(action, subject) {
+    if (subject.user != "ahmed")
+        return;
+    if (action.id == "org.fedoraproject.pkexec.liveinst")
+        return polkit.Result.YES;
+    if (action.id == "org.freedesktop.policykit.exec" &&
+        action.lookup("program") == "/usr/bin/liveinst")
+        return polkit.Result.YES;
+});
+PKRULE
+  echo "ATHER: polkit rule for liveinst: $(grep -c . /etc/polkit-1/rules.d/49-ather-liveinst.rules) lines"
 else
   echo "ATHER: anaconda did not arrive" >&2
 fi
