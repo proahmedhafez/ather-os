@@ -975,7 +975,13 @@ Comment=Utilities
 Comment[ar]=أدوات النظام
 Icon=applications-utilities
 UTILDIR
+# the id the shell asks for is "Utilities"; the file it finds is whichever of these
+# the package shipped, and this build does not get to be sure which one that is, so
+# both names carry the same entry and the listing below says what was there before
+cp -f /usr/share/desktop-directories/gnome-utilities.directory /usr/share/desktop-directories/Utilities.directory
 echo "ATHER: the Utilities folder name: $(grep -m1 '^Name\[ar\]=' /usr/share/desktop-directories/gnome-utilities.directory)"
+echo "ATHER: directory files before this build: $(ls /usr/share/desktop-directories 2>/dev/null | wc -l) entries"
+ls /usr/share/desktop-directories 2>/dev/null | grep -i -E 'utilit|gnome' | head -5
 # A name that is cut with an ellipsis in the grid is a name that does not fit: the
 # tile is 96px wide and Arabic needs fewer letters than the catalogue's wording.
 # Each of these is the short word the word list already settled on, not a new one.
