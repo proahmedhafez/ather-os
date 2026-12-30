@@ -36,6 +36,8 @@ user --name=ahmed --password=ather --plaintext --groups=wheel
 kernel
 kernel-modules
 ather-plymouth
+anaconda-live
+anaconda-install-img-deps
 dracut-live
 dracut-config-generic
 linux-firmware
@@ -230,6 +232,42 @@ method=auto
 NMCON
 chmod 600 /etc/NetworkManager/system-connections/ather-wired.nmconnection
 echo "ATHER: network profile: $(grep '^id=' /etc/NetworkManager/system-connections/ather-wired.nmconnection)"
+
+# ---- the installer -------------------------------------------------------
+# Ahmed asked for the install screen, and there is none in a live build until
+# anaconda is in it. anaconda-live carries liveinst; anaconda-install-img-deps
+# carries the install-time dependencies. What is customisable is defined by
+# anaconda itself: the pixmaps (sidebar-bg, sidebar-logo, topbar-bg), the
+# anaconda-gtk.css that points at them, and [Product] in product.d. Nothing here
+# changes a screen's layout, because that is not a product's to change.
+if [ -d /usr/share/anaconda ]; then
+  echo "ATHER: anaconda present, version $(rpm -q --qf '%{VERSION}' anaconda 2>/dev/null)"
+  mkdir -p /etc/anaconda/product.d
+  cat > /etc/anaconda/product.d/ather.conf <<'APROD'
+[Product]
+product_name = أثر
+short_product_name = Ather
+product_version = 0.5.0
+base_product = fedora
+distributor = Ather OS
+APROD
+  mkdir -p /usr/share/anaconda/pixmaps
+  B=/usr/share/ather/branding
+  [ -f "$B/installer-logo.png" ] && cp -f "$B/installer-logo.png" /usr/share/anaconda/pixmaps/sidebar-logo.png
+  [ -f "$B/installer-header.png" ] && cp -f "$B/installer-header.png" /usr/share/anaconda/pixmaps/sidebar-bg.png
+  [ -f "$B/installer-header.png" ] && cp -f "$B/installer-header.png" /usr/share/anaconda/pixmaps/topbar-bg.png
+  for f in sidebar-logo.png sidebar-bg.png topbar-bg.png; do
+    if [ -f "/usr/share/anaconda/pixmaps/$f" ]; then
+      echo "ATHER: anaconda pixmap $f $(stat -c %s "/usr/share/anaconda/pixmaps/$f") bytes"
+    else
+      echo "ATHER: anaconda pixmap $f MISSING" >&2
+    fi
+  done
+  echo "ATHER: anaconda product: $(grep product_name /etc/anaconda/product.d/ather.conf)"
+  [ -x /usr/bin/liveinst ] && echo "ATHER: liveinst present" || echo "ATHER: liveinst MISSING" >&2
+else
+  echo "ATHER: anaconda did not arrive" >&2
+fi
 
 # ---- the theme ---------------------------------------------------------
 # The shell can only draw a theme of its own through the User Themes extension,
