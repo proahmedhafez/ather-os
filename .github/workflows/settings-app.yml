@@ -72,6 +72,8 @@ jobs:
               echo "ATHER-SETTINGS: $name -> $(ls -l /work/out/*$name.png 2>/dev/null | wc -l) files"
               echo "---- log $name ----"; tail -25 /tmp/app-$name.log
             }
+            echo "==== what the network card reads ===="
+            timeout 40 dbus-run-session -- python3 /work/settings/diag-net.py /usr/libexec/ather-settings 2>&1 || true
             timeout 30 dbus-run-session -- python3 /work/settings/diag.py 2>&1 | tail -3 || true
             import -window root /work/out/diag-screen.png 2>/dev/null || true
             shot app-net-demo --demo 0

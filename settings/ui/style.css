@@ -77,7 +77,7 @@ body{font-family:'IBM Plex Sans Arabic','Noto Sans Arabic',sans-serif;line-heigh
 .tg.off i{right:2px}
 .tg.on{background:rgba(246,246,247,.94);border-color:rgba(255,255,255,.95)}
 .tg.on i{left:2px;background:#17181b}
-.tg.locked{opacity:.5;cursor:default}
+.tg.locked{cursor:default;pointer-events:none}
 
 /* list rows */
 .list{display:flex;flex-direction:column}

@@ -140,6 +140,24 @@ def _wifi_rows() -> list[dict[str, Any]]:
     return rows
 
 
+DEFAULT_WIRED = re.compile(r"^Wired connection (\d+)$")
+
+
+def wired_label(raw: str, index: int) -> tuple[str, bool]:
+    """A profile's own name if a person gave it one, otherwise a readable
+    Arabic label. NetworkManager's own "Wired connection 1" and the name our
+    kickstart writes are machine names, not something to put in front of a
+    reader."""
+    if not raw:
+        return f"اتصال سلكي {arabic(index)}", False
+    match = DEFAULT_WIRED.match(raw)
+    if match:
+        return f"اتصال سلكي {arabic(match.group(1))}", False
+    if raw in ("ather-wired", "ather", "Wired connection"):
+        return f"اتصال سلكي {arabic(index)}", False
+    return raw, True
+
+
 def net_status(_: dict[str, Any] | None = None) -> dict[str, Any]:
     _, radio_out, _ = run(["nmcli", "radio", "wifi"])
     wifi_on = radio_out.strip() == "enabled"
@@ -154,12 +172,16 @@ def net_status(_: dict[str, Any] | None = None) -> dict[str, Any]:
             parts = terse(line, 4)
             if len(parts) < 4 or parts[1] != "ethernet":
                 continue
+            raw = parts[3] if parts[3] != "--" else ""
+            label, named = wired_label(raw, len(wired) + 1)
             wired.append(
                 {
                     "device": parts[0],
                     "state": parts[2],
                     "connected": parts[2] == "connected",
-                    "connection": parts[3] if parts[3] != "--" else "",
+                    "connection": raw,
+                    "label": label,
+                    "named": named,
                 }
             )
 

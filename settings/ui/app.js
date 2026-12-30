@@ -86,7 +86,7 @@ function renderNet(d) {
   const wired = d.wired && d.wired.length
     ? d.wired.map(w => `<div class="li" style="border-top:0">${svg('i-plug','li-ic')}
         <div class="li-txt"><div class="li-name">كابل الشبكة</div>
-        <div class="li-sub">${w.connected ? 'موصول' : 'غير موصول'}${w.connection ? ' · ' + esc(w.connection) : ''}</div></div>
+        <div class="li-sub">${w.connected ? 'موصول' : 'غير موصول'}${w.named ? ' · ' + esc(w.label) : ''}</div></div>
         ${toggle(w.connected, 'locked')}</div>`).join('')
     : `<div class="li" style="border-top:0">${svg('i-plug','li-ic')}
         <div class="li-txt"><div class="li-name">كابل الشبكة</div><div class="li-sub">مفيش كارت شبكة سلكية</div></div>
