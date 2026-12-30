@@ -343,39 +343,25 @@ def menu_pass(iso):
             q.enter()
             print("  opened the terminal", flush=True)
         if at == 270:
-            # our file manager, on a folder that actually has pictures in it
-            q.text("ather-files --path /usr/share/ather/branding/installer")
-            time.sleep(1)
-            q.enter()
-            print("  started the file manager", flush=True)
-        if at == 300:
-            q.pointer(400, 300)
-            time.sleep(1)
-            q.click("left")
-            time.sleep(0.12)
-            q.click("left")
-            print("  double-clicked a picture to open the viewer", flush=True)
-        if at == 330:
-            # run 86 pressed Alt+F4 here and the file manager stayed on screen for the
-            # rest of the pass, so the installer was never asked for. The viewer's own
-            # close button is at 145,118 - measured in that frame - and it is the
-            # control the application actually draws.
-            q.pointer(145, 118)
-            time.sleep(1)
-            q.click("left")
-            time.sleep(2)
-            print("  closed the file manager with its own close button", flush=True)
-        if at == 360:
-            q.pointer(640, 400)
-            time.sleep(1)
-            q.click("left")
-            time.sleep(1)
-            # the installer, typed into the terminal that is still open behind it
+            # The installer first, on a screen with nothing else on it. Runs 86 and 88
+            # both opened the file manager here to photograph it, then could not get
+            # rid of it: the close button sits wherever the window manager put the
+            # window, and the installer never came to the front in either run. The
+            # file manager's frames are already in hand from those runs; what has
+            # never been photographed is the installer's own page.
             q.text("liveinst")
             time.sleep(1)
             q.enter()
             installer_started = True
             print("  asked the session to start liveinst", flush=True)
+        if at == 300:
+            # run 84 stopped here: pkexec put up "Authentication is required to run
+            # the installer" and nothing typed into it. The polkit rule should stop
+            # that dialog appearing at all; this is the fallback if it did not.
+            q.text("ather")
+            time.sleep(1)
+            q.enter()
+            print("  answered the authentication dialog if it was up", flush=True)
         if at == 390:
             # run 84 stopped here: pkexec put up "Authentication is required to run
             # the installer" and nothing typed into it. The polkit rule should stop

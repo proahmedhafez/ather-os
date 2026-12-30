@@ -292,8 +292,14 @@ BSTAMP
   # one ever photographed and it was English, with العربية (مصر) three lines down
   # the list. This is the key that decides it.
   mkdir -p /etc/anaconda
-  if grep -q '^\[Localization\]' /etc/anaconda/anaconda.conf 2>/dev/null; then
+  # run 88 printed the file and the answer was there to read: the [Localization]
+  # section exists and has no default_language line at all, so a sed that replaces
+  # the line does nothing and the installer starts in English. The key is inserted
+  # under the section when it is absent, and only replaced when it is present.
+  if grep -q '^default_language' /etc/anaconda/anaconda.conf 2>/dev/null; then
     sed -i 's/^default_language.*/default_language = ar_EG.UTF-8/' /etc/anaconda/anaconda.conf
+  elif grep -q '^\[Localization\]' /etc/anaconda/anaconda.conf 2>/dev/null; then
+    sed -i '/^\[Localization\]/a default_language = ar_EG.UTF-8' /etc/anaconda/anaconda.conf
   else
     printf '\n[Localization]\ndefault_language = ar_EG.UTF-8\n' >> /etc/anaconda/anaconda.conf
   fi
