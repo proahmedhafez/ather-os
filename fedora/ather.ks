@@ -80,7 +80,9 @@ mkdir -p "$S/usr/share/doc/ather"
 # a second copy inside our own tree: the doc purge below runs in the chroot, where
 # /work is not visible, and the attribution is a licence term for a CC BY image
 [ -f /work/branding/WALLPAPER-CREDITS.md ] && cp -a /work/branding/WALLPAPER-CREDITS.md "$S/usr/share/ather/branding/WALLPAPER-CREDITS.md"
-[ -f /work/branding/ather-logo.svg ] && cp -a /work/branding/ather-logo.svg "$S/usr/share/ather/branding/logo.svg"
+# the wordmark is retired (branding/legacy explains why): every image slot that asks
+# for a logo gets the mark, and the name beside it is text, not a path
+[ -f /work/branding/ather-icon.svg ] && cp -a /work/branding/ather-icon.svg "$S/usr/share/ather/branding/logo.svg"
 [ -f /work/branding/ather-icon.svg ] && cp -a /work/branding/ather-icon.svg "$S/usr/share/ather/branding/icon.svg"
 [ -f /work/branding/bootmenu.png ] && cp -a /work/branding/bootmenu.png "$S/usr/share/ather/branding/bootmenu.png"
 # The theme also arrives as a real package now (ather-theme, built from this same
