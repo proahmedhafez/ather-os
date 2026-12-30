@@ -89,6 +89,10 @@ mkdir -p "$S/usr/share/doc/ather"
 [ -d /work/branding/theme/Ather ] && cp -a /work/branding/theme/Ather "$S/usr/share/themes/Ather"
 [ -f /work/branding/theme-rpm/ather-theme-0.6.0-3.fc45.noarch.rpm ] && cp -a /work/branding/theme-rpm/ather-theme-0.6.0-3.fc45.noarch.rpm "$S/tmp/ather-theme.rpm"
 [ -d /work/branding/icons ] && cp -a /work/branding/icons "$S/usr/share/ather/branding/icons"
+# the full icon theme, as the archive the icon agent ships. A tarball rather than a
+# tree because it is one artefact with one version, and the build should install the
+# thing that was checked, not whatever a directory happened to hold.
+[ -f /work/branding/icons-rpm/ather-icon-theme-04.tar.gz ] && cp -a /work/branding/icons-rpm/ather-icon-theme-04.tar.gz "$S/tmp/ather-icon-theme.tar.gz"
 # the installer's pixmaps, drawn at the size anaconda draws them (see the anaconda
 # section below). Without this line the copy below finds nothing and anaconda keeps
 # its own artwork, which is exactly what run 81 shipped while reporting success.
@@ -947,6 +951,29 @@ fi
 # reported from the intention.
 ENABLED="['user-theme@gnome-shell-extensions.gcampax.github.com', 'dash-to-dock@micxgx.gmail.com', 'blur-my-shell@aunetx', 'ather-widgets@ather.os']"
 sed -i "s|^enabled-extensions=.*|enabled-extensions=$ENABLED|" /etc/dconf/db/local.d/10-ather-theme
+# ---- the icon theme -------------------------------------------------------
+# 146 names across seven sizes, installed as the theme the session asks for. The
+# count is read back from disk: a theme with an index.theme and no icons looks
+# exactly like a theme that works until the dock is photographed.
+if [ -f /tmp/ather-icon-theme.tar.gz ]; then
+  rm -rf /tmp/ather-icons && mkdir -p /tmp/ather-icons
+  if tar -xzf /tmp/ather-icon-theme.tar.gz -C /tmp/ather-icons 2>/tmp/icons-untar.log; then
+    install -d /usr/share/icons/Ather
+    cp -a /tmp/ather-icons/Ather/. /usr/share/icons/Ather/
+    gtk-update-icon-cache -f -t /usr/share/icons/Ather >/dev/null 2>&1 || true
+    install -d /etc/dconf/db/local.d /etc/dconf/profile
+    install -m 644 /tmp/ather-icons/dconf/00-ather-icons /etc/dconf/db/local.d/00-ather-icons
+    install -m 644 /tmp/ather-icons/dconf/user-profile /etc/dconf/profile/user
+    echo "ATHER: icon theme installed: $(ls /usr/share/icons/Ather | wc -l) entries, Name=$(grep -m1 '^Name=' /usr/share/icons/Ather/index.theme | cut -d= -f2)"
+    echo "ATHER: icons in the theme: $(find /usr/share/icons/Ather -name '*.png' -o -name '*.svg' | wc -l) files"
+    echo "ATHER: icon theme key: $(grep icon-theme /etc/dconf/db/local.d/00-ather-icons)"
+  else
+    echo "ATHER: the icon theme would not unpack" >&2
+    tail -3 /tmp/icons-untar.log >&2
+  fi
+else
+  echo "ATHER: no icon theme archive in the image" >&2
+fi
 dconf update || true
 echo "ATHER: enabled-extensions in dconf: $(grep '^enabled-extensions' /etc/dconf/db/local.d/10-ather-theme)"
 for e in user-theme@gnome-shell-extensions.gcampax.github.com dash-to-dock@micxgx.gmail.com blur-my-shell@aunetx ather-widgets@ather.os; do
@@ -1176,6 +1203,10 @@ echo "--- shell"
 pgrep -a gnome-shell || echo "no gnome-shell process"
 echo "--- extensions"
 gsettings get org.gnome.shell enabled-extensions 2>&1
+echo "--- icon theme"
+gsettings get org.gnome.desktop.interface icon-theme 2>&1
+ls /usr/share/icons/Ather 2>/dev/null | wc -l
+find /usr/share/icons/Ather -name '*.png' -o -name '*.svg' 2>/dev/null | wc -l
 gsettings get org.gnome.shell disable-user-extensions 2>&1
 gnome-extensions list --enabled 2>&1 | head -12
 gsettings get org.gnome.shell.extensions.user-theme name 2>&1
