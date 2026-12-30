@@ -1391,4 +1391,25 @@ ExecStart=/usr/local/bin/ather-diag
 WantedBy=multi-user.target
 UNIT
 systemctl enable ather-diag.service
+
+# ---- size ------------------------------------------------------------------
+# Run 93's image was 2,332,643,859 bytes and a GitHub release refuses any file of
+# 2 GiB or more (2,147,483,648). None of this is content anyone asked for: the
+# manual pages and the documentation trees, and every translation catalogue except
+# Arabic and English. Nothing here is a driver, a network package, an application
+# or a font.
+before=$(du -sm / 2>/dev/null | cut -f1)
+rm -rf /usr/share/doc/* /usr/share/man/* /usr/share/info/* 2>/dev/null
+for d in /usr/share/help/*; do
+  [ -d "$d" ] || continue
+  case "$(basename "$d")" in
+    ar|ar_*|en|en_*|C|posix) ;;
+    *) rm -rf "$d" ;;
+  esac
+done
+find /usr/share/locale -mindepth 1 -maxdepth 1 -type d   ! -name 'ar' ! -name 'ar_*' ! -name 'en' ! -name 'en_*' -exec rm -rf {} + 2>/dev/null
+find /usr/share/locale -mindepth 1 -maxdepth 1 -type l -exec rm -f {} + 2>/dev/null
+after=$(du -sm / 2>/dev/null | cut -f1)
+echo "ATHER: size after removing docs and the other languages: ${before} MB -> ${after} MB, freed $((before-after)) MB"
+echo "ATHER: locales left: $(ls /usr/share/locale 2>/dev/null | tr '\n' ' ' | head -c 200)"
 %end
