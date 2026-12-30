@@ -611,6 +611,37 @@ i[class*="fa-"], .pf-v6-c-icon__content, .pf-v6-c-button__icon i {
   color: #e9e9ee !important;
 }
 .pf-v6-c-button.pf-m-link:hover { color: #ffffff !important; }
+/* the footer's three actions, left to right: next, cancel, finish */
+.pf-v6-c-wizard__footer, .pf-v6-c-form__actions, footer .pf-v6-c-action-list__group {
+  flex-direction: row-reverse !important;
+}
+
+/* The approved mockup draws the installer as a card floating on the desktop:
+   edges, corners, 96px of air on each side, and the desktop visible around it. Run
+   104 filled the screen to the last pixel with one flat colour, which is the one
+   structural difference the review found. */
+html, body {
+  background-color: #050506 !important;
+  background-image: none !important;
+}
+#app, .pf-v6-c-page {
+  background-color: transparent !important;
+  background-image: none !important;
+}
+.pf-v6-c-page {
+  margin: 40px 96px !important;
+  height: calc(100vh - 80px) !important;
+  border: 1px solid #2a2a30 !important;
+  border-radius: 18px !important;
+  background-color: #101013 !important;
+  overflow: hidden !important;
+  box-shadow: 0 24px 60px rgba(0,0,0,0.55) !important;
+}
+.pf-v6-c-page__main-container, .pf-v6-c-page__main,
+.pf-v6-c-page__main-section, .pf-v6-c-wizard {
+  background-color: #101013 !important;
+  background-image: none !important;
+}
 
 /* surfaces: one shade apart, a fine light edge, no gradient anywhere */
 body, .pf-v6-c-page, .pf-v6-c-page__main, .pf-v6-c-page__main-section,
@@ -1001,6 +1032,33 @@ fi
 # reported from the intention.
 ENABLED="['user-theme@gnome-shell-extensions.gcampax.github.com', 'dash-to-dock@micxgx.gmail.com', 'blur-my-shell@aunetx', 'ather-widgets@ather.os']"
 sed -i "s|^enabled-extensions=.*|enabled-extensions=$ENABLED|" /etc/dconf/db/local.d/10-ather-theme
+# ---- the installer's two words -------------------------------------------
+# anaconda's Arabic catalogue translates Quit as "أنه", which is not a word, and
+# Back as "ارجع" where the mockup says "إلغاء". The catalogue is edited where it
+# lives: msgunfmt, replace the two msgstrs, msgfmt back. gettext is in the package
+# list for exactly this.
+ANAMO=/usr/share/locale/ar/LC_MESSAGES/anaconda.mo
+if [ -f "$ANAMO" ] && command -v msgunfmt >/dev/null 2>&1 && command -v msgfmt >/dev/null 2>&1; then
+  if msgunfmt "$ANAMO" > /tmp/anaconda-ar.po 2>/dev/null; then
+    python3 - <<'PYPO' 2>/dev/null || sed -i 's/^msgstr "أنه"$/msgstr "إنهاء"/; s/^msgstr "ارجع"$/msgstr "إلغاء"/' /tmp/anaconda-ar.po
+import re
+p = '/tmp/anaconda-ar.po'
+s = open(p, encoding='utf-8').read()
+s = re.sub(r'(?m)^(msgid "Quit"\n)msgstr ".*"$', r'\1msgstr "إنهاء"', s)
+s = re.sub(r'(?m)^(msgid "Back"\n)msgstr ".*"$', r'\1msgstr "إلغاء"', s)
+open(p, 'w', encoding='utf-8').write(s)
+PYPO
+    if msgfmt -o /tmp/anaconda-ar.mo /tmp/anaconda-ar.po 2>/dev/null; then
+      cp -f /tmp/anaconda-ar.mo "$ANAMO"
+      echo "ATHER: the installer's words: $(msgunfmt "$ANAMO" 2>/dev/null | grep -A1 -E '^msgid \"(Quit|Back)\"' | tr '\n' ' ')"
+    else
+      echo "ATHER: the installer's catalogue did not compile - the words stay as they are" >&2
+    fi
+  fi
+else
+  echo "ATHER: no Arabic anaconda catalogue or no gettext - the words stay as they are" >&2
+fi
+
 # ---- the names that are ours to give --------------------------------------
 # Run 88's app grid still said "Utilities" under the folder while every other
 # name on the screen was Arabic. That word is not in gnome-shell.mo: a folder's
