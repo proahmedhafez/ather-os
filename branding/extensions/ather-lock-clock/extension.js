@@ -7,9 +7,11 @@
  * substitutes digits - so on an Arabic desktop the bar reads ٢٢:٣٧ and the lock
  * screen right under it reads 22:37.
  *
- * This rewrites the two labels' text after the shell writes it. It reaches into
- * the shell's own unlock dialog, so it is kept as its own extension and its own
- * commit: removing one uuid from enabled-extensions is the whole rollback.
+ * The two labels are found by their style classes (unlock-dialog-clock-time and
+ * unlock-dialog-clock-date), not by reaching through the dialog's private members:
+ * the classes are the contract the theme already depends on, and the dialog's
+ * object graph is not. The extension is still its own commit and its own uuid, so
+ * removing one line from enabled-extensions is the whole rollback.
  */
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
@@ -18,6 +20,24 @@ const DIGITS = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
 
 function toArabicDigits(text) {
     return text.replace(/[0-9]/g, d => DIGITS[Number(d)]);
+}
+
+function findClockLabels(root) {
+    const found = [];
+    const walk = actor => {
+        const cls = actor.style_class;
+        if (typeof cls === 'string' &&
+            (cls.includes('unlock-dialog-clock-time') ||
+             cls.includes('unlock-dialog-clock-date')))
+            found.push(actor);
+        if (actor.get_children) {
+            for (const child of actor.get_children())
+                walk(child);
+        }
+    };
+    if (root)
+        walk(root);
+    return found;
 }
 
 export default class AtherLockClock {
@@ -29,12 +49,10 @@ export default class AtherLockClock {
         const shield = Main.screenShield;
         if (!shield || !shield.active)
             return;
-        const dialog = shield._dialog;
-        if (!dialog)
-            return;
-        for (const label of [dialog._time, dialog._date]) {
-            if (!label)
-                continue;
+        let labels = findClockLabels(shield.actor);
+        if (labels.length === 0)
+            labels = findClockLabels(Main.uiGroup);
+        for (const label of labels) {
             const current = label.text;
             if (!current)
                 continue;
