@@ -93,6 +93,23 @@ class Qmp:
             print(f"  could not press {'+'.join(qcodes)}: {exc}", flush=True)
             return False
 
+    def pointer(self, x, y, width=1280, height=800):
+        """Put the pointer at an absolute place on the guest's screen.
+
+        The lab has never been able to do this, so every hover-driven behaviour -
+        the bar and the dock coming back when the pointer reaches an edge - has been
+        written but never seen. The tablet device makes the position absolute."""
+        try:
+            self.cmd({"execute": "input-send-event", "arguments": {"events": [
+                {"type": "abs", "data": {"axis": "x",
+                                         "value": int(x * 32767 / width)}},
+                {"type": "abs", "data": {"axis": "y",
+                                         "value": int(y * 32767 / height)}}]}})
+            return True
+        except Exception as exc:
+            print(f"  could not move the pointer to {x},{y}: {exc}", flush=True)
+            return False
+
     def enter(self):
         try:
             self.cmd({"execute": "send-key",
@@ -148,7 +165,8 @@ def menu_pass(iso):
     open(ser, "w").close()
     args = ["-machine", "q35", "-cpu", "max", "-m", "8192", "-smp", "4",
             "-display", "none", "-serial", f"file:{ser}",
-            "-qmp", f"unix:{qmp},server=on,wait=off", "-no-reboot"]
+            "-qmp", f"unix:{qmp},server=on,wait=off", "-no-reboot",
+            "-device", "virtio-tablet-pci"]
     # try the accelerator, and fall back rather than fail the run: /dev/kvm
     # existing does not mean this machine can use it
     proc = None
@@ -185,6 +203,22 @@ def menu_pass(iso):
             time.sleep(1)
         if proc.poll() is not None:
             break
+        if at == 660:
+            # the pointer to the top edge: the bar should come back, stay for the
+            # hold time, and go again after the delay. Three frames, one behaviour.
+            try:
+                q.pointer(640, 2)
+                time.sleep(2)
+                q.shot("reveal-top.png", mdir)
+                shots.append("reveal-top.png")
+                print("  pointer to the top edge, photographed the reveal", flush=True)
+                q.pointer(640, 400)
+                time.sleep(24)
+                q.shot("reveal-gone.png", mdir)
+                shots.append("reveal-gone.png")
+                print("  pointer away, photographed 24s later", flush=True)
+            except Exception as exc:
+                print(f"  the hover proof did not run: {exc}", flush=True)
         if at in (600, 900):
             # the extension says what it did in the guest's journal, and the serial
             # console only carries the boot-time diag. Printing the matching lines
