@@ -1,0 +1,55 @@
+# Arabic strings Ather OS adds on top of the GNOME team's catalogue.
+#
+# These are the places where the shell and the control centre draw English on an
+# Arabic desktop because the Arabic catalogue has no entry for the string at all.
+# The words were approved one by one; the msgid on the left is the string the
+# program asks for, and it has to match exactly or nothing changes.
+msgid ""
+msgstr ""
+"Project-Id-Version: ather-os 0.5.0\n"
+"Language: ar\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=6; plural=(n==0 ? 0 : n==1 ? 1 : n==2 ? 2 : n%100>=3 && n%100<=10 ? 3 : n%100>=11 ? 4 : 5);\n"
+
+# gnome-shell
+msgid "Utilities"
+msgstr "الأدوات"
+
+msgid "Type to search"
+msgstr "اكتب نصا للبحث عنه"
+
+msgid "Type to search…"
+msgstr "اكتب نصا للبحث عنه"
+
+msgid "Terminal"
+msgstr "الطرفية"
+
+msgid "Search apps"
+msgstr "ابحث في التطبيقات"
+
+# gnome-control-center
+msgid "Apps"
+msgstr "التطبيقات"
+
+msgid "Multitasking"
+msgstr "تعدد المهام"
+
+msgid "Appearance"
+msgstr "المظهر"
+
+msgid "Startup Applications"
+msgstr "التطبيقات المبدئية"
+
+msgid "Connections"
+msgstr "الاتصالات"
+
+msgid "Default Apps"
+msgstr "التطبيقات المبدئية"
+
+msgid "Choose which applications open links, files and media"
+msgstr "حدّد التطبيقات التي تفتح الروابط والملفات والوسائط"
+
+msgid "Scanner"
+msgstr "الماسح"

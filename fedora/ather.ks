@@ -725,6 +725,41 @@ for e in user-theme@gnome-shell-extensions.gcampax.github.com dash-to-dock@micxg
   fi
 done
 
+# ---- our own Arabic words in the catalogues -------------------------------
+# The GNOME team's Arabic catalogue has no entry at all for a handful of strings
+# the shell and the control centre draw, so those lines come out English on an
+# Arabic desktop. Our own .po carries the approved words; it is merged into the
+# installed catalogue here, and the ones that are still missing are printed so the
+# next pass works from a list instead of from a screenshot.
+LOCPO=/usr/share/ather/branding/locale/ather-ar.po
+if [ -f "$LOCPO" ]; then
+  command -v msgfmt >/dev/null 2>&1 || dnf -y install gettext >/dev/null 2>&1 || true
+  if command -v msgfmt >/dev/null 2>&1; then
+    for dom in gnome-shell gnome-control-center; do
+      MO=/usr/share/locale/ar/LC_MESSAGES/$dom.mo
+      [ -f "$MO" ] || continue
+      msgunfmt "$MO" > /tmp/$dom.po 2>/dev/null || continue
+      msgcat --use-first "$LOCPO" /tmp/$dom.po -o /tmp/$dom-merged.po 2>/dev/null || continue
+      if msgfmt -o "$MO" /tmp/$dom-merged.po 2>/dev/null; then
+        echo "ATHER: merged our words into $dom.mo"
+      else
+        echo "ATHER: could not merge into $dom.mo" >&2
+      fi
+    done
+    # the strings this release still draws in English, by name
+    echo "ATHER: still untranslated in gnome-shell:"
+    msgattrib --untranslated /tmp/gnome-shell.po 2>/dev/null | grep '^msgid' | head -20
+  else
+    echo "ATHER: gettext is not in this image, the words were not merged" >&2
+  fi
+fi
+# the terminal's own name, which is the string the dock and the app grid draw
+for f in /usr/share/applications/*ptyxis*.desktop /usr/share/applications/*gnome-terminal*.desktop; do
+  [ -f "$f" ] || continue
+  grep -q '^Name\[ar\]=' "$f" || sed -i '/^Name=/a Name[ar]=الطرفية' "$f"
+  echo "ATHER: $(basename "$f") name in Arabic: $(grep '^Name\[ar\]=' "$f")"
+done
+
 # ---- Arabic has to reach the strings that are actually drawn. The locale was set and
 # the clock came up Arabic while every window still spoke English: the langpacks
 # meta package does not pull the per-package translations for the desktop stack.
