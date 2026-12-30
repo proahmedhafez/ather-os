@@ -82,7 +82,9 @@ jobs:
           docker run --privileged --rm -v "$PWD:/work" -w /work fedora:45 bash -c '
             set -x
             dnf -y install xorriso dracut plymouth-plugin-script cpio zstd xz gzip >/dev/null 2>&1 || true
-            ISO=$(ls /work/out/*.iso | head -1)
+            ISO=$(ls /work/out/*.iso 2>/dev/null | head -1)
+            [ -n "$ISO" ] || { echo "ATHER-ISO: no ISO in out/, nothing to patch"; exit 0; }
+            df -h /work /tmp || true
             cp "$ISO" /tmp/orig.iso
             xorriso -osirrox on -indev /tmp/orig.iso -extract /isolinux/initrd0.img /tmp/initrd0.img || exit 0
             # the initramfs is an uncompressed early cpio, then alignment, then the
@@ -173,7 +175,10 @@ jobs:
             else
               echo "ATHER-ISO: the rebuilt image did not take, keeping the original"
             fi
-            ls -l /work/out/
+            ls -l "$(dirname "$ISO")" || true
+            # this step patches an image that is already good: a failure here must
+            # never cost the run its ISO, its frames or its evidence
+            exit 0
           '
       - name: Upload the ISO
         uses: actions/upload-artifact@v4
