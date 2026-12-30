@@ -310,17 +310,27 @@ def menu_pass(iso):
         print(f"  {'install' if installer_started else 'menu'} shot at {at}s", flush=True)
         if at == 210:
             session_visible(q, mdir)
+        if at == 180:
+            # the settings app, opened the way any app is opened. Its network page
+            # is what it starts on; the appearance page is one click away and is
+            # the page the reviewer cannot judge from an Xvfb capture.
+            q.chord("meta_l")
+            time.sleep(2)
+            q.text("settings")
+            time.sleep(1)
+            q.enter()
+            print("  opened the settings app", flush=True)
         if at == 240:
-            # the desktop's own context menu. It only exists when the desktop-icons
-            # extension is installed, which this image has not been checked for, so
-            # the terminal's menu below is the one that cannot fail.
-            q.pointer(300, 650)
+            # the appearance row of the settings sidebar: the window is 1060x630 in
+            # the middle of a 1280x800 screen, so the row sits at the same place in
+            # every run, and run 82's frame is where these numbers were measured
+            q.pointer(1080, 345)
             time.sleep(1)
-            q.click("right")
-            print("  right-clicked the desktop", flush=True)
+            q.click("left")
+            print("  clicked the appearance row", flush=True)
         if at == 270:
-            q.key("esc")
-            time.sleep(1)
+            q.chord("alt_l", "f4")
+            time.sleep(2)
         if at == 300:
             # gnome-terminal is GTK3, so a frame of it says whether the theme
             # reaches GTK3 at all. Alt+F2 opened nothing in run 82, so the terminal
