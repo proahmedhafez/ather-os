@@ -303,6 +303,11 @@ BSTAMP
   else
     printf '\n[Localization]\ndefault_language = ar_EG.UTF-8\n' >> /etc/anaconda/anaconda.conf
   fi
+  # run 93 wrote default_language and the installer still opened in English. The one
+  # setting above it that can beat it is geolocation, which asks an IP service what
+  # language this machine should be in and answers en_US for a lab address.
+  sed -i 's/^use_geolocation.*/use_geolocation = False/' /etc/anaconda/anaconda.conf
+  echo "ATHER: anaconda geolocation: $(grep '^use_geolocation' /etc/anaconda/anaconda.conf)"
   # printed whole, because run 86's one-line check printed an empty value and the
   # reason was not in the log
   echo "ATHER: anaconda.conf, last lines:"
@@ -777,14 +782,14 @@ echo "ATHER: hostname: $(cat /etc/hostname)"
 # Ather OS.
 if [ -f /usr/lib/os-release ]; then
   cat > /usr/lib/os-release <<'OSREL'
-NAME="Ather OS"
+NAME="أثر"
 VERSION="0.5.0"
 ID=fedora
 ID_LIKE="fedora"
 VERSION_ID=45
 VERSION_CODENAME=""
 PLATFORM_ID="platform:f45"
-PRETTY_NAME="Ather OS 0.5.0"
+PRETTY_NAME="أثر 0.5.0"
 ANSI_COLOR="0;38;2;20;20;26"
 LOGO=ather-logo
 CPE_NAME="cpe:/o:ather:ather_os:0.5"
@@ -792,12 +797,12 @@ HOME_URL="https://github.com/proahmedhafez/ather-os"
 DOCUMENTATION_URL="https://github.com/proahmedhafez/ather-os"
 SUPPORT_URL="https://github.com/proahmedhafez/ather-os/issues"
 BUG_REPORT_URL="https://github.com/proahmedhafez/ather-os/issues"
-VARIANT="Ather OS"
+VARIANT="أثر"
 VARIANT_ID=ather
 OSREL
   cp -f /usr/lib/os-release /etc/os-release
   cat > /etc/issue <<'ISSUE'
-Ather OS 0.5.0 \n \l
+أثر 0.5.0 \n \l
 ISSUE
   echo "ATHER: os-release: $(grep PRETTY_NAME /etc/os-release)"
 fi
@@ -994,7 +999,18 @@ UTILDIR
 # the package shipped, and this build does not get to be sure which one that is, so
 # both names carry the same entry and the listing below says what was there before
 cp -f /usr/share/desktop-directories/gnome-utilities.directory /usr/share/desktop-directories/Utilities.directory
-echo "ATHER: the Utilities folder name: $(grep -m1 '^Name\[ar\]=' /usr/share/desktop-directories/gnome-utilities.directory)"
+# The .directory file was written twice and the grid still said "Utilities", so the
+# name is set where the shell keeps app folders: org.gnome.desktop.app-folders. The
+# .directory file stays for anything that reads the XDG way.
+cat > /etc/dconf/db/local.d/05-ather-app-folders <<'FOLDERS'
+[org/gnome/desktop/app-folders]
+folder-children=['Utilities']
+
+[org/gnome/desktop/app-folders/folders/Utilities]
+name='الأدوات'
+categories=['X-GNOME-Utilities']
+FOLDERS
+echo "ATHER: the Utilities folder name: $(grep -m1 '^Name\[ar\]=' /usr/share/desktop-directories/gnome-utilities.directory), dconf: $(grep -m1 '^name=' /etc/dconf/db/local.d/05-ather-app-folders)"
 echo "ATHER: directory files before this build: $(ls /usr/share/desktop-directories 2>/dev/null | wc -l) entries"
 ls /usr/share/desktop-directories 2>/dev/null | grep -i -E 'utilit|gnome' | head -5
 # A name that is cut with an ellipsis in the grid is a name that does not fit: the
@@ -1016,6 +1032,10 @@ short_name /usr/share/applications/org.gnome.TextEditor.desktop محرر
 short_name /usr/share/applications/gnome-text-editor.desktop محرر
 short_name /usr/share/applications/org.gnome.Terminal.desktop الطرفية
 short_name /usr/share/applications/org.gnome.Ptyxis.desktop الطرفية
+short_name /usr/share/applications/org.gnome.Snapshot.desktop الكاميرا
+short_name /usr/share/applications/snapshot.desktop الكاميرا
+short_name /usr/share/applications/org.gnome.Contacts.desktop جهات الاتصال
+short_name /usr/share/applications/gnome-contacts.desktop جهات الاتصال
 
 # ---- the icon theme -------------------------------------------------------
 # 146 names across seven sizes, installed as the theme the session asks for. The
