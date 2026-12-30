@@ -148,8 +148,19 @@ jobs:
               echo "ATHER-ISO: could not extract the image, keeping the original"; exit 0; }
             chmod -R u+w /tmp/tree
             cp /tmp/initrd0-new.img /tmp/tree/isolinux/initrd0.img
-            OPTS=$(xorriso -indev /tmp/orig.iso -report_el_torito as_mkisofs 2>/dev/null | tail -1 \
-                   | sed -e "s/^xorriso -as mkisofs //" -e "s# /tmp/orig.iso\$##")
+            # The report is not one line, and taking its tail gave "-boot-info-table"
+            # alone: the rebuilt image then had no boot record at all and the guard
+            # below threw it away, which is what run 71 did. The whole report is read
+            # here, and if it does not name a boot image the options are written out
+            # from the image's own layout instead of from a parsed line.
+            REPORT=$(xorriso -indev /tmp/orig.iso -report_el_torito as_mkisofs 2>/dev/null | tr '\n' ' ')
+            echo "ATHER-ISO: the image reports: $REPORT"
+            OPTS=$(printf '%s' "$REPORT" | sed -e 's/.*xorriso -as mkisofs //' -e 's/ *-o .*//')
+            if ! printf '%s' "$OPTS" | grep -q -- '-b isolinux'; then
+              OPTS="-b isolinux/isolinux.bin -c isolinux/boot.cat -no-emul-boot -boot-load-size 4 -boot-info-table"
+              [ -f /tmp/tree/images/efiboot.img ] && OPTS="$OPTS -eltorito-alt-boot -e images/efiboot.img -no-emul-boot"
+              echo "ATHER-ISO: the report did not carry the boot image, using the image's own layout"
+            fi
             echo "ATHER-ISO: rebuilding with: $OPTS"
             rm -f /tmp/new.iso
             xorriso -as mkisofs $OPTS -o /tmp/new.iso /tmp/tree >/dev/null 2>&1 || true
