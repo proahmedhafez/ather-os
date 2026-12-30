@@ -1407,12 +1407,21 @@ systemctl enable ather-diag.service
 
 # ---- the way in -------------------------------------------------------------
 # Ahmed asked "أثبت منين؟" and the honest answer was that the image carried no way
-# in at all: Fedora puts an installer launcher on the live desktop and this image
-# put nothing. The launcher goes into /etc/skel so a new account gets it, and into
-# the live user's own Desktop so the person in front of the screen gets it now.
-INSTDESK=/usr/share/applications/ather-install.desktop
-mkdir -p /usr/share/applications
-cat > "$INSTDESK" <<'INSTLAUNCH'
+# in at all. But the launcher must exist in the live session and nowhere else: a
+# copy in /etc/skel or /usr/share/applications travels into the installed system,
+# where liveinst does not exist, and leaves a dead icon in the dock. So it is
+# written at boot by a unit that only runs when the live media is mounted.
+cat > /usr/libexec/ather-live-launcher <<'LIVEIN'
+#!/bin/sh
+# live session only. Writes the installer launcher into the live user's own
+# application directory and desktop, so nothing of it survives an install.
+set -e
+U=${1:-ahmed}
+H=$(getent passwd "$U" | cut -d: -f6)
+[ -n "$H" ] || exit 0
+D="$H/.local/share/applications"
+mkdir -p "$D" "$H/Desktop"
+cat > "$D/ather-install.desktop" <<'DESK'
 [Desktop Entry]
 Type=Application
 Name=ثبّت أثر
@@ -1424,27 +1433,35 @@ Icon=ather-logo
 Terminal=false
 Categories=System;
 StartupNotify=true
-INSTLAUNCH
-chmod 755 "$INSTDESK"
-for home in /etc/skel /home/ahmed; do
-  mkdir -p "$home/Desktop"
-  cp -f "$INSTDESK" "$home/Desktop/ather-install.desktop"
-  chmod 755 "$home/Desktop/ather-install.desktop"
-  chown 1000:1000 "$home/Desktop/ather-install.desktop" 2>/dev/null || true
-  # GNOME will not launch a desktop file it has not been told to trust; the mark
-  # lives in gvfs metadata, which cannot be written for a user that is not running,
-  # so this is attempted and its failure is reported rather than hidden.
-  gio set "$home/Desktop/ather-install.desktop" metadata::trusted true 2>/dev/null \
-    && echo "ATHER: installer launcher trusted in $home" \
-    || echo "ATHER: installer launcher written in $home, trust mark not set (gio has no session)"
-done
-echo "ATHER: installer launcher: $(ls -l /etc/skel/Desktop/ather-install.desktop 2>/dev/null | awk '{print $1, $3}')"
+DESK
+cp -f "$D/ather-install.desktop" "$H/Desktop/ather-install.desktop"
+chmod 755 "$H/Desktop/ather-install.desktop"
+chown "$(id -u "$U"):$(id -g "$U")" "$D/ather-install.desktop" "$H/Desktop/ather-install.desktop" 2>/dev/null || true
+LIVEIN
+chmod 755 /usr/libexec/ather-live-launcher
+cat > /etc/systemd/system/ather-live-launcher.service <<'UNIT'
+[Unit]
+Description=Ather OS: the installer launcher, on the live session only
+ConditionPathExists=/run/initramfs/live
+After=graphical.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/ather-live-launcher ahmed
+
+[Install]
+WantedBy=graphical.target
+UNIT
+systemctl enable ather-live-launcher.service >/dev/null 2>&1 || true
+# and the proof, read back from disk rather than from the intention
+echo "ATHER: live launcher unit: $(systemctl is-enabled ather-live-launcher.service 2>/dev/null || echo NOT-ENABLED)"
+if [ -e /etc/skel/Desktop/ather-install.desktop ] || [ -e /usr/share/applications/ather-install.desktop ]; then
+  echo "ATHER: the installer launcher is baked into the image - it would survive an install" >&2
+else
+  echo "ATHER: installer launcher absent from the image itself (correct: live only)"
+fi
 echo "ATHER: desktop icon support: $(ls /usr/bin/nautilus-desktop /usr/libexec/nautilus-desktop 2>/dev/null | tr '\n' ' ' || true)$(rpm -q gnome-shell-extension-desktop-icons-ng 2>/dev/null || echo none-extension)"
 echo "ATHER: dock favourites: $(grep '^favorite-apps' /etc/dconf/db/local.d/* 2>/dev/null | head -1)"
-echo "ATHER: what the image calls the installer:"
-for f in $(grep -rIl 'liveinst' /usr/share/applications/*.desktop 2>/dev/null); do
-  echo "  $(basename "$f"): $(grep -m1 '^Name=' "$f") / $(grep -m1 '^Name\[ar\]=' "$f")"
-done
 
 # ---- size ------------------------------------------------------------------
 # Run 93's image was 2,332,643,859 bytes and a GitHub release refuses any file of
