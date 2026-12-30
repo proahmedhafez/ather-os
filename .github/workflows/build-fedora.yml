@@ -81,7 +81,13 @@ jobs:
         run: |
           docker run --privileged --rm -v "$PWD:/work" -w /work fedora:45 bash -c '
             set -x
-            dnf -y install xorriso dracut plymouth-plugin-script cpio zstd xz gzip >/dev/null 2>&1 || true
+            # xorriso first and on its own line: the list below carries a package name
+            # this release may not have, and one bad name takes the whole dnf call down
+            # with it - which is why this step said "xorriso: command not found" while
+            # its own extraction silently produced an empty tree
+            dnf -y install xorriso >/dev/null 2>&1 || true
+            dnf -y install dracut cpio zstd xz gzip >/dev/null 2>&1 || true
+            command -v xorriso >/dev/null || { echo "ATHER-ISO: no xorriso in the container, keeping the original"; exit 0; }
             ISO=$(ls /work/out/*.iso 2>/dev/null | head -1)
             [ -n "$ISO" ] || { echo "ATHER-ISO: no ISO in out/, nothing to patch"; exit 0; }
             df -h /work /tmp || true
