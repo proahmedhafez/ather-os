@@ -1504,7 +1504,13 @@ echo "ATHER: other Ather entries left: $(ls /usr/share/applications/ather*.deskt
 #   intel-mediasdk         video encode/decode libraries; software decode covers it
 #   intel-vpl-gpu-rt       the same, oneAPI runtime
 #   linux-firmware-whence  licence texts, not firmware
-for pkg in gnome-boxes webkit2gtk4.1 javascriptcoregtk4.1 intel-mediasdk intel-vpl-gpu-rt linux-firmware-whence; do
+# Second pass, from run 101's own size report: glibc-all-langpacks (227 MB) is every
+# locale for every language while glibc-langpack-ar and glibc-langpack-en are
+# already installed beside it, and anaconda-install-img-deps (which brings
+# qemu-system-x86-core, qt6-qtwebengine and qt6-qtdeclarative - 398 MB together)
+# exists to build an install.img that this ISO does not carry: there is no
+# /images/install.img in it, the installer runs from the live root.
+for pkg in gnome-boxes webkit2gtk4.1 javascriptcoregtk4.1 intel-mediasdk intel-vpl-gpu-rt linux-firmware-whence glibc-all-langpacks anaconda-install-img-deps qemu-system-x86-core qt6-qtwebengine qt6-qtdeclarative; do
   if rpm -q "$pkg" >/dev/null 2>&1; then
     if rpm -e --nodeps "$pkg" >/dev/null 2>&1; then
       echo "ATHER: removed $pkg"
