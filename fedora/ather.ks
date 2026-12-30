@@ -438,7 +438,18 @@ if [ -f "$WEBCSS" ]; then
   if gunzip -c /tmp/index.css.gz > /tmp/index.css 2>/dev/null; then
     cat >> /tmp/index.css <<'WEBOVR'
 
-/* Ather OS: the installer's surface */
+/* Ather OS: the installer's surface.
+   The type is the desktop's type: without this the page draws in the browser's
+   default sans and the installer looks like a different system from the screen
+   it was started from. The icon font is left alone, because PatternFly draws its
+   icons with one and replacing it turns every icon into a letter. */
+body, .pf-v6-c-page, .pf-v6-c-content, button, input, select, textarea,
+.pf-v6-c-title, .pf-v6-c-form__label {
+  font-family: "IBM Plex Sans Arabic", "Noto Sans Arabic", sans-serif !important;
+}
+i[class*="fa-"], .pf-v6-c-icon__content, .pf-v6-c-button__icon i {
+  font-family: "Font Awesome 6 Free", "Font Awesome 6 Brands" !important;
+}
 .pf-v6-c-masthead, #topbar, header.pf-v6-c-masthead {
   background-color: #14141a !important;
   background-image: none !important;
