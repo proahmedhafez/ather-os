@@ -52,6 +52,16 @@ jobs:
             fc-cache -f >/dev/null 2>&1 || true
             cp /work/settings/ui/assets/bg.png /usr/share/backgrounds/ather/wallpaper.png
             [ -s /etc/machine-id ] || echo 0123456789abcdef0123456789abcdef > /etc/machine-id
+
+            # a real NetworkManager on a real system bus, so the network card
+            # reads a real device instead of an empty machine
+            mkdir -p /run/dbus /etc/NetworkManager/conf.d
+            dbus-daemon --system --fork --nopidfile >/tmp/dbus.log 2>&1 || true
+            printf "[main]\nplugins=keyfile\n\n[keyfile]\nunmanaged-devices=none\n" \
+              > /etc/NetworkManager/conf.d/99-ather.conf
+            NetworkManager --no-daemon >/tmp/nm.log 2>&1 &
+            sleep 8
+            nmcli -t -f DEVICE,TYPE,STATE,CONNECTION device status || tail -5 /tmp/nm.log
             export DISPLAY=:99 GDK_BACKEND=x11 LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe GSK_RENDERER=gl \
                    WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 WEBKIT_DISABLE_COMPOSITING_MODE=1
             Xvfb :99 -screen 0 1280x800x24 -nolisten tcp >/tmp/xvfb.log 2>&1 &
