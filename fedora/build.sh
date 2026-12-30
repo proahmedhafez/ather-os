@@ -22,6 +22,46 @@ rpm --eval '%%{?_pkgverify_level}' || true
 sed -i 's/^gpgcheck=.*/gpgcheck=0/' /etc/dnf/dnf.conf
 grep -q '^gpgcheck=' /etc/dnf/dnf.conf || echo 'gpgcheck=0' >> /etc/dnf/dnf.conf
 
+# The booting initramfs is not the one %post builds. livecd-creator builds the ISO's
+# own initramfs before the kickstart's %post runs, so a plymouth theme written by
+# %post is never in it - the ISO carried Fedora's bgrt/spinner and the package's own
+# plymouthd.conf, dated with the package. Packages, however, are installed before
+# that build. So the theme travels as a package: it is built here, put in a local
+# repository, and named in the kickstart.
+dnf -y install rpm-build createrepo_c >/dev/null
+THEME_SRC=/work/branding/plymouth/ather
+RPMTOP=/work/tmp/rpmbuild
+rm -rf "$RPMTOP"; mkdir -p "$RPMTOP"/{BUILD,RPMS,SOURCES,SPECS,SRPMS}
+mkdir -p "$RPMTOP/SOURCES"
+cp -a "$THEME_SRC" "$RPMTOP/SOURCES/ather"
+cat > "$RPMTOP/SPECS/ather-plymouth.spec" <<'SPEC'
+Name: ather-plymouth
+Version: 0.5.0
+Release: 1%{?dist}
+Summary: Ather OS boot splash
+License: GPL-2.0-or-later
+BuildArch: noarch
+AutoReqProv: no
+%description
+The Ather OS plymouth theme and the configuration that selects it.
+%install
+mkdir -p %{buildroot}/usr/share/plymouth/themes
+cp -a %{_sourcedir}/ather %{buildroot}/usr/share/plymouth/themes/ather
+mkdir -p %{buildroot}/etc/plymouth %{buildroot}/etc/dracut.conf.d
+printf '[Daemon]\nTheme=ather\nShowDelay=0\nDeviceTimeout=8\n' > %{buildroot}/etc/plymouth/plymouthd.conf
+FILES=$(find %{buildroot}/usr/share/plymouth/themes/ather -type f | sed 's#%{buildroot}##' | tr '\n' ' ')
+printf 'add_dracutmodules+=" plymouth "\ninstall_items+=" /etc/plymouth/plymouthd.conf %s "\n' "$FILES" > %{buildroot}/etc/dracut.conf.d/99-ather-plymouth.conf
+%files
+/usr/share/plymouth/themes/ather
+/etc/plymouth/plymouthd.conf
+/etc/dracut.conf.d/99-ather-plymouth.conf
+SPEC
+rpmbuild --define "_topdir $RPMTOP" --define "_build_id_links none" -bb "$RPMTOP/SPECS/ather-plymouth.spec" >/dev/null
+mkdir -p /work/localrepo
+cp "$RPMTOP"/RPMS/noarch/*.rpm /work/localrepo/
+createrepo_c /work/localrepo >/dev/null
+echo "ATHER: local repo: $(ls /work/localrepo)"
+
 df -h /work / /var/lib/docker 2>/dev/null || true
 mkdir -p /work/out /work/cache /work/tmp
 cd /work/out

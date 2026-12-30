@@ -9,6 +9,7 @@
 # the build container sets gpgcheck=0 in that conf: packages still come over TLS
 # from the official mirror and are digest-checked, but this first build does not
 # verify signatures. Worth fixing before anything ships.
+repo --name=ather-local --baseurl=file:///work/localrepo
 repo --name=fedora --baseurl=https://mirrors.kernel.org/fedora/releases/45/Everything/x86_64/os/
 
 # The install root is a loop image, and livecd-creator takes its size from this
@@ -34,6 +35,7 @@ user --name=ahmed --password=ather --plaintext --groups=wheel
 # first image shipped — a boot menu with no kernel behind it
 kernel
 kernel-modules
+ather-plymouth
 dracut-live
 dracut-config-generic
 linux-firmware
