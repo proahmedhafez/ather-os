@@ -197,32 +197,37 @@ def main():
         sys.exit(1)
     # the shell draws the panel before the session has finished starting, and a
     # first-run dialog or the wallpaper still settling would land in the frames
-    time.sleep(15)
     time.sleep(8)
+
+    # the session on this image comes up in the overview, not on the desktop: the
+    # first real pass photographed the overview four times and named it the
+    # desktop, the quick settings panel and the app grid. Escape leaves it first.
+    q.key("esc")
+    time.sleep(3)
     q.shot("01-desktop.png")
 
     # the quick settings panel: the clock in the middle of the bar opens it
     q.pointer(640, 15)
     time.sleep(1)
     q.click()
-    time.sleep(3)
+    time.sleep(4)
     q.shot("02-quick-settings.png")
     q.key("esc")
-    time.sleep(2)
+    time.sleep(3)
 
     # the overview
     q.chord("meta_l")
-    time.sleep(3)
+    time.sleep(4)
     q.shot("03-overview.png")
 
-    # the app grid is the grid button at the bottom of the overview
-    q.pointer(70, 760)
+    # the app grid is the nine-dot button at the left of the dock
+    q.pointer(509, 714)
     time.sleep(1)
     q.click()
-    time.sleep(3)
+    time.sleep(4)
     q.shot("04-app-grid.png")
     q.key("esc")
-    time.sleep(2)
+    time.sleep(3)
 
     # the lock screen
     q.chord("meta_l", "l")
