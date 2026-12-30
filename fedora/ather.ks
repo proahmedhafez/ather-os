@@ -275,7 +275,7 @@ APROD
   # product.d says.
   cat > /.buildstamp <<'BSTAMP'
 [Main]
-Product=Ather OS
+Product=أثر
 Version=0.5.0
 BugURL=https://github.com/proahmedhafez/ather-os/issues
 IsFinal=True
@@ -301,12 +301,30 @@ BSTAMP
   # log rather than finding in a frame.
   for f in $(grep -rIl -E 'Anaconda|Fedora' /usr/share/cockpit/anaconda-webui \
              --include='*.html' --include='*.json' 2>/dev/null); do
-    sed -i 's/Anaconda Installer/Ather OS/g; s/Anaconda/Ather OS/g; s/Fedora Linux/Ather OS/g' "$f"
+    # One name on the screen, and it is the Arabic one: the frame run 86 showed had
+    # "أثر" in one place and "Ather OS" in another.
+    sed -i 's/Anaconda Installer/أثر/g; s/Anaconda/أثر/g; s/Fedora Linux/أثر/g; s/Ather OS/أثر/g' "$f"
     echo "ATHER: brand string rewritten in $f"
   done
   echo "ATHER: brand strings left in the web interface:"
   grep -rIoh -E 'Anaconda Installer|Anaconda|Fedora Linux|Test Day' \
     /usr/share/cockpit/anaconda-webui 2>/dev/null | sort | uniq -c | sort -rn | head -10
+  # the page's own images: a square slot asked for a 1107x210 wordmark gives the
+  # white block run 86's frame shows. The square mark goes into square slots, and
+  # the log says what each file was so the next run does not guess.
+  echo "ATHER: page images:"
+  for f in $(find /usr/share/cockpit/anaconda-webui -maxdepth 2 \( -iname '*.svg' -o -iname '*.png' \) 2>/dev/null | head -10); do
+    echo "  $f $(stat -c %s "$f") $(grep -o 'viewBox="[^"]*"' "$f" 2>/dev/null | head -1)"
+  done
+  if [ -f /usr/share/ather/branding/icons/on-black/ather-icon-64.png ]; then
+    for f in $(find /usr/share/cockpit/anaconda-webui -maxdepth 2 \( -iname '*logo*' -o -iname '*brand*' -o -iname '*fedora*' \) 2>/dev/null); do
+      case "$f" in
+        *.svg) cp -f /usr/share/ather/branding/icon.svg "$f" 2>/dev/null || true ;;
+        *.png) cp -f /usr/share/ather/branding/icons/on-black/ather-icon-64.png "$f" 2>/dev/null || true ;;
+      esac
+      echo "ATHER: page image replaced: $f"
+    done
+  fi
   [ -x /usr/bin/liveinst ] && echo "ATHER: liveinst present" || echo "ATHER: liveinst MISSING" >&2
   # The installer asked for a password in run 84, and the dialog it put up is in
   # English - the text comes from the action's own policy file, not from a
@@ -371,6 +389,39 @@ if [ -d /usr/share/themes/Ather ]; then
     cp -f /usr/share/themes/Ather/gtk-4.0/gtk.css /etc/gtk-4.0/gtk.css
     printf '[Settings]\ngtk-theme-name=Ather\ngtk-icon-theme-name=Ather\ngtk-font-name=IBM Plex Sans Arabic 11\n' > /etc/gtk-3.0/settings.ini
     echo "ATHER: the theme was written by hand, the package was not used" >&2
+  fi
+  # libadwaita loads its own stylesheet at a higher priority than a user sheet, so a
+  # plain rule in ours loses: measured on run 86's terminal frame the title bar is
+  # (46,46,50) while this file asks for #141417. User-level !important is the one
+  # weight that wins against an application sheet, so the window chrome is repeated
+  # at that weight.
+  if [ -f /etc/gtk-4.0/gtk.css ]; then
+    cat >> /etc/gtk-4.0/gtk.css <<'GTK4IMP'
+
+/* the window chrome, at the weight libadwaita cannot outrank */
+window, window.background, .background, window.dialog {
+  background-color: #0d0d0f !important;
+  color: #e9e9ee !important;
+}
+headerbar, .titlebar, windowcontrols {
+  background-color: #141417 !important;
+  background-image: none !important;
+  color: #e9e9ee !important;
+  box-shadow: none !important;
+  border-bottom: 1px solid rgba(255,255,255,0.08) !important;
+  min-height: 38px;
+}
+headerbar:backdrop, .titlebar:backdrop {
+  background-color: #101012 !important;
+}
+headerbar button, .titlebar button {
+  background-color: transparent !important;
+  background-image: none !important;
+  box-shadow: none !important;
+  color: #e9e9ee !important;
+}
+GTK4IMP
+    echo "ATHER: the GTK4 chrome is repeated at !important weight"
   fi
   # A GTK3 sheet that only defines colours and rules has no base underneath it, so
   # every widget it does not name falls back to the built-in light Adwaita: run 84's
@@ -439,45 +490,124 @@ echo "ATHER: settings app on disk: $(ls /usr/libexec/ather-settings 2>/dev/null 
 # in /usr/share/anaconda/pixmaps at the right sizes. The page's stylesheet is the
 # only surface a product may touch here, so the colours are set at the end of it,
 # after every framework rule, and the frame is the judge.
-WEBCSS=/usr/share/cockpit/anaconda-webui/index.css.gz
-if [ -f "$WEBCSS" ]; then
-  cp -a "$WEBCSS" /tmp/index.css.gz
-  if gunzip -c /tmp/index.css.gz > /tmp/index.css 2>/dev/null; then
-    cat >> /tmp/index.css <<'WEBOVR'
+# The page's stylesheet, wherever the package puts it. Run 86 printed nothing here
+# because this build asked for index.css.gz and the package ships another name, so
+# the page kept PatternFly's blue: the frame showed the masthead and the Next button
+# at (81,162,218). The listing below is part of the step, not debugging - a stylesheet
+# this build cannot find is a design that never lands.
+WEBROOT=/usr/share/cockpit/anaconda-webui
+echo "ATHER: installer page files:"
+ls -l "$WEBROOT" 2>/dev/null | head -25
+echo "ATHER: stylesheets in the page:"
+find "$WEBROOT" \( -name '*.css' -o -name '*.css.gz' \) 2>/dev/null | head -10
+OVER=/tmp/ather-override.css
+cat > "$OVER" <<'WEBOVR'
 
-/* Ather OS: the installer's surface.
-   The type is the desktop's type: without this the page draws in the browser's
-   default sans and the installer looks like a different system from the screen
-   it was started from. The icon font is left alone, because PatternFly draws its
-   icons with one and replacing it turns every icon into a letter. */
+/* ---- Ather OS: the installer's surface ----
+   Everything here is a value the approved mockup already settled: the masthead and
+   the steps panel are the desktop's surfaces, the primary action is a white pill
+   with dark ink, and the type is the desktop's type. */
 body, .pf-v6-c-page, .pf-v6-c-content, button, input, select, textarea,
-.pf-v6-c-title, .pf-v6-c-form__label {
+.pf-v6-c-title, .pf-v6-c-form__label, .pf-v6-c-nav__link, .pf-v6-c-menu-toggle {
   font-family: "IBM Plex Sans Arabic", "Noto Sans Arabic", sans-serif !important;
 }
 i[class*="fa-"], .pf-v6-c-icon__content, .pf-v6-c-button__icon i {
   font-family: "Font Awesome 6 Free", "Font Awesome 6 Brands" !important;
 }
+
+/* The brand colour. PatternFly paints every primary action with it, so this one
+   value decides what the Next button looks like; the mockup's Next is white with
+   dark ink, and the digits on it stay dark so they read. */
+:root, body, .pf-v6-theme-dark, .pf-v6-c-page {
+  --pf-t--global--color--brand--default: #f4f4f5;
+  --pf-t--global--color--brand--hover: #ffffff;
+  --pf-t--global--color--brand--clicked: #dedee3;
+  --pf-t--global--color--brand--accent--default: #f4f4f5;
+  --pf-t--global--color--brand--accent--hover: #ffffff;
+  --pf-t--global--color--brand--accent--clicked: #dedee3;
+  --pf-t--global--text--color--on-brand--default: #101013;
+  --pf-t--global--text--color--on-brand--hover: #101013;
+  --pf-t--global--text--color--on-brand--clicked: #101013;
+  --pf-t--global--text--color--on-brand--accent--default: #101013;
+  --pf-t--global--text--color--on-brand--accent--hover: #101013;
+  --pf-t--global--text--color--on-brand--accent--clicked: #101013;
+  --pf-t--global--icon--color--on-brand--default: #101013;
+  --pf-t--global--icon--color--on-brand--accent--default: #101013;
+  --pf-t--global--background--color--primary--default: #0d0d0f;
+  --pf-t--global--background--color--secondary--default: #101014;
+  --pf-t--global--text--color--regular: #e9e9ee;
+  --pf-t--global--border--color--default: rgba(255,255,255,0.10);
+  --pf-v6-c-page__sidebar--Width: 240px;
+}
+.pf-v6-c-button, .pf-v6-c-button.pf-m-primary, .pf-v6-c-button.pf-m-secondary,
+.pf-v6-c-button.pf-m-tertiary, .pf-v6-c-button.pf-m-control,
+.pf-v6-c-button.pf-m-link {
+  border-radius: 999px !important;
+}
+.pf-v6-c-button.pf-m-primary,
+.pf-v6-c-button.pf-m-primary.pf-m-display-lg {
+  background-color: #f4f4f5 !important;
+  color: #101013 !important;
+}
+.pf-v6-c-button.pf-m-primary:hover,
+.pf-v6-c-button.pf-m-primary:focus {
+  background-color: #ffffff !important;
+  color: #101013 !important;
+}
+.pf-v6-c-button.pf-m-secondary, .pf-v6-c-button.pf-m-tertiary {
+  background-color: transparent !important;
+  border: 1px solid rgba(255,255,255,0.22) !important;
+  color: #e9e9ee !important;
+}
+
+/* surfaces: one shade apart, a fine light edge, no gradient anywhere */
+body, .pf-v6-c-page, .pf-v6-c-page__main, .pf-v6-c-page__main-section,
+.pf-v6-c-card, .pf-v6-c-panel {
+  background-color: #0d0d0f !important;
+  background-image: none !important;
+}
 .pf-v6-c-masthead, #topbar, header.pf-v6-c-masthead {
   background-color: #14141a !important;
   background-image: none !important;
   border-bottom: 1px solid rgba(255,255,255,0.09) !important;
+  box-shadow: none !important;
 }
 .pf-v6-c-masthead__brand, .pf-v6-c-masthead .pf-v6-c-brand {
   color: #e9e9ee !important;
 }
-.pf-v6-c-page__sidebar, .pf-v6-c-page__sidebar-body, #sidebar {
+.pf-v6-c-page__sidebar, .pf-v6-c-page__sidebar-body, .pf-v6-c-page__sidebar-main,
+#sidebar {
   background-color: #101014 !important;
   background-image: none !important;
   border-inline-end: 1px solid rgba(255,255,255,0.07) !important;
+  flex: 0 0 240px !important;
+  max-inline-size: 240px !important;
+}
+.pf-v6-c-card {
+  border: 1px solid rgba(255,255,255,0.08) !important;
+  border-radius: 20px !important;
+  box-shadow: none !important;
 }
 WEBOVR
-    if gzip -9 -c /tmp/index.css > /tmp/index.css.new 2>/dev/null; then
-      cp -f /tmp/index.css.new "$WEBCSS"
-      echo "ATHER: installer page styled: $(stat -c %s "$WEBCSS") bytes"
-    fi
-  else
-    echo "ATHER: the installer's stylesheet would not unpack" >&2
-  fi
+PATCHED=0
+for f in $(find "$WEBROOT" \( -name '*.css' -o -name '*.css.gz' \) 2>/dev/null); do
+  case "$f" in
+    *.css.gz)
+      if gunzip -c "$f" > /tmp/one.css 2>/dev/null; then
+        cat "$OVER" >> /tmp/one.css
+        if gzip -9 -c /tmp/one.css > /tmp/one.css.gz 2>/dev/null; then
+          cp -f /tmp/one.css.gz "$f" && PATCHED=$((PATCHED+1))
+          echo "ATHER: patched $f ($(stat -c %s "$f") bytes)"
+        fi
+      fi ;;
+    *.css)
+      cat "$OVER" >> "$f" && PATCHED=$((PATCHED+1))
+      echo "ATHER: patched $f ($(stat -c %s "$f") bytes)" ;;
+  esac
+done
+echo "ATHER: installer stylesheets patched: $PATCHED"
+if [ "$PATCHED" = "0" ]; then
+  echo "ATHER: no stylesheet in the page was patched - the frame will be PatternFly blue" >&2
 fi
 
 # ---- Ather files ----------------------------------------------------------
