@@ -11,9 +11,13 @@ on:
   workflow_dispatch:
     inputs:
       iso_url:
-        description: "ISO to boot"
+        description: "ISO to boot (ignored when run_id is given)"
         required: false
         default: "https://github.com/proahmedhafez/ather-os/releases/download/v0.5.0/Ather-OS-0.5.0-x86_64.iso"
+      run_id:
+        description: "Build run whose fedora-iso artifact to boot instead"
+        required: false
+        default: ""
 
 permissions:
   contents: write
@@ -34,12 +38,27 @@ jobs:
           sudo chmod 666 /dev/kvm 2>/dev/null || true
 
       - name: The image
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          URL="${{ github.event.inputs.iso_url }}"
-          [ -n "$URL" ] || URL="https://github.com/proahmedhafez/ather-os/releases/download/v0.5.0/Ather-OS-0.5.0-x86_64.iso"
-          echo "ATHER-CAP: iso $URL" | tee /tmp/iso-url.txt
-          curl -sSL -o /tmp/ather.iso "$URL"
+          RUN="${{ github.event.inputs.run_id }}"
+          if [ -n "$RUN" ]; then
+            # a build's own artifact, so the pass photographs the image that build
+            # made rather than whatever is published
+            AID=$(gh api "repos/${{ github.repository }}/actions/runs/$RUN/artifacts" \
+                    --jq '.artifacts[] | select(.name == "fedora-iso") | .id' | head -1)
+            echo "ATHER-CAP: run $RUN artifact $AID"
+            gh api "repos/${{ github.repository }}/actions/artifacts/$AID/zip" > /tmp/iso.zip
+            rm -rf /tmp/isox && mkdir -p /tmp/isox
+            unzip -o -q /tmp/iso.zip -d /tmp/isox
+            mv "$(ls /tmp/isox/*.iso | head -1)" /tmp/ather.iso
+          else
+            URL="${{ github.event.inputs.iso_url }}"
+            [ -n "$URL" ] || URL="https://github.com/proahmedhafez/ather-os/releases/download/v0.5.0/Ather-OS-0.5.0-x86_64.iso"
+            echo "ATHER-CAP: iso $URL"
+            curl -sSL -o /tmp/ather.iso "$URL"
+          fi
           echo "ATHER-CAP: iso bytes=$(stat -c %s /tmp/ather.iso)"
 
       - name: Open each surface and photograph it
@@ -47,32 +66,6 @@ jobs:
           set -euo pipefail
           python3 ci/capture-menus.py /tmp/ather.iso ci-out/menus 2>&1 | tee ci-out.log
           ls -l ci-out/menus/*.png || true
-
-      - name: Put the frames on the status branch
-        if: always()
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          set -euo pipefail
-          shopt -s nullglob
-          for f in ci-out/menus/*.png; do
-            name="capture-$(basename "$f")"
-            B64=$(base64 -w0 "$f")
-            SHA=$(gh api "repos/${{ github.repository }}/contents/$name?ref=status" --jq .sha 2>/dev/null || true)
-            # the body goes through a file: a 175 KB frame's base64 in argv is
-            # "Argument list too long", which is how the first pass lost its frames
-            jq -n --arg m "a frame of the shell: $name" --arg c "$B64" \
-                  --arg b "status" --arg s "$SHA" \
-                  '{message:$m,content:$c,branch:$b} + (if $s == "" then {} else {sha:$s} end)' > /tmp/body.json
-            gh api -X PUT "repos/${{ github.repository }}/contents/$name" --input /tmp/body.json > /dev/null \
-              && echo "ATHER-CAP: $name written"
-          done
-          B64=$(tail -c 60000 ci-out.log | base64 -w0)
-          SHA=$(gh api "repos/${{ github.repository }}/contents/capture.log.txt?ref=status" --jq .sha 2>/dev/null || true)
-          jq -n --arg m "the capture pass log" --arg c "$B64" --arg b "status" --arg s "$SHA" \
-                '{message:$m,content:$c,branch:$b} + (if $s == "" then {} else {sha:$s} end)' > /tmp/body.json
-          gh api -X PUT "repos/${{ github.repository }}/contents/capture.log.txt" --input /tmp/body.json > /dev/null \
-            && echo "ATHER-CAP: the log written"
 
       - name: Upload the frames
         if: always()

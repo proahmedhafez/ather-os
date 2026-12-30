@@ -206,8 +206,11 @@ def main():
     time.sleep(3)
     q.shot("01-desktop.png")
 
-    # the quick settings panel: the clock in the middle of the bar opens it
-    q.pointer(640, 15)
+    # the quick settings panel. The session is RTL, so the status cluster - power,
+    # volume, network - sits at the LEFT end of the bar, not the right; the clock in
+    # the middle opens the calendar instead, which is what the first attempt
+    # photographed twice and called a quick settings panel.
+    q.pointer(50, 15)
     time.sleep(1)
     q.click()
     time.sleep(4)
