@@ -185,6 +185,19 @@ def menu_pass(iso):
             time.sleep(1)
         if proc.poll() is not None:
             break
+        if at in (600, 900):
+            # the extension says what it did in the guest's journal, and the serial
+            # console only carries the boot-time diag. Printing the matching lines
+            # here is the difference between reading a frame and guessing at it.
+            try:
+                txt = open(ser, errors="replace").read()
+                lines = [ln for ln in txt.splitlines() if "ather-widgets" in ln]
+                print(f"  ather-widgets journal at {at}s:", flush=True)
+                for ln in lines[-12:]:
+                    print(f"    {ln}", flush=True)
+            except OSError as exc:
+                print(f"  could not read the serial log: {exc}", flush=True)
+
         name = f"menu-{at:03d}.png"
         if q.shot(name, mdir):
             shots.append(name)

@@ -413,6 +413,16 @@ class Chrome {
                     mode: Clutter.AnimationMode.EASE_OUT_QUAD,
                 });
             }
+            // and what it looks like a second later: dash-to-dock's own visibility
+            // pass runs on a timer, so the state at the moment of asking proves nothing
+            GLib.timeout_add(GLib.PRIORITY_DEFAULT, 1000, () => {
+                const d = this._dock?.dash ?? null;
+                console.log(`ather-widgets: dock a second after hiding - state ` +
+                            `${this._dock?.dockState ?? 'n/a'}, ` +
+                            `translation ${d ? d.translation_y : 'n/a'}, ` +
+                            `visible ${d ? d.visible : 'n/a'}`);
+                return GLib.SOURCE_REMOVE;
+            });
         } catch (e) {
             logError(e, 'ather-widgets: the dock would not hide');
         }
