@@ -59,3 +59,30 @@ msgstr "الماسح"
 # 30" - Arabic words in English order - and "%A %e %B" reads "الأربعاء 30 ديسمبر".
 msgid "%A %B %-d"
 msgstr "%A %e %B"
+
+# gnome-shell, the quick settings panel. Measured against the shipped Arabic
+# catalogue: these strings have no entry at all, so the panel drew English under an
+# Arabic bar - "Power Mode / Balanced / Do Not Disturb / Dark Style".
+msgid "Power Mode"
+msgstr "وضع الطاقة"
+
+msgid "Balanced"
+msgstr "متوازن"
+
+msgid "Performance"
+msgstr "الأداء"
+
+msgid "Power Saver"
+msgstr "موفّر الطاقة"
+
+msgid "Do Not Disturb"
+msgstr "عدم الإزعاج"
+
+msgid "Dark Style"
+msgstr "المظهر الداكن"
+
+msgid "Light Style"
+msgstr "المظهر الفاتح"
+
+msgid "Battery"
+msgstr "البطارية"
