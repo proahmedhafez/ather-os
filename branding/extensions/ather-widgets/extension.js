@@ -687,6 +687,34 @@ export default class AtherWidgetsExtension extends Extension {
             // own autohide key if the manager never arrives.
             this._findDock(0);
         }
+
+        this._watchAppGrid();
+    }
+
+    // The app grid keeps the workspace's window previews above it. That is stock
+    // behaviour, not a stray actor: in the APP_GRID state ControlsManagerLayout
+    // allocates the workspaces display the top 15% of the overview
+    // (SMALL_WORKSPACE_RATIO in overviewControls.js), and the display draws the real
+    // WindowPreviews of the current workspace. They are windows, not workspace
+    // thumbnails - the thumbnails are a separate actor, the ThumbnailsBox. The
+    // approved desktop has no previews over the grid, so the display is hidden while
+    // the grid is up and comes back on the way out. Nothing is patched: the actor is
+    // only told not to draw, and the grid's own box is unchanged.
+    _watchAppGrid() {
+        const controls = Main.overview?._overview?.controls;
+        const adjustment = controls?._stateAdjustment;
+        const display = controls?._workspacesDisplay;
+        if (!adjustment || !display) {
+            console.log('ATHER: no overview controls, the grid keeps its previews');
+            return;
+        }
+        this._gridAdjustment = adjustment;
+        this._gridDisplay = display;
+        // ControlsState: HIDDEN 0, WINDOW_PICKER 1, APP_GRID 2
+        this._gridStateId = adjustment.connect('notify::value', () => {
+            display.visible = adjustment.value < 1.5;
+        });
+        console.log('ATHER: the app grid hides the workspace previews');
     }
 
     _findDock(attempt) {
@@ -829,6 +857,14 @@ export default class AtherWidgetsExtension extends Extension {
         this._css = null;
         this._chrome?.destroy();
         this._chrome = null;
+        if (this._gridAdjustment && this._gridStateId) {
+            this._gridAdjustment.disconnect(this._gridStateId);
+            if (this._gridDisplay)
+                this._gridDisplay.visible = true;
+        }
+        this._gridAdjustment = null;
+        this._gridDisplay = null;
+        this._gridStateId = 0;
         this._activities?.show();
         this._activities = null;
         if (this._timerId) {
