@@ -340,7 +340,7 @@ class Chrome {
         // and the reverse: autohide off first, so intellihide does not pull it back
         // out of sight behind showDock(), then the dash back where it belongs
         try {
-            this._dockAutohide(false);
+            this._dockMode(false);
             const dash = this._dock?.dash ?? null;
             if (dash) {
                 dash.ease({
@@ -399,12 +399,12 @@ class Chrome {
         // reported here, and the dash is moved as well as asked: the actor is the one
         // thing that cannot disagree with the picture.
         try {
-            const before = this._dockAutohide(true);
+            const before = this._dockMode(true);
             const dash = this._dock?.dash ?? null;
             console.log(`ather-widgets: dock hide - manager ${this._dock ? 'yes' : 'no'}, ` +
                         `state ${this._dock?.dockState ?? 'n/a'}, ` +
                         `dash ${dash ? `${dash.width}x${dash.height}` : 'none'}, ` +
-                        `autohide was ${before}`);
+                        `mode set ${before}`);
             this._dock?.hideDock?.();
             if (dash) {
                 dash.ease({
@@ -428,22 +428,41 @@ class Chrome {
         }
     }
 
-    _dockAutohide(on) {
+    // dash-to-dock's own visibility code decides what the dock does, and it throws
+    // the answer away when the dock is fixed:
+    //   if (DockManager.settings.dockFixed || manualhide) {
+    //       this.autohideEnabled = false;
+    //       this.intellihideEnabled = false;
+    //   }
+    //   ... else if (dockFixed) this._animateIn(...)
+    // The image ships dock-fixed=true, so every autohide key set so far was ignored -
+    // which is exactly what build 68 shows: "dash-to-dock autohide on", dock still on
+    // screen. So the dock is switched between its two honest modes instead: fixed on
+    // an empty desktop, autohiding (and not intellihiding) once a window opens.
+    _dockMode(hidden) {
         try {
             if (!this._dockSettings) {
                 this._dockSettings = new Gio.Settings({
                     schema_id: 'org.gnome.shell.extensions.dash-to-dock',
                 });
             }
-            const before = this._dockSettings.get_boolean('autohide');
-            if (before !== on) {
-                this._dockSettings.set_boolean('autohide', on);
-                console.log(`ather-widgets: dash-to-dock autohide ${on ? 'on' : 'off'}`);
+            const s = this._dockSettings;
+            if (hidden) {
+                s.set_boolean('dock-fixed', false);
+                s.set_boolean('intellihide', false);
+                s.set_boolean('autohide', true);
+            } else {
+                s.set_boolean('autohide', false);
+                s.set_boolean('dock-fixed', true);
             }
-            return before;
+            console.log(`ather-widgets: dock mode ${hidden ? 'autohide' : 'fixed'} - ` +
+                        `fixed ${s.get_boolean('dock-fixed')}, ` +
+                        `intellihide ${s.get_boolean('intellihide')}, ` +
+                        `autohide ${s.get_boolean('autohide')}`);
+            return true;
         } catch (e) {
             logError(e, 'ather-widgets: the dock settings');
-            return null;
+            return false;
         }
     }
 
