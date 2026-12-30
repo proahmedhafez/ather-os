@@ -51,7 +51,7 @@ jobs:
           curl -s -o /dev/null -w "ATHER-DEMO: local novnc http=%{http_code}\n" http://localhost:6080/vnc.html
           # four ways out, tried in order by ci/tunnel.sh; only one that answers
           # through itself is written down
-          if ! bash ci/tunnel.sh "${{ github.repository }}" > /tmp/tunnel-run.log 2>&1; then
+          if ! bash ci/tunnel.sh "${{ github.repository }}" 2>&1 | tee /tmp/tunnel-run.log; then
             echo "ATHER-DEMO: no way out worked" >&2
             cat /tmp/tunnel-run.log >&2
             B64=$(printf 'status=failed\n%s\n--- cloudflared ---\n%s\n--- lhr ---\n%s\n--- bore ---\n%s\n--- pinggy ---\n%s\n' \
@@ -60,16 +60,26 @@ jobs:
               "$(tail -15 /tmp/t-lhr.log 2>/dev/null)" \
               "$(tail -15 /tmp/t-bore.log 2>/dev/null)" \
               "$(tail -15 /tmp/t-pinggy.log 2>/dev/null)" | base64 -w0)
+            SHA=$(gh api "repos/${{ github.repository }}/contents/demo-url.txt?ref=status" --jq .sha 2>/dev/null || true)
             gh api -X PUT "repos/${{ github.repository }}/contents/demo-url.txt" \
-              -f message="the live demo did not come up" -f content="$B64" -f branch=status || true
+              -f message="the live demo did not come up" -f content="$B64" -f branch=status ${SHA:+-f sha=$SHA} || true
+            # and the frames, so there is something to look at even with no way out
+            python3 ci/shots.py /tmp/shots 6 5 > /tmp/shots.log 2>&1 || true
+            grep -o 'ATHER-SHOT-B64:[^:]*:[A-Za-z0-9+/=]*' /tmp/shots.log | while IFS=: read -r tag name data; do
+              SHA2=$(gh api "repos/${{ github.repository }}/contents/$name?ref=status" --jq .sha 2>/dev/null || true)
+              gh api -X PUT "repos/${{ github.repository }}/contents/$name" \
+                -f message="a live frame" -f content="$data" -f branch=status ${SHA2:+-f sha=$SHA2} || true
+              echo "ATHER-DEMO: frame $name written to the status branch"
+            done
             exit 1
           fi
           cat /tmp/tunnel-run.log
           BASE=$(cat /tmp/tunnel-url)
           NAME=${BASE#https://}
           B64=$(printf 'url=%s/vnc.html?autoconnect=1&host=%s&port=443&path=websockify\npassword=%s\n' "$BASE" "$NAME" "$PW" | base64 -w0)
+          SHA=$(gh api "repos/${{ github.repository }}/contents/demo-url.txt?ref=status" --jq .sha 2>/dev/null || true)
           gh api -X PUT "repos/${{ github.repository }}/contents/demo-url.txt" \
-            -f message="the live demo address" -f content="$B64" -f branch=status || true
+            -f message="the live demo address" -f content="$B64" -f branch=status ${SHA:+-f sha=$SHA} || true
           echo "ATHER-DEMO: written to the status branch"
 
       # the sleep lives in its own step so this one finishes and its log - which
