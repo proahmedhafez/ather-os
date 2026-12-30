@@ -1,3 +1,55 @@
-status=closed
-closed_at=2026-12-30T20:07Z
-note=Ahmed finished trying. The tunnel was not cancelled: the token cannot cancel runs (403 Resource not accessible by personal access token, on both cancel and force-cancel). The runner ends it when its 170-minute keep-open step finishes.
+status=failed
+ATHER-DEMO: trying try_cloudflared
+ATHER-DEMO: try_cloudflared did not work
+ATHER-DEMO: trying try_localhostrun
+ATHER-DEMO: try_localhostrun did not work
+ATHER-DEMO: trying try_bore
+ATHER-DEMO: try_bore did not work
+ATHER-DEMO: trying try_pinggy
+ATHER-DEMO: try_pinggy did not work
+ATHER-DEMO: every way out failed
+--- cloudflared ---
+2026-12-30T19:57:52Z INF |  TCP Connectivity  region2.v2.argotunnel.com  FAIL    HTTP/2 connection is blocked or unreachable  |
+2026-12-30T19:57:52Z INF |  Cloudflare API    api.cloudflare.com:443     PASS    API is reachable                             |
+2026-12-30T19:57:52Z INF |  ERROR: Allow outbound QUIC traffic on port 7844 or use HTTP2.                                     |
+2026-12-30T19:57:52Z INF |  ERROR: Allow outbound TCP on port 7844.                                                           |
+2026-12-30T19:57:52Z INF |                                                                                                    |
+2026-12-30T19:57:52Z INF |  SUMMARY: Environment has critical failures. cloudflared may not be able to establish a tunnel.    |
+2026-12-30T19:57:52Z INF +----------------------------------------------------------------------------------------------------+
+2026-12-30T19:57:52Z INF precheck component="DNS Resolution" details="DNS Resolved successfully" run_id=b2b4feb2-de58-484c-8ede-3f83446b73d4 status=pass target=region1.v2.argotunnel.com
+2026-12-30T19:57:52Z INF precheck component="DNS Resolution" details="DNS Resolved successfully" run_id=b2b4feb2-de58-484c-8ede-3f83446b73d4 status=pass target=region2.v2.argotunnel.com
+2026-12-30T19:57:52Z INF precheck component="UDP Connectivity" details="QUIC connection successful" run_id=b2b4feb2-de58-484c-8ede-3f83446b73d4 status=pass target=region1.v2.argotunnel.com
+2026-12-30T19:57:52Z INF precheck component="UDP Connectivity" details="QUIC connection failed" run_id=b2b4feb2-de58-484c-8ede-3f83446b73d4 status=fail target=region2.v2.argotunnel.com
+2026-12-30T19:57:52Z INF precheck component="TCP Connectivity" details="HTTP/2 connection successful" run_id=b2b4feb2-de58-484c-8ede-3f83446b73d4 status=pass target=region1.v2.argotunnel.com
+2026-12-30T19:57:52Z INF precheck component="TCP Connectivity" details="HTTP/2 connection is blocked or unreachable" run_id=b2b4feb2-de58-484c-8ede-3f83446b73d4 status=fail target=region2.v2.argotunnel.com
+2026-12-30T19:57:52Z INF precheck component="Cloudflare API" details="API is reachable" run_id=b2b4feb2-de58-484c-8ede-3f83446b73d4 status=pass target=api.cloudflare.com:443
+2026-12-30T19:57:52Z INF precheck complete hard_fail=true run_id=b2b4feb2-de58-484c-8ede-3f83446b73d4
+--- lhr ---
+[7m  [0m[49m  [0m[7m  [0m[7m  [0m[7m  [0m[7m  [0m[7m  [0m[49m  [0m[7m  [0m[49m  [0m[49m  [0m[49m  [0m[49m  [0m[7m  [0m[7m  [0m[49m  [0m[7m  [0m[49m  [0m[7m  [0m[7m  [0m[7m  [0m[49m  [0m[7m  [0m[49m  [0m[7m  [0m[7m  [0m[7m  [0m
+[7m  [0m[49m  [0m[7m  [0m[49m  [0m[49m  [0m[49m  [0m[7m  [0m[49m  [0m[7m  [0m[49m  [0m[49m  [0m[49m  [0m[7m  [0m[49m  [0m[49m  [0m[49m  [0m[7m  [0m[49m  [0m[49m  [0m[49m  [0m[49m  [0m[49m  [0m[49m  [0m[49m  [0m[7m  [0m[49m  [0m[7m  [0m
+[7m  [0m[49m  [0m[7m  [0m[49m  [0m[49m  [0m[49m  [0m[7m  [0m[49m  [0m[7m  [0m[7m  [0m[49m  [0m[49m  [0m[49m  [0m[7m  [0m[49m  [0m[49m  [0m[7m  [0m[7m  [0m[49m  [0m[7m  [0m[49m  [0m[49m  [0m[49m  [0m[7m  [0m[7m  [0m[7m  [0m[7m  [0m
+[7m  [0m[49m  [0m[7m  [0m[49m  [0m[49m  [0m[49m  [0m[7m  [0m[49m  [0m[7m  [0m[49m  [0m[7m  [0m[49m  [0m[49m  [0m[7m  [0m[49m  [0m[49m  [0m[49m  [0m[49m  [0m[49m  [0m[49m  [0m[7m  [0m[49m  [0m[7m  [0m[7m  [0m[7m  [0m[49m  [0m[7m  [0m
+[7m  [0m[49m  [0m[7m  [0m[7m  [0m[7m  [0m[7m  [0m[7m  [0m[49m  [0m[7m  [0m[49m  [0m[49m  [0m[7m  [0m[7m  [0m[7m  [0m[7m  [0m[49m  [0m[49m  [0m[7m  [0m[49m  [0m[7m  [0m[49m  [0m[7m  [0m[7m  [0m[7m  [0m[49m  [0m[49m  [0m[7m  [0m
+[7m  [0m[49m  [0m[49m  [0m[49m  [0m[49m  [0m[49m  [0m[49m  [0m[49m  [0m[7m  [0m[49m  [0m[7m  [0m[7m  [0m[7m  [0m[7m  [0m[7m  [0m[49m  [0m[49m  [0m[49m  [0m[49m  [0m[49m  [0m[7m  [0m[49m  [0m[49m  [0m[49m  [0m[7m  [0m[49m  [0m[7m  [0m
+[7m  [0m[7m  [0m[7m  [0m[7m  [0m[7m  [0m[7m  [0m[7m  [0m[7m  [0m[7m  [0m[7m  [0m[7m  [0m[7m  [0m[7m  [0m[7m  [0m[7m  [0m[7m  [0m[7m  [0m[7m  [0m[7m  [0m[7m  [0m[7m  [0m[7m  [0m[7m  [0m[7m  [0m[7m  [0m[7m  [0m[7m  [0m
+
+This domain periodically rotates to a new one.
+For a long-lived, stable domain, with priority bandwidth, get a custom domain plan at [https://admin.localhost.run/].
+The free tier is busy, so d784d22666fe72.app.lhr.life is being slowed: delayed 0.8s so far. Paid plans get priority bandwidth: https://admin.localhost.run
+requests to your tunnel have been slowed by 61 seconds in the past 1 minutes. upgrade to a paid plan at (https://admin.localhost.run) to unlock your bandwidth
+requests to your tunnel have been slowed by 61 seconds in the past 1 minutes. upgrade to a paid plan at (https://admin.localhost.run) to unlock your bandwidth
+requests to your tunnel have been slowed by 61 seconds in the past 1 minutes. upgrade to a paid plan at (https://admin.localhost.run) to unlock your bandwidth
+requests to your tunnel have been slowed by 60 seconds in the past 1 minutes. upgrade to a paid plan at (https://admin.localhost.run) to unlock your bandwidth
+--- bore ---
+Error: could not connect to bore.pub:7835
+
+Caused by:
+    Connection refused (os error 111)
+--- pinggy ---
+Pseudo-terminal will not be allocated because stdin is not a terminal.
+Warning: Permanently added '[a.pinggy.io]:443' (RSA) to the list of known hosts.
+Allocated port 9 for remote forward to localhost:6080
+You are not authenticated.
+Your tunnel will expire in 60 minutes. Upgrade to Pinggy Pro to get unrestricted tunnels. https://dashboard.pinggy.io
+https://pxhco-20-168-139-217.free.pinggy.net
+https://uodle-20-168-139-217.run.pinggy-free.link
