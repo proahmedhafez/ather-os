@@ -110,6 +110,17 @@ class Qmp:
             print(f"  could not move the pointer to {x},{y}: {exc}", flush=True)
             return False
 
+    def text(self, word):
+        """Type a word one key at a time.
+
+        send-key presses a list as a chord, so a word has to go one qcode per
+        call to come out in order."""
+        for ch in word:
+            if not self.key(ch):
+                return False
+            time.sleep(0.06)
+        return True
+
     def enter(self):
         try:
             self.cmd({"execute": "send-key",
@@ -145,6 +156,50 @@ def image_cmdline(iso):
         if s.startswith("append"):
             return s[len("append"):].strip()
     return None
+
+
+def colour_count(path):
+    try:
+        from PIL import Image
+    except ImportError:
+        return 0
+    try:
+        im = Image.open(path).convert("RGB")
+        return len(im.getcolors(1_000_000) or [])
+    except Exception:
+        return 0
+
+
+def session_visible(q, mdir):
+    """Put the user's session on screen before photographing it.
+
+    gdm decides which seat the session gets and does not always pick the same
+    one: run 81's session sat on tty3 while this script pressed ctrl+alt+f2 for
+    tty2, so every frame from 330s on was a getty login prompt and the run read
+    as a dead session. Try each seat and keep the one that actually carries the
+    desktop, measured as colour count rather than assumed."""
+    best = (0, None)
+    for n in (1, 2, 3, 4, 5):
+        q.chord("ctrl", "alt", f"f{n}")
+        time.sleep(3)
+        name = f"vt-f{n}.png"
+        if not q.shot(name, mdir):
+            continue
+        c = colour_count(os.path.join(mdir, name))
+        print(f"  seat tty{n}: {c} colours", flush=True)
+        if c > best[0]:
+            best = (c, n)
+    if best[1] is None:
+        print("  no seat could be photographed", flush=True)
+        return None
+    q.chord("ctrl", "alt", f"f{best[1]}")
+    time.sleep(2)
+    for n in (1, 2, 3, 4, 5):
+        p = os.path.join(mdir, f"vt-f{n}.png")
+        if os.path.exists(p) and n != best[1]:
+            os.unlink(p)
+    print(f"  the session is on tty{best[1]} ({best[0]} colours); staying there", flush=True)
+    return best[1]
 
 
 def menu_pass(iso):
@@ -192,6 +247,7 @@ def menu_pass(iso):
         return []
     q = Qmp(qmp)
     shots = []
+    installer_started = False
     t0 = time.time()
     # this path reaches plymouth at 30 seconds, so it is the one that can
     # paint a desktop; the window is long enough to see it if it does
@@ -203,7 +259,7 @@ def menu_pass(iso):
             time.sleep(1)
         if proc.poll() is not None:
             break
-        if at == 660:
+        if at == 660 and not installer_started:
             # the pointer to the top edge: the bar should come back, stay for the
             # hold time, and go again after the delay. Three frames, one behaviour.
             try:
@@ -232,23 +288,26 @@ def menu_pass(iso):
             except OSError as exc:
                 print(f"  could not read the serial log: {exc}", flush=True)
 
-        name = f"menu-{at:03d}.png"
+        name = (f"install-{at:03d}.png" if installer_started
+                else f"menu-{at:03d}.png")
         if q.shot(name, mdir):
             shots.append(name)
-        print(f"  menu shot at {at}s", flush=True)
-        if at == 300:
-            # leave the overview: a frame of the plain desktop is the one the
-            # reviewer needs, and the overview is what was on screen every time
-            for _ in range(2):
-                q.key("esc")
-                time.sleep(1)
-            print("  pressed Escape to leave the overview", flush=True)
+        print(f"  {'install' if installer_started else 'menu'} shot at {at}s", flush=True)
+        if at == 210:
+            session_visible(q, mdir)
         if at == 270:
-            # gdm started ahmed's session on tty2 and left the greeter on tty1,
-            # so the seat that is on screen is not his desktop. Switch to it.
-            q.chord("ctrl", "alt", "f2")
-            print("  pressed ctrl+alt+f2 to look at the user session on tty2", flush=True)
-        if at == 480:
+            # Fedora's live media does not start the installer by itself; a person
+            # does. Alt+F2 runs liveinst in ahmed's own session, where the polkit
+            # action is allow_active=yes, so it opens with no password prompt -
+            # the same path the icon takes, without needing a desktop icon.
+            q.chord("alt_l", "f2")
+            time.sleep(2)
+            q.text("liveinst")
+            time.sleep(1)
+            q.enter()
+            installer_started = True
+            print("  asked the session to start liveinst", flush=True)
+        if at == 480 and not installer_started:
             # the app grid is a designed surface and it cannot be judged from a
             # bare desktop, so open it here and photograph it. Guarded: a key
             # the guest ignores costs a frame, not the run.

@@ -88,6 +88,10 @@ mkdir -p "$S/usr/share/doc/ather"
 [ -d /work/branding/theme/Ather ] && cp -a /work/branding/theme/Ather "$S/usr/share/themes/Ather"
 [ -f /work/branding/theme-rpm/ather-theme-0.6.0-3.fc45.noarch.rpm ] && cp -a /work/branding/theme-rpm/ather-theme-0.6.0-3.fc45.noarch.rpm "$S/tmp/ather-theme.rpm"
 [ -d /work/branding/icons ] && cp -a /work/branding/icons "$S/usr/share/ather/branding/icons"
+# the installer's pixmaps, drawn at the size anaconda draws them (see the anaconda
+# section below). Without this line the copy below finds nothing and anaconda keeps
+# its own artwork, which is exactly what run 81 shipped while reporting success.
+[ -d /work/branding/installer ] && cp -a /work/branding/installer "$S/usr/share/ather/branding/installer"
 [ -f /work/branding/extensions/blur-my-shell-v81.zip ] && cp -a /work/branding/extensions/blur-my-shell-v81.zip "$S/usr/share/ather/branding/blur-my-shell-v81.zip"
 [ -f /work/branding/extensions/dash-to-dock-v111.zip ] && cp -a /work/branding/extensions/dash-to-dock-v111.zip "$S/usr/share/ather/branding/dash-to-dock-v111.zip"
 [ -f /work/branding/icons-theme/ather-icon-theme-04.tar.gz ] && cp -a /work/branding/icons-theme/ather-icon-theme-04.tar.gz "$S/usr/share/ather/branding/ather-icon-theme-04.tar.gz"
@@ -241,7 +245,10 @@ echo "ATHER: network profile: $(grep '^id=' /etc/NetworkManager/system-connectio
 # anaconda-gtk.css that points at them, and [Product] in product.d. Nothing here
 # changes a screen's layout, because that is not a product's to change.
 if [ -d /usr/share/anaconda ]; then
-  echo "ATHER: anaconda present, version $(rpm -q --qf '%{VERSION}' anaconda 2>/dev/null)"
+  # F45 has no metapackage called "anaconda"; anaconda-core is the package that
+  # carries the version, and asking for the other one printed "not installed"
+  # on a run that had the installer in it.
+  echo "ATHER: anaconda present, version $(rpm -q --qf '%{NAME}-%{VERSION}' anaconda-core 2>/dev/null)"
   mkdir -p /etc/anaconda/product.d
   cat > /etc/anaconda/product.d/ather.conf <<'APROD'
 [Product]
@@ -257,7 +264,11 @@ APROD
   # backgrounds do not scale - so they are generated at the screen's size, 1280 wide,
   # rather than resized from a 1440 mockup that would be cut off or leave a band.
   for f in sidebar-bg.png sidebar-logo.png topbar-bg.png; do
-    [ -f "$B/installer/$f" ] && cp -f "$B/installer/$f" "/usr/share/anaconda/pixmaps/$f"
+    if [ -f "$B/installer/$f" ]; then
+      cp -f "$B/installer/$f" "/usr/share/anaconda/pixmaps/$f"
+    else
+      echo "ATHER: $B/installer/$f is missing, anaconda keeps its own" >&2
+    fi
   done
   for f in sidebar-logo.png sidebar-bg.png topbar-bg.png; do
     if [ -f "/usr/share/anaconda/pixmaps/$f" ]; then
