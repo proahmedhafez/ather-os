@@ -1510,7 +1510,19 @@ echo "ATHER: other Ather entries left: $(ls /usr/share/applications/ather*.deskt
 # qemu-system-x86-core, qt6-qtwebengine and qt6-qtdeclarative - 398 MB together)
 # exists to build an install.img that this ISO does not carry: there is no
 # /images/install.img in it, the installer runs from the live root.
-for pkg in gnome-boxes webkit2gtk4.1 javascriptcoregtk4.1 intel-mediasdk intel-vpl-gpu-rt linux-firmware-whence glibc-all-langpacks anaconda-install-img-deps qemu-system-x86-core qt6-qtwebengine qt6-qtdeclarative; do
+# Arabic is not negotiable in an Arabic distribution: the locale packs are only
+# removed if the Arabic one is installed and the locale actually resolves.
+echo "ATHER: arabic locale before the cut: $(rpm -q glibc-langpack-ar glibc-langpack-en 2>&1 | tr '\n' ' ')"
+AR_OK=0
+if rpm -q glibc-langpack-ar >/dev/null 2>&1 && locale -a 2>/dev/null | grep -qi '^ar_EG'; then
+  AR_OK=1
+  echo "ATHER: locale -a says: $(locale -a 2>/dev/null | grep -i '^ar' | tr '\n' ' ')"
+else
+  echo "ATHER: the Arabic locale does not resolve - glibc-all-langpacks stays" >&2
+fi
+CUT="gnome-boxes webkit2gtk4.1 javascriptcoregtk4.1 intel-mediasdk intel-vpl-gpu-rt linux-firmware-whence anaconda-install-img-deps qemu-system-x86-core qt6-qtwebengine qt6-qtdeclarative"
+[ "$AR_OK" = "1" ] && CUT="$CUT glibc-all-langpacks"
+for pkg in $CUT; do
   if rpm -q "$pkg" >/dev/null 2>&1; then
     if rpm -e --nodeps "$pkg" >/dev/null 2>&1; then
       echo "ATHER: removed $pkg"

@@ -78,3 +78,12 @@ livecd-creator \
   --releasever=45 \
   --cache=/work/cache \
   --tmpdir=/work/tmp
+
+# The release refuses any file of 2 GiB or more, so the number that matters is
+# printed here, from the file, with the headroom left:
+for f in /work/out/*.iso; do
+  [ -f "$f" ] || continue
+  b=$(stat -c %s "$f")
+  echo "ATHER: ISO bytes: $b (limit 2147483648, headroom $((2147483648-b)))"
+  echo "ATHER: ISO file: $(basename "$f")"
+done
