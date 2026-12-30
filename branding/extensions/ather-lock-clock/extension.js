@@ -15,6 +15,7 @@
  */
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 
 const DIGITS = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
 
@@ -40,8 +41,9 @@ function findClockLabels(root) {
     return found;
 }
 
-export default class AtherLockClock {
-    constructor() {
+export default class AtherLockClock extends Extension {
+    constructor(metadata) {
+        super(metadata);
         this._timer = null;
     }
 
