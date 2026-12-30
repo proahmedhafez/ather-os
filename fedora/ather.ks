@@ -776,6 +776,16 @@ if [ -f "$LOCPO" ]; then
         echo "ATHER: could not merge into $dom.mo" >&2
       fi
     done
+    # ptyxis ships no Arabic at all, so its catalogue is ours from nothing
+    PPO=/usr/share/ather/branding/locale/ather-ptyxis-ar.po
+    if [ -f "$PPO" ]; then
+      mkdir -p /usr/share/locale/ar/LC_MESSAGES
+      if msgfmt -o /usr/share/locale/ar/LC_MESSAGES/ptyxis.mo "$PPO" 2>/dev/null; then
+        echo "ATHER: ptyxis catalogue built: $(stat -c %s /usr/share/locale/ar/LC_MESSAGES/ptyxis.mo) bytes"
+      else
+        echo "ATHER: the ptyxis catalogue would not compile" >&2
+      fi
+    fi
     # the strings this release still draws in English, by name
     echo "ATHER: still untranslated in gnome-shell:"
     msgattrib --untranslated /tmp/gnome-shell.po 2>/dev/null | grep '^msgid' | head -20

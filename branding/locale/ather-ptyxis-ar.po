@@ -1,0 +1,74 @@
+# Arabic for ptyxis, the terminal this image ships.
+#
+# ptyxis has no Arabic translation at all upstream - zero of its 472 strings - so
+# every line it draws is English on an Arabic desktop. These are the ones a person
+# meets without opening anything: the right-click menu and the window's own
+# actions. The rest of the application is still English, and that is a decision
+# for the owner, not something to fake here.
+msgid ""
+msgstr ""
+"Project-Id-Version: ather-os 0.5.0\n"
+"Language: ar\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "Search…"
+msgstr "بحث…"
+
+msgid "Search"
+msgstr "بحث"
+
+msgid "Copy"
+msgstr "نسخ"
+
+msgid "Paste"
+msgstr "لصق"
+
+msgid "Select All"
+msgstr "تحديد الكل"
+
+msgid "Select None"
+msgstr "إلغاء التحديد"
+
+msgid "Read-Only"
+msgstr "للقراءة فقط"
+
+msgid "Reset"
+msgstr "إعادة ضبط"
+
+msgid "Reset and Clear"
+msgstr "إعادة الضبط والمسح"
+
+msgid "Set Title"
+msgstr "تعيين العنوان"
+
+msgid "Inspect Terminal"
+msgstr "فحص الطرفية"
+
+msgid "New Tab"
+msgstr "تبويب جديد"
+
+msgid "Close"
+msgstr "إغلاق"
+
+msgid "Copy as HTML"
+msgstr "نسخ بصيغة HTML"
+
+msgid "Paste Escaped"
+msgstr "لصق مع الهروب"
+
+msgid "Zoom In"
+msgstr "تكبير"
+
+msgid "Zoom Out"
+msgstr "تصغير"
+
+msgid "Preferences"
+msgstr "التفضيلات"
+
+msgid "About Ptyxis"
+msgstr "حول الطرفية"
+
+msgid "Open Terminal"
+msgstr "فتح الطرفية"
