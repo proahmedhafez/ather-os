@@ -115,8 +115,9 @@ class Qmp:
 
         send-key presses a list as a chord, so a word has to go one qcode per
         call to come out in order."""
+        names = {" ": "spc", "-": "minus", "/": "slash", ".": "dot"}
         for ch in word:
-            if not self.key(ch):
+            if not self.key(names.get(ch, ch)):
                 return False
             time.sleep(0.06)
         return True
@@ -266,7 +267,7 @@ def menu_pass(iso):
     t0 = time.time()
     # this path reaches plymouth at 30 seconds, so it is the one that can
     # paint a desktop; the window is long enough to see it if it does
-    for at in (8, 12, 16, 20, 30, 45, 60, 90, 120, 150, 210, 240, 270,
+    for at in (8, 12, 16, 20, 30, 45, 60, 90, 120, 150, 180, 210, 240, 270,
                300, 330, 360, 390, 420, 480, 540, 600, 660, 720, 780, 840, 900):
         while time.time() - t0 < at:
             if proc.poll() is not None:
@@ -310,17 +311,21 @@ def menu_pass(iso):
         print(f"  {'install' if installer_started else 'menu'} shot at {at}s", flush=True)
         if at == 210:
             session_visible(q, mdir)
+        if at == 150:
+            # the app grid first: the folder names come from gnome-shell's own
+            # catalogue, so the merged Arabic words show there before anywhere else
+            q.chord("meta_l", "a")
+            print("  opened the app grid", flush=True)
         if at == 180:
-            # the settings app, opened the way any app is opened. Its network page
-            # is what it starts on; the appearance page is one click away and is
-            # the page the reviewer cannot judge from an Xvfb capture.
+            q.key("esc")
+            time.sleep(1)
             q.chord("meta_l")
             time.sleep(2)
             q.text("settings")
             time.sleep(1)
             q.enter()
             print("  opened the settings app", flush=True)
-        if at == 240:
+        if at == 210:
             # the appearance row of the settings sidebar: the window is 1060x630 in
             # the middle of a 1280x800 screen, so the row sits at the same place in
             # every run, and run 82's frame is where these numbers were measured
@@ -328,28 +333,38 @@ def menu_pass(iso):
             time.sleep(1)
             q.click("left")
             print("  clicked the appearance row", flush=True)
-        if at == 270:
+        if at == 240:
             q.chord("alt_l", "f4")
             time.sleep(2)
-        if at == 300:
-            # gnome-terminal is GTK3, so a frame of it says whether the theme
-            # reaches GTK3 at all. Alt+F2 opened nothing in run 82, so the terminal
-            # is opened the way the overview opens any app: Super, its name, Enter.
             q.chord("meta_l")
             time.sleep(2)
             q.text("terminal")
             time.sleep(1)
             q.enter()
-            print("  opened the terminal through the overview", flush=True)
+            print("  opened the terminal", flush=True)
+        if at == 270:
+            # our file manager, on a folder that actually has pictures in it
+            q.text("ather-files --path /usr/share/ather/branding/installer")
+            time.sleep(1)
+            q.enter()
+            print("  started the file manager", flush=True)
+        if at == 300:
+            q.pointer(400, 300)
+            time.sleep(1)
+            q.click("left")
+            time.sleep(0.12)
+            q.click("left")
+            print("  double-clicked a picture to open the viewer", flush=True)
         if at == 330:
+            q.chord("alt_l", "f4")
+            time.sleep(2)
+            print("  closed the file manager", flush=True)
+        if at == 360:
             q.pointer(640, 400)
             time.sleep(1)
-            q.click("right")
-            print("  right-clicked inside the terminal", flush=True)
-        if at == 360:
-            q.key("esc")
+            q.click("left")
             time.sleep(1)
-            # and now the installer, typed into a real shell in ahmed's own session
+            # the installer, typed into the terminal that is still open behind it
             q.text("liveinst")
             time.sleep(1)
             q.enter()
@@ -357,13 +372,12 @@ def menu_pass(iso):
             print("  asked the session to start liveinst", flush=True)
         if at == 390:
             # run 84 stopped here: pkexec put up "Authentication is required to run
-            # the installer" and the pass typed nothing into it, so the frames after
-            # this were a password dialog and not an installer. The image's live user
-            # has a password, so it is typed the way a person would.
+            # the installer" and nothing typed into it. The polkit rule should stop
+            # that dialog appearing at all; this is the fallback if it did not.
             q.text("ather")
             time.sleep(1)
             q.enter()
-            print("  answered the authentication dialog", flush=True)
+            print("  answered the authentication dialog if it was up", flush=True)
         if at == 480 and not installer_started:
             # the app grid is a designed surface and it cannot be judged from a
             # bare desktop, so open it here and photograph it. Guarded: a key

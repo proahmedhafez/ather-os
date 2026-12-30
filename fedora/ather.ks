@@ -92,6 +92,7 @@ mkdir -p "$S/usr/share/doc/ather"
 # section below). Without this line the copy below finds nothing and anaconda keeps
 # its own artwork, which is exactly what run 81 shipped while reporting success.
 [ -d /work/branding/installer ] && cp -a /work/branding/installer "$S/usr/share/ather/branding/installer"
+[ -f /work/branding/packages/ather-files-0.1.0-1.fc45.noarch.rpm ] && cp -a /work/branding/packages/ather-files-0.1.0-1.fc45.noarch.rpm "$S/tmp/ather-files.rpm"
 [ -f /work/branding/extensions/blur-my-shell-v81.zip ] && cp -a /work/branding/extensions/blur-my-shell-v81.zip "$S/usr/share/ather/branding/blur-my-shell-v81.zip"
 [ -f /work/branding/extensions/dash-to-dock-v111.zip ] && cp -a /work/branding/extensions/dash-to-dock-v111.zip "$S/usr/share/ather/branding/dash-to-dock-v111.zip"
 [ -f /work/branding/icons-theme/ather-icon-theme-04.tar.gz ] && cp -a /work/branding/icons-theme/ather-icon-theme-04.tar.gz "$S/usr/share/ather/branding/ather-icon-theme-04.tar.gz"
@@ -407,6 +408,32 @@ else
   echo "ATHER: the theme did not arrive" >&2
 fi
 
+# ---- Ather files ----------------------------------------------------------
+# Our own file manager, as a package. It needs gtk4, webkitgtk6.0 and python3-gobject,
+# which the package list already carries for the settings app. The folder icon in
+# the dock opens ours: the desktop entry is copied over Nautilus's, so the thing
+# people click is the thing we built.
+if [ -f /tmp/ather-files.rpm ]; then
+  if rpm -i --nodeps --nosignature --nodigest /tmp/ather-files.rpm >/tmp/ather-files.log 2>&1; then
+    echo "ATHER: ather-files installed: $(rpm -q --qf '%{NAME}-%{VERSION}-%{RELEASE}' ather-files 2>/dev/null)"
+  else
+    echo "ATHER: ather-files did not install:" >&2
+    tail -5 /tmp/ather-files.log >&2
+  fi
+  for f in /usr/bin/ather-files /usr/libexec/ather-files/ui/index.html /usr/share/applications/os.ather.Files.desktop; do
+    if [ -e "$f" ]; then echo "ATHER: files app file present: $f"; else echo "ATHER: files app file MISSING: $f" >&2; fi
+  done
+  if [ -f /usr/share/applications/os.ather.Files.desktop ]; then
+    cp -a /usr/share/applications/os.ather.Files.desktop /usr/share/applications/org.gnome.Nautilus.desktop
+    echo "ATHER: the folder icon opens our file manager"
+  fi
+  for p in gtk4 webkitgtk6.0 python3-gobject xdg-utils; do
+    rpm -q "$p" >/dev/null 2>&1 && echo "ATHER: files dependency present: $p" || echo "ATHER: files dependency MISSING: $p" >&2
+  done
+else
+  echo "ATHER: no file manager package in the tree" >&2
+fi
+
 # ---- our icon theme ------------------------------------------------------
 # The whole set from the approved sheet, installed as a real theme so every name
 # we do not draw falls back to Adwaita instead of disappearing.
@@ -587,6 +614,9 @@ echo "ATHER: greeter theme: $(grep -c . /etc/dconf/db/gdm.d/00-ather) lines, pro
 # checks before it looks for updates at all; download-updates and its notify key
 # stop the download side. The store can still install and update on demand.
 cat > /etc/dconf/db/local.d/20-ather-quiet <<'DQUIET'
+[org/gnome/desktop/interface]
+clock-format='24h'
+
 [org/gnome/software]
 allow-updates=false
 download-updates=false
