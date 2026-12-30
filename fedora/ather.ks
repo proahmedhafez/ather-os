@@ -1407,6 +1407,27 @@ systemctl enable ather-diag.service
 # manual pages and the documentation trees, and every translation catalogue except
 # Arabic and English. Nothing here is a driver, a network package, an application
 # or a font.
+# Step one (docs and the other languages) freed 5 MB, because livecd-creator had
+# already taken them: run 96's log says 6780 MB -> 6775 MB. What is actually large
+# here is a handful of packages nobody on a personal desktop needs, and none of them
+# is a driver, a network package, an audio package or a font:
+#   gnome-boxes            a virtual machine manager, useless on a live image
+#   webkit2gtk4.1          the GTK3 web engine; our settings app uses webkitgtk6.0
+#   javascriptcoregtk4.1   its JavaScript engine
+#   intel-mediasdk         video encode/decode libraries; software decode covers it
+#   intel-vpl-gpu-rt       the same, oneAPI runtime
+#   linux-firmware-whence  licence texts, not firmware
+for pkg in gnome-boxes webkit2gtk4.1 javascriptcoregtk4.1 intel-mediasdk intel-vpl-gpu-rt linux-firmware-whence; do
+  if rpm -q "$pkg" >/dev/null 2>&1; then
+    if rpm -e --nodeps "$pkg" >/dev/null 2>&1; then
+      echo "ATHER: removed $pkg"
+    else
+      echo "ATHER: could not remove $pkg" >&2
+    fi
+  fi
+done
+echo "ATHER: largest packages left:"
+rpm -qa --qf '%{SIZE} %{NAME}\n' 2>/dev/null | sort -rn | head -15 | awk '{printf "  %6.1f MB  %s\n", $1/1048576, $2}'
 before=$(du -sm / 2>/dev/null | cut -f1)
 rm -rf /usr/share/doc/* /usr/share/man/* /usr/share/info/* 2>/dev/null
 for d in /usr/share/help/*; do
