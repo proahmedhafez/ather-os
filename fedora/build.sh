@@ -47,14 +47,20 @@ The Ather OS plymouth theme and the configuration that selects it.
 %install
 mkdir -p %{buildroot}/usr/share/plymouth/themes
 cp -a %{_sourcedir}/ather %{buildroot}/usr/share/plymouth/themes/ather
-mkdir -p %{buildroot}/etc/plymouth %{buildroot}/etc/dracut.conf.d
-printf '[Daemon]\nTheme=ather\nShowDelay=0\nDeviceTimeout=8\n' > %{buildroot}/etc/plymouth/plymouthd.conf
+mkdir -p %{buildroot}/usr/share/ather %{buildroot}/etc/dracut.conf.d
+printf '[Daemon]\nTheme=ather\nShowDelay=0\nDeviceTimeout=8\n' > %{buildroot}/usr/share/ather/plymouthd.conf
 FILES=$(find %{buildroot}/usr/share/plymouth/themes/ather -type f | sed 's#%{buildroot}##' | tr '\n' ' ')
 printf 'add_dracutmodules+=" plymouth "\ninstall_items+=" /etc/plymouth/plymouthd.conf %s "\n' "$FILES" > %{buildroot}/etc/dracut.conf.d/99-ather-plymouth.conf
 %files
 /usr/share/plymouth/themes/ather
-/etc/plymouth/plymouthd.conf
+/usr/share/ather/plymouthd.conf
 /etc/dracut.conf.d/99-ather-plymouth.conf
+%post
+# /etc/plymouth/plymouthd.conf belongs to the plymouth package, and two packages
+# claiming it is a transaction error, which is how the first attempt ended. The file
+# is written at install time instead, before the ISO's initramfs is built.
+mkdir -p /etc/plymouth
+cp -f /usr/share/ather/plymouthd.conf /etc/plymouth/plymouthd.conf
 SPEC
 rpmbuild --define "_topdir $RPMTOP" --define "_build_id_links none" -bb "$RPMTOP/SPECS/ather-plymouth.spec" >/dev/null
 mkdir -p /work/localrepo
