@@ -232,7 +232,7 @@ dconf update || true
 mkdir -p /etc/NetworkManager/system-connections
 cat > /etc/NetworkManager/system-connections/ather-wired.nmconnection <<'NMCON'
 [connection]
-id=كابل الشبكة
+id=سلكي
 uuid=6f1c7d2e-3a44-4c8b-9d61-ather0001wired
 type=ethernet
 autoconnect=true
@@ -519,6 +519,31 @@ LOGINCSS
   -slider-handle-radius: 9px;
 }
 
+/* ---- the greeter ------------------------------------------------------
+   The greeter draws its own background on #lockDialogGroup, a flat #222226, and
+   the user tile takes the accent for its focus ring. Both are the first thing a
+   person sees of this system. */
+#lockDialogGroup {
+  background-image: url("file:///usr/share/backgrounds/ather/wallpaper.png");
+  background-size: cover;
+  background-color: #07070c;
+}
+.login-dialog-user-list-item,
+.login-dialog-user-list-item:focus,
+.login-dialog-user-list-item:hover,
+.user-widget,
+.user-widget:focus {
+  box-shadow: none;
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  border-radius: 18px;
+  background-color: rgba(20, 20, 24, 0.55);
+}
+.login-dialog-user-list-item:focus .user-icon,
+.user-widget:focus .user-icon {
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  box-shadow: none;
+}
+
 /* ---- the lock screen: our surface, not a flat plate -------------------- */
 .screen-shield-background {
   background-image: linear-gradient(rgba(7, 7, 12, 0.55), rgba(7, 7, 12, 0.78)),
@@ -552,6 +577,20 @@ LOGINCSS
 QS_CSS
     echo "ATHER: sheet block appended: $(grep -c 'ATHER-SHEET-0.5.1' "$SHELLCSS") marker, sheet now $(stat -c %s "$SHELLCSS") bytes"
   fi
+  # The accent is a named colour, and named colours are read before they are used:
+  # declared at the end of a sheet they change nothing, which is exactly what the
+  # first attempt did. This puts them first, in every sheet that draws a control.
+  ACCENT_DEFS='@define-color accent_bg_color #e8e8ee;
+@define-color accent_color #e8e8ee;
+@define-color accent_fg_color #101013;'
+  for sheet in /usr/share/themes/Ather/gnome-shell/gnome-shell.css \
+               /usr/share/themes/Ather/gtk-4.0/gtk.css \
+               /usr/share/themes/Ather/gtk-3.0/gtk.css; do
+    [ -f "$sheet" ] || continue
+    grep -q '@define-color accent_bg_color' "$sheet" && continue
+    { printf '%s\n' "$ACCENT_DEFS"; cat "$sheet"; } > /tmp/sheet.tmp && mv /tmp/sheet.tmp "$sheet"
+    echo "ATHER: accent defined at the top of $sheet"
+  done
   chmod -R a+rX /usr/share/themes/Ather
   # which theme actually landed: the package's shell stylesheet is not the tree's,
   # so its size and hash say whether the rpm took or the hand copy did
@@ -1211,20 +1250,20 @@ short_name /usr/share/applications/gnome-contacts.desktop الأشخاص
 # or wrong Arabic name in the grid. Latin brand names are left alone on purpose -
 # "Firefox" is a brand, not a translation.
 short_name /usr/share/applications/org.gnome.Tour.desktop جولة تعريفية
-short_name /usr/share/applications/org.gnome.TextEditor.desktop محرر النصوص
+short_name /usr/share/applications/org.gnome.TextEditor.desktop محرر
 short_name /usr/share/applications/org.gnome.Software.desktop البرمجيات
 short_name /usr/share/applications/org.gnome.SimpleScan.desktop الماسح
-short_name /usr/share/applications/org.gnome.SystemMonitor.desktop مراقب النظام
+short_name /usr/share/applications/org.gnome.SystemMonitor.desktop المراقب
 short_name /usr/share/applications/org.gnome.Logs.desktop السجلات
-short_name /usr/share/applications/org.gnome.Decibels.desktop مشغل الصوت
-short_name /usr/share/applications/org.gnome.Showtime.desktop مشغل الفيديو
+short_name /usr/share/applications/org.gnome.Decibels.desktop الصوتيات
+short_name /usr/share/applications/org.gnome.Showtime.desktop الفيديوهات
 short_name /usr/share/applications/org.gnome.Connections.desktop الاتصالات
 short_name /usr/share/applications/org.gnome.ColorProfileViewer.desktop ملفات الألوان
 # the tile is about eleven characters wide, and a name that does not fit is drawn
 # with an ellipsis, which is what made the grid look broken: seven clipped names in
 # one screen. These are the long ones, shortened before a frame has to say so.
 short_name /usr/share/applications/org.gnome.Papers.desktop المستندات
-short_name /usr/share/applications/org.gnome.baobab.desktop مساحة القرص
+short_name /usr/share/applications/org.gnome.baobab.desktop التخزين
 short_name /usr/share/applications/org.freedesktop.MalcontentControl.desktop الرقابة
 # two entries in the grid are not applications a person launches: a media-server
 # preferences dialog and a second copy of the system monitor. Hidden, not removed.
@@ -1485,6 +1524,17 @@ if [ -z "$(ls -A /home/ahmed 2>/dev/null)" ]; then
 fi
 chown -R ahmed:ahmed /home/ahmed
 touch /var/lib/gnome-initial-setup-done
+# the greeter draws a stock silhouette for a user with no icon. The account gets
+# our mark instead, which is the first thing a person sees of this system.
+install -d /var/lib/AccountsService/users
+if [ -f /var/lib/AccountsService/users/ahmed ]; then
+  sed -i '/^Icon=/d' /var/lib/AccountsService/users/ahmed
+  sed -i '/^\[User\]/a Icon=/usr/share/ather/branding/icon.svg' /var/lib/AccountsService/users/ahmed
+else
+  printf '[User]\nIcon=/usr/share/ather/branding/icon.svg\nSystemAccount=false\n' \
+    > /var/lib/AccountsService/users/ahmed
+fi
+echo "ATHER: account icon: $(grep -m1 '^Icon=' /var/lib/AccountsService/users/ahmed), file $([ -f /usr/share/ather/branding/icon.svg ] && echo present || echo MISSING)"
 
 # The session draws a bar and a blue dither and nothing else. A frame cannot say
 # why, so the image says it itself: this runs after the session is up and writes
