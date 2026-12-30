@@ -435,6 +435,22 @@ click-action='minimize-or-previews'
 DTH
 dconf update || true
 
+# ---- nothing in English at first sight -----------------------------------
+# A notification banner in English over an Arabic desktop is the first thing a
+# person sees on this system, and it is not ours to translate: gnome-software's
+# update monitor builds that string, and the Arabic catalogue does not carry it.
+# So the update monitor does not run. allow-updates is the key its own source
+# checks before it looks for updates at all; download-updates and its notify key
+# stop the download side. The store can still install and update on demand.
+cat > /etc/dconf/db/local.d/20-ather-quiet <<'DQUIET'
+[org/gnome/software]
+allow-updates=false
+download-updates=false
+download-updates-notify=false
+DQUIET
+dconf update || true
+echo "ATHER: update banner off: $(grep -c . /etc/dconf/db/local.d/20-ather-quiet) lines written"
+
 # ---- blur ---------------------------------------------------------------
 # Real blur behind the shell's surfaces is not something a stylesheet can do: it
 # needs a compositor effect, which lives in Blur my Shell. It is fetched here and
@@ -763,6 +779,17 @@ echo "--- catalogues"
 ls /usr/share/locale/ar/LC_MESSAGES/ 2>&1 | head -8
 ls /usr/share/locale/ar/LC_MESSAGES/ 2>/dev/null | wc -l
 ls -l /usr/share/locale/ar/LC_MESSAGES/gnome-shell.mo /usr/share/locale/ar/LC_MESSAGES/gtk40.mo 2>&1
+ls -l /usr/share/locale/ar/LC_MESSAGES/gnome-software.mo 2>&1
+echo "--- update banner settings"
+gsettings get org.gnome.software allow-updates 2>&1
+gsettings get org.gnome.software download-updates 2>&1
+echo "--- catalogues that exist in German but not in Arabic"
+# a package translated into German and not into Arabic draws English on an Arabic
+# desktop. This is the list to work through, measured rather than felt.
+for f in /usr/share/locale/de/LC_MESSAGES/*.mo; do
+  b=$(basename "$f")
+  [ -f "/usr/share/locale/ar/LC_MESSAGES/$b" ] || echo "ATHER-ENGLISH $b"
+done | head -40
 echo "--- plymouth"
 cat /etc/plymouth/plymouthd.conf 2>&1
 head -5 /usr/share/plymouth/plymouthd.defaults 2>&1
