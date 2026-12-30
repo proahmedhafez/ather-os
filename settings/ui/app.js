@@ -115,7 +115,8 @@ function renderAppearance(d) {
   const walls = (d.wallpapers || []).slice(0, 3).map((src, i) =>
     `<div class="thumb ${i === d.wallpaperIndex ? 'on' : ''}" data-wall="${i}" style="background-image:url('${esc(src)}')">
       <div class="chk"><svg viewBox="0 0 24 24"><path d="M5 12.5 10 17.5 19 7"/></svg></div></div>`).join('');
-  const pct = d.knobPct !== undefined ? d.knobPct : Math.max(0, Math.min(100, (d.scale - 90) / 20 * 100));
+  const pct = d.knobPct !== undefined ? d.knobPct
+    : Math.max(0, Math.min(100, ((d.scale || 100) - SCALE_MIN) / (SCALE_MAX - SCALE_MIN) * 100));
   return head('المظهر', 'شكل النظام والألوان') + `<div class="cards">
     <div class="card">
       <div class="card-t">النمط</div>
@@ -130,7 +131,7 @@ function renderAppearance(d) {
       <div class="slider">
         <div class="track drag" id="scale-track"><div class="fill" style="width:${pct}%"></div>
           <div class="knob" style="right:${pct}%"></div></div>
-        <div class="ticks"><span>٩٠٪</span><span>١٠٠٪</span><span>١١٠٪</span></div>
+        <div class="ticks"><span>${ar(SCALE_MIN)}٪</span><span class="now">${ar(d.scale || 100)}٪</span><span>${ar(SCALE_MAX)}٪</span></div>
       </div>
     </div>
     <div class="card">
@@ -362,12 +363,15 @@ function wire(id, data) {
   }
 }
 
+const SCALE_MIN = 90;
+const SCALE_MAX = 110;
+
 function dragScale(track) {
   if (!track) return;
   const set = async event => {
     const rect = track.getBoundingClientRect();
     const ratio = 1 - Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
-    const percent = Math.round((90 + ratio * 20) / 5) * 5;
+    const percent = Math.round((SCALE_MIN + ratio * (SCALE_MAX - SCALE_MIN)) / 5) * 5;
     track.querySelector('.fill').style.width = ratio * 100 + '%';
     track.querySelector('.knob').style.right = ratio * 100 + '%';
     await call('appearance.scale', {percent});
