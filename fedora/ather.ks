@@ -563,6 +563,26 @@ touch /var/lib/gnome-initial-setup-done
 # The session draws a bar and a blue dither and nothing else. A frame cannot say
 # why, so the image says it itself: this runs after the session is up and writes
 # to the serial console the lab already records.
+# Everything the shell says after the diag has finished goes to the journal and
+# nowhere else: the serial console only ever carried the boot-time snapshot, which
+# is why two builds in a row looked silent while the frames showed their effects.
+# This keeps the shell's own words on the wire for the whole session.
+cat > /etc/systemd/system/ather-watch.service <<'AWATCH'
+[Unit]
+Description=Ather: the shell's own lines to the serial console
+After=multi-user.target
+
+[Service]
+ExecStart=/bin/sh -c 'journalctl -b -f -o cat | grep --line-buffered -E "ather-widgets|ATHER:" > /dev/ttyS0'
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target
+AWATCH
+systemctl enable ather-watch.service >/dev/null 2>&1 || true
+echo "ATHER: journal watch enabled: $(systemctl is-enabled ather-watch.service 2>&1)"
+
 cat > /usr/local/bin/ather-diag <<'DIAG'
 #!/bin/bash
 exec >/dev/ttyS0 2>&1
