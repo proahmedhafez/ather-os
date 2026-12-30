@@ -29,7 +29,7 @@ KVM = ["-enable-kvm"] if os.path.exists("/dev/kvm") else []
 CPU = ["-cpu", "host"] if KVM else ["-cpu", "max"]
 print(f"  acceleration: {'kvm' if KVM else 'none, /dev/kvm is absent'}", flush=True)
 
-BASE = ["qemu-system-x86_64", "-machine", "q35"] + CPU + [
+BASE = ["qemu-system-x86_64", "-machine", "q35"] + CPU + KVM + [
     "-m", "8192", "-smp", "4",
     "-device", "VGA,edid=on,xres=1280,yres=800,vgamem_mb=64",
     "-device", "virtio-tablet-pci",
@@ -68,7 +68,20 @@ class Qmp:
             if "return" in msg or "error" in msg:
                 return msg
 
+    def wake(self):
+        """Touch the session so the screen is not blanked when the frame is taken.
+
+        Emulated (no kvm) the guest takes three minutes to reach a panel, and the
+        screen had already blanked by the time the first frame was written: five
+        frames of one colour, every one of them a black rectangle."""
+        self.pointer(600, 400)
+        self.key("shift")
+        time.sleep(1.5)
+        self.pointer(900, 300)
+        time.sleep(0.5)
+
     def shot(self, name):
+        self.wake()
         path = os.path.join(OUT, name)
         try:
             self.cmd({"execute": "screendump",
