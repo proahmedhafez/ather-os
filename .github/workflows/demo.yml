@@ -61,6 +61,13 @@ jobs:
           echo "ATHER-DEMO: url=$HOST/vnc.html?autoconnect=1&host=$NAME&port=443&path=websockify"
           echo "ATHER-DEMO: password=$PW"
           curl -s -o /dev/null -w "ATHER-DEMO: local novnc http=%{http_code}\n" http://localhost:6080/vnc.html
+          echo "ATHER-DEMO: the way in is open; the next step keeps it alive"
+
+      # the sleep lives in its own step so this one finishes and its log - which
+      # carries the address and the password - can be read while the session is up
+      - name: Keep the session open
+        run: |
+          set -euo pipefail
           echo "ATHER-DEMO: keeping the session open for 170 minutes"
           sleep 10200
 
