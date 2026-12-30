@@ -32,7 +32,7 @@ print(f"  acceleration: {'kvm' if KVM else 'none, /dev/kvm is absent'}", flush=T
 BASE = ["qemu-system-x86_64", "-machine", "q35"] + CPU + [
     "-m", "8192", "-smp", "4",
     "-device", "VGA,edid=on,xres=1280,yres=800,vgamem_mb=64",
-    "-device", "usb-tablet",
+    "-device", "virtio-tablet-pci",
     "-smbios", "type=1,serial=ATHER-LAB",
     "-display", "none",
     "-serial", f"file:{SERIAL}",
@@ -114,9 +114,36 @@ def colours(path):
 
 
 def main():
+    # try the accelerator, and fall back rather than fail the run: /dev/kvm
+    # existing does not mean this machine can use it
+    accel = KVM
+    qlog = os.path.join(OUT, "qemu.log")
     proc = subprocess.Popen(BASE + ["-cdrom", ISO, "-boot", "d"],
-                            stdout=open(os.path.join(OUT, "qemu.log"), "w"),
+                            stdout=open(qlog, "w"),
                             stderr=subprocess.STDOUT)
+    time.sleep(4)
+    if proc.poll() is not None:
+        print("  qemu refused to start with kvm, its own words:", flush=True)
+        try:
+            print(open(qlog, errors="replace").read()[-2000:], flush=True)
+        except OSError:
+            pass
+        BASE[:] = [a for a in BASE if a not in ("-enable-kvm",)]
+        for i, a in enumerate(BASE):
+            if a == "-cpu" and i + 1 < len(BASE):
+                BASE[i + 1] = "max"
+        proc = subprocess.Popen(BASE + ["-cdrom", ISO, "-boot", "d"],
+                                stdout=open(qlog, "w"),
+                                stderr=subprocess.STDOUT)
+        time.sleep(4)
+        if proc.poll() is not None:
+            print("  qemu would not start at all, its own words:", flush=True)
+            try:
+                print(open(qlog, errors="replace").read()[-2000:], flush=True)
+            except OSError:
+                pass
+            sys.exit(1)
+        print("  running without kvm", flush=True)
     print(f"  qemu pid {proc.pid}", flush=True)
     q = Qmp(QMP)
 
