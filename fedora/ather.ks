@@ -159,6 +159,19 @@ fi
 ls -l /usr/share/fonts/ather/*.ttf 2>/dev/null | head -3
 ls -l /usr/share/backgrounds/ather/wallpaper.png 2>/dev/null
 
+# The panel's clock drew Latin digits inside an Arabic date because the session's
+# numeric locale was not Arabic: glibc picks the digit set from LC_NUMERIC, and the
+# Arabic names came from LC_TIME while the numbers stayed C. All three are set here
+# so every number the shell draws is Arabic-Indic, the bar's clock included.
+cat > /etc/locale.conf <<'ALOC'
+LANG=ar_EG.UTF-8
+LC_NUMERIC=ar_EG.UTF-8
+LC_TIME=ar_EG.UTF-8
+LC_MONETARY=ar_EG.UTF-8
+LC_MEASUREMENT=ar_EG.UTF-8
+ALOC
+echo "ATHER: locale.conf: $(tr '\n' ' ' < /etc/locale.conf)"
+
 # GNOME's own defaults: our wallpaper, our font, no tour, no idle blanking, and
 # the update notice off, because a live image has nothing to update and the
 # notice covers the frame.
@@ -192,6 +205,29 @@ download-updates-notify=false
 logo='file:///usr/share/ather/branding/logo.svg'
 DKEY
 dconf update || true
+
+# The settings window showed "Wired connection 1" inside an Arabic page: that name
+# is a profile NetworkManager invents at first boot, so the image ships its own with
+# an Arabic id and NetworkManager uses that instead.
+mkdir -p /etc/NetworkManager/system-connections
+cat > /etc/NetworkManager/system-connections/ather-wired.nmconnection <<'NMCON'
+[connection]
+id=كابل الشبكة
+uuid=6f1c7d2e-3a44-4c8b-9d61-ather0001wired
+type=ethernet
+autoconnect=true
+autoconnect-priority=100
+
+[ethernet]
+
+[ipv4]
+method=auto
+
+[ipv6]
+method=auto
+NMCON
+chmod 600 /etc/NetworkManager/system-connections/ather-wired.nmconnection
+echo "ATHER: network profile: $(grep '^id=' /etc/NetworkManager/system-connections/ather-wired.nmconnection)"
 
 # ---- the theme ---------------------------------------------------------
 # The shell can only draw a theme of its own through the User Themes extension,
@@ -311,8 +347,10 @@ gtk-theme='Ather'
 icon-theme='Ather'
 accent-color='slate'
 color-scheme='prefer-dark'
-clock-show-weekday=true
-clock-show-date=true
+clock-show-weekday=false
+# the date is a label of ours in the panel's centre box, where the mockup puts it;
+# the panel's own clock carries the time alone at the right
+clock-show-date=false
 clock-format='24h'
 [org/gnome/shell]
 enabled-extensions=['user-theme@gnome-shell-extensions.gcampax.github.com', 'dash-to-dock@micxgx.gmail.com']
@@ -330,8 +368,8 @@ intellihide=true
 require-pressure-to-show=false
 hide-delay=0
 show-delay=0
-icon-size=44
-dash-max-icon-size=44
+icon-size=36
+dash-max-icon-size=36
 custom-background-color=true
 background-color='rgba(16,16,20,0.66)'
 transparency-mode='FIXED'

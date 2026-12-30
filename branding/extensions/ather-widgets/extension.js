@@ -60,7 +60,9 @@ class Ring extends St.DrawingArea {
         const [width, height] = this.get_surface_size();
         const cx = width / 2;
         const cy = height / 2;
-        const radius = Math.min(width, height) / 2 - 4;
+        // the mockup's ring is 68.4 across; the box is 68 and the stroke is 3,
+        // so the centre line sits 1.6 inside it rather than 4
+        const radius = Math.min(width, height) / 2 - 1.6;
 
         cr.setLineWidth(3);
         cr.setLineCap(1); // round
@@ -109,7 +111,9 @@ class MemoryCard extends St.BoxLayout {
         this._words = new St.BoxLayout({
             orientation: Clutter.Orientation.VERTICAL,
             x_expand: true,
-            x_align: Clutter.ActorAlign.END,
+            // START is the right edge under RTL: the mockup puts every line 22px in
+            // from the card's right edge, and END left a 95px gap there
+            x_align: Clutter.ActorAlign.START,
             y_align: Clutter.ActorAlign.CENTER,
             style_class: 'ather-widget-words',
         });
@@ -133,12 +137,14 @@ class MemoryCard extends St.BoxLayout {
         };
 
         const memory = group('الذاكرة', '');
-        const uptime = group('النظام يعمل', '');
+        // the fourth line is the mockup's, not an uptime: "last updated" and the time
+        // it happened, which is a real clock reading and moves with it
+        const updated = group('آخر تحديث', '');
         this._memoryValue = memory.value;
-        this._uptimeValue = uptime.value;
+        this._updatedValue = updated.value;
 
         this._words.add_child(memory.box);
-        this._words.add_child(uptime.box);
+        this._words.add_child(updated.box);
 
         // RTL: the first child of a horizontal box sits on the right. The mockup has
         // the words on the right and the ring on the left, so the words are added
@@ -157,24 +163,15 @@ class MemoryCard extends St.BoxLayout {
             const percent = Math.round(100 * memory.used / memory.total);
             this._ring.setPercent(percent);
             this._ringValue.set_text(toArabic(percent));
+            // the Arabic decimal separator, not the Latin full stop: the mockup's
+            // "1,6" is U+066B and "4.1" with a Latin point is a different character
             this._memoryValue.set_text(
-                `${toArabic(usedGb.toFixed(1))} من ${toArabic(Math.round(totalGb))} جيجا`);
+                `${toArabic(usedGb.toFixed(1)).replace('.', '\u066B')} من ` +
+                `${toArabic(Math.round(totalGb))} جيجا`);
         }
 
-        const [ok, uptime] = GLib.file_get_contents('/proc/uptime');
-        if (ok) {
-            const seconds = Number(new TextDecoder().decode(uptime).split(' ')[0]);
-            const days = Math.floor(seconds / 86400);
-            const hours = Math.floor((seconds % 86400) / 3600);
-            const minutes = Math.floor((seconds % 3600) / 60);
-            const parts = [];
-            if (days > 0)
-                parts.push(`${toArabic(days)} يوم`);
-            if (hours > 0)
-                parts.push(`${toArabic(hours)} ساعة`);
-            parts.push(`${toArabic(minutes)} دقيقة`);
-            this._uptimeValue.set_text(parts.join(' و'));
-        }
+        const now = GLib.DateTime.new_now_local();
+        this._updatedValue?.set_text(toArabic(now.format('%H:%M')));
     }
 });
 
@@ -191,14 +188,13 @@ class ClockCard extends St.BoxLayout {
         this._time = new St.Label({style_class: 'ather-clock-time', text: ''});
         this._date = new St.Label({style_class: 'ather-clock-date', text: ''});
         this._second = new St.Label({style_class: 'ather-clock-second', text: ''});
-        // the mockup's clock is right-aligned and its small second clock sits at the
-        // card's bottom-left, so only the two big lines are aligned to the start edge
-        for (const label of [this._time, this._date]) {
+        // every line is aligned to the card's right edge, including the small second
+        // clock: the mockup puts its right edge at x1204, which is the card's own
+        // margin, not the opposite corner
+        for (const label of [this._time, this._date, this._second]) {
             label.x_align = Clutter.ActorAlign.START;
             label.x_expand = true;
         }
-        this._second.x_align = Clutter.ActorAlign.END;
-        this._second.x_expand = true;
 
         this._spacer = new St.Widget({y_expand: true});
 
@@ -526,6 +522,22 @@ export default class AtherWidgetsExtension extends Extension {
         this._activities?.hide();
         this._moveClock();
 
+        // The mockup centres the date and leaves the time alone at the right. The
+        // panel's own clock draws them as one line, so the date is a label of ours in
+        // the panel's centre box and the clock is told to show the time only.
+        try {
+            this._barDate = new St.Label({
+                style_class: 'ather-bar-date',
+                text: toArabic(GLib.DateTime.new_now_local().format('%A %e %B')),
+                y_align: Clutter.ActorAlign.CENTER,
+            });
+            Main.panel._centerBox?.add_child(this._barDate);
+            console.log(`ather-widgets: bar date in ${Main.panel._centerBox ? 'the centre box' : 'nothing'}`);
+        } catch (e) {
+            this._barDate = null;
+            logError(e, 'ather-widgets: the bar date');
+        }
+
         // A card that throws must cost only that card. Both cards used to be built in
         // one unguarded run, so the first bad property took the rest of enable() with
         // it - and with it the bar and dock model below, which is a separate feature.
@@ -586,6 +598,8 @@ export default class AtherWidgetsExtension extends Extension {
             try {
                 this._memory?.refresh();
                 this._clock?.refresh();
+                this._barDate?.set_text(
+                    toArabic(GLib.DateTime.new_now_local().format('%A %e %B')));
             } catch (e) {
                 logError(e, 'ather-widgets: refresh');
             }
@@ -728,5 +742,7 @@ export default class AtherWidgetsExtension extends Extension {
         this._clock = null;
         this._hairline?.destroy();
         this._hairline = null;
+        this._barDate?.destroy();
+        this._barDate = null;
     }
 }

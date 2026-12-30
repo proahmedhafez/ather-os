@@ -14,7 +14,9 @@
 }
 
 .ather-widget-words {
-  spacing: 14px;
+  /* the two groups sit further apart than they were: the mockup has "النظام يعمل"
+     half a line lower than build 70 drew it */
+  spacing: 30px;
 }
 
 .ather-widget-group {
@@ -45,18 +47,28 @@
 
 .ather-clock-time {
   color: #f2f2f5;
-  font-size: 44px;
+  /* the mockup's time is 86x35 on a 1440 frame; at 44px it came out 71x27 */
+  font-size: 56px;
   font-weight: 300;
 }
 
 .ather-clock-date {
   color: rgba(233, 233, 238, 0.78);
   font-size: 14px;
+  padding-top: 6px;
 }
 
 .ather-clock-second {
   color: rgba(233, 233, 238, 0.45);
   font-size: 12px;
+  padding-top: 6px;
+}
+
+/* the bar's date, centred on its own rather than glued to the clock */
+.ather-bar-date {
+  color: #e9e9ee;
+  font-size: 13px;
+  font-weight: 500;
 }
 
 /* dash-to-dock paints the notification count in pure red, which is not a colour in
