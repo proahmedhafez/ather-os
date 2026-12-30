@@ -43,6 +43,12 @@ jobs:
         run: |
           set -euo pipefail
           RUN="${{ github.event.inputs.run_id }}"
+          # a push carries its target in the tree: the dispatch API is not in this
+          # token's scope, so the run to photograph is named by a file
+          if [ -z "$RUN" ] && [ -f ci/capture-target.txt ]; then
+            RUN=$(head -1 ci/capture-target.txt | tr -d '[:space:]')
+            echo "ATHER-CAP: target from ci/capture-target.txt: $RUN"
+          fi
           if [ -n "$RUN" ]; then
             # a build's own artifact, so the pass photographs the image that build
             # made rather than whatever is published
