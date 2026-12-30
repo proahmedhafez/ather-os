@@ -1,0 +1,81 @@
+name: Capture the shell's surfaces
+
+# Frames of the surfaces nobody has photographed: the quick settings panel, the
+# overview, the app grid and the lock screen. No tunnel, no interactive session -
+# the machine boots, the pass opens each surface, the screen is photographed, the
+# machine is switched off. The frames land on the status branch so they can be read
+# without an artifact download.
+on:
+  push:
+    branches: ["capture/**"]
+  workflow_dispatch:
+    inputs:
+      iso_url:
+        description: "ISO to boot"
+        required: false
+        default: "https://github.com/proahmedhafez/ather-os/releases/download/v0.5.0/Ather-OS-0.5.0-x86_64.iso"
+
+permissions:
+  contents: write
+
+jobs:
+  capture:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Tools
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq \
+            qemu-system-x86 qemu-utils python3 python3-pil >/dev/null
+          sudo chmod 666 /dev/kvm 2>/dev/null || true
+
+      - name: The image
+        run: |
+          set -euo pipefail
+          URL="${{ github.event.inputs.iso_url }}"
+          [ -n "$URL" ] || URL="https://github.com/proahmedhafez/ather-os/releases/download/v0.5.0/Ather-OS-0.5.0-x86_64.iso"
+          echo "ATHER-CAP: iso $URL" | tee /tmp/iso-url.txt
+          curl -sSL -o /tmp/ather.iso "$URL"
+          echo "ATHER-CAP: iso bytes=$(stat -c %s /tmp/ather.iso)"
+
+      - name: Open each surface and photograph it
+        run: |
+          set -euo pipefail
+          python3 ci/capture-menus.py /tmp/ather.iso ci-out/menus 2>&1 | tee ci-out.log
+          ls -l ci-out/menus/*.png || true
+
+      - name: Put the frames on the status branch
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          for f in ci-out/menus/*.png; do
+            name="capture-$(basename "$f")"
+            B64=$(base64 -w0 "$f")
+            SHA=$(gh api "repos/${{ github.repository }}/contents/$name?ref=status" --jq .sha 2>/dev/null || true)
+            gh api -X PUT "repos/${{ github.repository }}/contents/$name" \
+              -f message="a frame of the shell: $name" -f content="$B64" -f branch=status ${SHA:+-f sha=$SHA} \
+              --jq .commit.sha && echo "ATHER-CAP: $name written"
+          done
+          R=$(tail -c 60000 ci-out.log | base64 -w0)
+          SHA=$(gh api "repos/${{ github.repository }}/contents/capture.log.txt?ref=status" --jq .sha 2>/dev/null || true)
+          gh api -X PUT "repos/${{ github.repository }}/contents/capture.log.txt" \
+            -f message="the capture pass log" -f content="$R" -f branch=status ${SHA:+-f sha=$SHA} --jq .commit.sha
+
+      - name: Upload the frames
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: capture-frames
+          path: |
+            ci-out/menus/*.png
+            ci-out/menus/serial.log
+            ci-out.log
+          if-no-files-found: ignore
+          retention-days: 14

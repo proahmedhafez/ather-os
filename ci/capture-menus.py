@@ -1,0 +1,185 @@
+#!/usr/bin/env python3
+"""Boot the live ISO in the lab and photograph the surfaces a person opens.
+
+The lab pass that runs in the build photographs the desktop and the greeter, and
+nothing else: the quick settings panel, the overview, the app grid and the lock
+screen are all one click or one key away and have never been seen. This pass opens
+each of them and takes a real frame, so a claim about how they look is a claim
+about a photograph of a running system.
+
+Usage: capture-menus.py <iso> <outdir>
+"""
+import json
+import os
+import socket
+import subprocess
+import sys
+import time
+
+ISO = os.path.abspath(sys.argv[1])
+OUT = os.path.abspath(sys.argv[2] if len(sys.argv) > 2 else "ci-out/menus")
+os.makedirs(OUT, exist_ok=True)
+QMP = os.path.join(OUT, "qmp.sock")
+SERIAL = os.path.join(OUT, "serial.log")
+for p in (QMP, SERIAL):
+    if os.path.exists(p):
+        os.unlink(p)
+
+KVM = ["-enable-kvm"] if os.path.exists("/dev/kvm") else []
+CPU = ["-cpu", "host"] if KVM else ["-cpu", "max"]
+print(f"  acceleration: {'kvm' if KVM else 'none, /dev/kvm is absent'}", flush=True)
+
+BASE = ["qemu-system-x86_64", "-machine", "q35"] + CPU + [
+    "-m", "8192", "-smp", "4",
+    "-device", "VGA,edid=on,xres=1280,yres=800,vgamem_mb=64",
+    "-device", "usb-tablet",
+    "-smbios", "type=1,serial=ATHER-LAB",
+    "-display", "none",
+    "-serial", f"file:{SERIAL}",
+    "-qmp", f"unix:{QMP},server=on,wait=off",
+    "-no-reboot",
+]
+
+
+class Qmp:
+    def __init__(self, path, wait=90):
+        end = time.time() + wait
+        while time.time() < end:
+            try:
+                s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+                s.connect(path)
+                break
+            except OSError:
+                time.sleep(0.5)
+        else:
+            raise RuntimeError("qmp never appeared")
+        self.f = s.makefile("rw", encoding="utf-8")
+        self.f.readline()
+        self.cmd({"execute": "qmp_capabilities"})
+
+    def cmd(self, obj):
+        self.f.write(json.dumps(obj) + "\n")
+        self.f.flush()
+        while True:
+            line = self.f.readline()
+            if not line:
+                return None
+            msg = json.loads(line)
+            if "return" in msg or "error" in msg:
+                return msg
+
+    def shot(self, name):
+        path = os.path.join(OUT, name)
+        try:
+            self.cmd({"execute": "screendump",
+                      "arguments": {"filename": path, "format": "png"}})
+        except Exception as exc:
+            print(f"  screendump {name} failed: {exc}", flush=True)
+        ok = os.path.exists(path)
+        print(f"  frame {name}: {'written' if ok else 'MISSING'}", flush=True)
+        return ok
+
+    def key(self, qcode):
+        return self.cmd({"execute": "send-key",
+                         "arguments": {"keys": [{"type": "qcode", "data": qcode}]}})
+
+    def chord(self, *qcodes):
+        return self.cmd({"execute": "send-key",
+                         "arguments": {"keys": [{"type": "qcode", "data": q}
+                                                for q in qcodes]}})
+
+    def pointer(self, x, y, width=1280, height=800):
+        return self.cmd({"execute": "input-send-event", "arguments": {"events": [
+            {"type": "abs", "data": {"axis": "x", "value": int(x * 32767 / width)}},
+            {"type": "abs", "data": {"axis": "y", "value": int(y * 32767 / height)}}]}})
+
+    def click(self, button="left"):
+        return self.cmd({"execute": "input-send-event", "arguments": {"events": [
+            {"type": "btn", "data": {"down": True, "button": button}},
+            {"type": "btn", "data": {"down": False, "button": button}}]}})
+
+
+def colours(path):
+    """How many distinct colours a frame carries.
+
+    A black screen has one; a painted desktop has hundreds. This is how the pass
+    knows the session is up rather than counting seconds and hoping."""
+    try:
+        from PIL import Image
+        im = Image.open(path).convert("RGB")
+        im.thumbnail((320, 200))
+        return len(set(im.getdata()))
+    except Exception:
+        return 0
+
+
+def main():
+    proc = subprocess.Popen(BASE + ["-cdrom", ISO, "-boot", "d"],
+                            stdout=open(os.path.join(OUT, "qemu.log"), "w"),
+                            stderr=subprocess.STDOUT)
+    print(f"  qemu pid {proc.pid}", flush=True)
+    q = Qmp(QMP)
+
+    # wait for a painted screen, not for a stopwatch
+    up = False
+    for i in range(40):
+        time.sleep(10)
+        probe = os.path.join(OUT, "probe.png")
+        q.cmd({"execute": "screendump", "arguments": {"filename": probe, "format": "png"}})
+        n = colours(probe)
+        print(f"  t+{(i + 1) * 10}s distinct colours: {n}", flush=True)
+        if n > 60:
+            up = True
+            break
+    print(f"  session up: {up}", flush=True)
+    if not up:
+        q.shot("00-not-up.png")
+
+    time.sleep(8)
+    q.shot("01-desktop.png")
+
+    # the quick settings panel: the clock in the middle of the bar opens it
+    q.pointer(640, 15)
+    time.sleep(1)
+    q.click()
+    time.sleep(3)
+    q.shot("02-quick-settings.png")
+    q.key("esc")
+    time.sleep(2)
+
+    # the overview
+    q.chord("meta_l")
+    time.sleep(3)
+    q.shot("03-overview.png")
+
+    # the app grid is the grid button at the bottom of the overview
+    q.pointer(70, 760)
+    time.sleep(1)
+    q.click()
+    time.sleep(3)
+    q.shot("04-app-grid.png")
+    q.key("esc")
+    time.sleep(2)
+
+    # the lock screen
+    q.chord("meta_l", "l")
+    time.sleep(6)
+    q.shot("05-lock-screen.png")
+
+    time.sleep(2)
+    proc.terminate()
+    try:
+        proc.wait(timeout=30)
+    except subprocess.TimeoutExpired:
+        proc.kill()
+
+    frames = sorted(f for f in os.listdir(OUT) if f.endswith(".png") and f != "probe.png")
+    print(f"  frames written: {len(frames)} -> {', '.join(frames)}", flush=True)
+    for f in frames:
+        print(f"  {f}: {colours(os.path.join(OUT, f))} distinct colours", flush=True)
+    if not frames:
+        sys.exit(1)
+
+
+if __name__ == "__main__":
+    main()
