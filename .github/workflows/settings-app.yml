@@ -90,6 +90,10 @@ jobs:
             shot app-appearance-demo --demo 5
             shot app-net-live "" 0
             shot app-appearance-live "" 5
+            # the two pages that print a number next to a symbol: the screen
+            # resolution with its × and ·, and the level ticks with their ٪
+            shot app-display-live "" 2
+            shot app-sound-live "" 3
             ls -l /work/out
           '
 
