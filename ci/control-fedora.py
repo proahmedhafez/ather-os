@@ -121,6 +121,17 @@ class Qmp:
             time.sleep(0.06)
         return True
 
+    def click(self, button="right"):
+        """Press and release a mouse button where the pointer already is."""
+        try:
+            self.cmd({"execute": "input-send-event", "arguments": {"events": [
+                {"type": "btn", "data": {"down": True, "button": button}},
+                {"type": "btn", "data": {"down": False, "button": button}}]}})
+            return True
+        except Exception as exc:
+            print(f"  could not click {button}: {exc}", flush=True)
+            return False
+
     def enter(self):
         try:
             self.cmd({"execute": "send-key",
@@ -219,6 +230,10 @@ def menu_pass(iso):
         os.unlink(qmp)
     open(ser, "w").close()
     args = ["-machine", "q35", "-cpu", "max", "-m", "8192", "-smp", "4",
+            # the image switches its autologin off only when this string says the
+            # machine is the lab, because gdm's own login screen is the one surface
+            # nobody has photographed and autologin skips it entirely
+            "-smbios", "type=1,serial=ATHER-LAB",
             "-display", "none", "-serial", f"file:{ser}",
             "-qmp", f"unix:{qmp},server=on,wait=off", "-no-reboot",
             "-device", "virtio-tablet-pci"]
@@ -251,8 +266,8 @@ def menu_pass(iso):
     t0 = time.time()
     # this path reaches plymouth at 30 seconds, so it is the one that can
     # paint a desktop; the window is long enough to see it if it does
-    for at in (8, 12, 16, 20, 30, 45, 60, 90, 150, 210, 270, 330, 420,
-               480, 540, 600, 660, 720, 780, 840, 900):
+    for at in (8, 12, 16, 20, 30, 45, 60, 90, 120, 150, 210, 240, 270,
+               300, 330, 360, 390, 420, 480, 540, 600, 660, 720, 780, 840, 900):
         while time.time() - t0 < at:
             if proc.poll() is not None:
                 break
@@ -293,9 +308,47 @@ def menu_pass(iso):
         if q.shot(name, mdir):
             shots.append(name)
         print(f"  {'install' if installer_started else 'menu'} shot at {at}s", flush=True)
+        if at == 90:
+            # the greeter is on screen here only because the lab marker turned
+            # autologin off. Select the one account and give it the password the
+            # image sets; if autologin did its usual job these keys land on a
+            # desktop and cost a frame, not the run.
+            q.enter()
+            time.sleep(2)
+            q.text("ather")
+            time.sleep(1)
+            q.enter()
+            print("  asked the greeter to log ahmed in", flush=True)
         if at == 210:
             session_visible(q, mdir)
-        if at == 270:
+        if at == 240:
+            # gnome-terminal is GTK3: a frame of it says whether the theme reaches
+            # GTK3 at all, which no GTK4 window can answer
+            q.chord("alt_l", "f2")
+            time.sleep(2)
+            q.text("gnome-terminal")
+            time.sleep(1)
+            q.enter()
+            print("  opened gnome-terminal", flush=True)
+        if at == 300:
+            q.pointer(640, 400)
+            time.sleep(1)
+            q.click("right")
+            print("  right-clicked inside the terminal", flush=True)
+        if at == 330:
+            q.key("esc")
+            time.sleep(1)
+        if at == 360:
+            q.chord("alt_l", "f4")
+            time.sleep(2)
+            q.pointer(300, 650)
+            time.sleep(1)
+            q.click("right")
+            print("  closed the terminal and right-clicked the desktop", flush=True)
+        if at == 390:
+            q.key("esc")
+            time.sleep(1)
+        if at == 420:
             # Fedora's live media does not start the installer by itself; a person
             # does. Alt+F2 runs liveinst in ahmed's own session, where the polkit
             # action is allow_active=yes, so it opens with no password prompt -

@@ -650,6 +650,35 @@ TimedLoginEnable=False
 CONF
 systemctl enable gdm
 
+# ---- the greeter, for the one capture nobody has made ---------------------
+# This image logs in by itself, which is right for live media and is exactly why
+# gdm's own login screen with our theme has never been photographed. The lab VM
+# carries the serial ATHER-LAB; on that machine, and only there, autologin is
+# switched off before gdm starts so the greeter is what the screen shows. A real
+# machine never runs this: the first thing the script does is check the serial.
+cat > /usr/libexec/ather-lab-greeter <<'LABG'
+#!/bin/sh
+[ "$(cat /sys/class/dmi/id/product_serial 2>/dev/null)" = "ATHER-LAB" ] || exit 0
+[ -f /etc/gdm/custom.conf ] || exit 0
+sed -i 's/^AutomaticLoginEnable=.*/AutomaticLoginEnable=False/' /etc/gdm/custom.conf
+sed -i '/^AutomaticLogin=/d' /etc/gdm/custom.conf
+echo "ATHER-LAB: autologin off, gdm shows the greeter"
+LABG
+chmod 755 /usr/libexec/ather-lab-greeter
+cat > /etc/systemd/system/ather-lab-greeter.service <<'LABU'
+[Unit]
+Description=Ather lab: show gdm's greeter instead of logging in
+DefaultDependencies=no
+After=local-fs.target
+Before=gdm.service
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/ather-lab-greeter
+[Install]
+WantedBy=basic.target
+LABU
+systemctl enable ather-lab-greeter.service
+
 # The frame we spent three runs photographing was not a desktop. loginctl shows
 # the only session is gnome-initial-setup, class greeter, and gdm says
 # "ActUserManager: user (null) has no username" and "Session never registered":
