@@ -976,15 +976,25 @@ Comment[ar]=أدوات النظام
 Icon=applications-utilities
 UTILDIR
 echo "ATHER: the Utilities folder name: $(grep -m1 '^Name\[ar\]=' /usr/share/desktop-directories/gnome-utilities.directory)"
-for f in /usr/share/applications/org.gnome.SimpleScan.desktop /usr/share/applications/simple-scan.desktop; do
-  [ -f "$f" ] || continue
-  if ! grep -q '^Name\[ar\]=' "$f"; then
-    sed -i '/^Name=/a Name[ar]=الماسح' "$f"
+# A name that is cut with an ellipsis in the grid is a name that does not fit: the
+# tile is 96px wide and Arabic needs fewer letters than the catalogue's wording.
+# Each of these is the short word the word list already settled on, not a new one.
+short_name() {
+  f="$1"; name="$2"
+  [ -f "$f" ] || return 0
+  if grep -q '^Name\[ar\]=' "$f"; then
+    sed -i "s/^Name\[ar\]=.*/Name[ar]=$name/" "$f"
   else
-    sed -i 's/^Name\[ar\]=.*/Name[ar]=الماسح/' "$f"
+    sed -i "/^Name=/a Name[ar]=$name" "$f"
   fi
-  echo "ATHER: the scanner's name in $f: $(grep -m1 '^Name\[ar\]=' "$f")"
-done
+  echo "ATHER: name in $(basename "$f"): $(grep -m1 '^Name\[ar\]=' "$f")"
+}
+short_name /usr/share/applications/org.gnome.SimpleScan.desktop الماسح
+short_name /usr/share/applications/simple-scan.desktop الماسح
+short_name /usr/share/applications/org.gnome.TextEditor.desktop محرر
+short_name /usr/share/applications/gnome-text-editor.desktop محرر
+short_name /usr/share/applications/org.gnome.Terminal.desktop الطرفية
+short_name /usr/share/applications/org.gnome.Ptyxis.desktop الطرفية
 
 # ---- the icon theme -------------------------------------------------------
 # 146 names across seven sizes, installed as the theme the session asks for. The
