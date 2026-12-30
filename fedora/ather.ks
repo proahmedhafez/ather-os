@@ -487,8 +487,13 @@ LOGINCSS
   # settings panel and the lock screen still read as the stock ones. These rules
   # only fill the gaps: the same palette, the same radius family, the shell's own
   # sizes where it computes them.
-  if [ -f "$SHELLCSS" ] && ! grep -q 'quick-settings-grid' "$SHELLCSS"; then
+  # the guard looks for our own marker, not for a selector: the packaged sheet
+  # already carries .quick-settings-grid, so the first version of this guard was
+  # always false and not one of these rules was ever appended
+  if [ -f "$SHELLCSS" ] && ! grep -q 'ATHER-SHEET-0.5.1' "$SHELLCSS"; then
     cat >> "$SHELLCSS" <<'QS_CSS'
+
+/* ATHER-SHEET-0.5.1 */
 
 /* ---- the quick settings panel, shell 51's own classes ------------------ */
 .quick-settings-grid { spacing: 10px; }
@@ -548,7 +553,7 @@ stage {
   opacity: 0;
 }
 QS_CSS
-    echo "ATHER: quick settings and lock screen rules added: $(grep -c 'quick-settings-grid' "$SHELLCSS") marker"
+    echo "ATHER: sheet block appended: $(grep -c 'ATHER-SHEET-0.5.1' "$SHELLCSS") marker, sheet now $(stat -c %s "$SHELLCSS") bytes"
   fi
   chmod -R a+rX /usr/share/themes/Ather
   # which theme actually landed: the package's shell stylesheet is not the tree's,
