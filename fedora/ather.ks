@@ -809,6 +809,8 @@ ls /usr/share/locale/ar/LC_MESSAGES/ 2>&1 | head -8
 ls /usr/share/locale/ar/LC_MESSAGES/ 2>/dev/null | wc -l
 ls -l /usr/share/locale/ar/LC_MESSAGES/gnome-shell.mo /usr/share/locale/ar/LC_MESSAGES/gtk40.mo 2>&1
 ls -l /usr/share/locale/ar/LC_MESSAGES/gnome-software.mo 2>&1
+echo "--- the clock card's own reading"
+journalctl -b --no-pager 2>/dev/null | grep -F 'ather-widgets: clock card' | tail -6
 echo "--- update banner settings"
 gsettings get org.gnome.software allow-updates 2>&1
 gsettings get org.gnome.software download-updates 2>&1

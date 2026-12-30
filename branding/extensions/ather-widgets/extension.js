@@ -206,6 +206,17 @@ class ClockCard extends St.BoxLayout {
             this._cells.push(cell);
             this._timeBox.add_child(cell);
         }
+        // The session runs right-to-left, and a box of cells follows the session's
+        // direction: the time 12:03 was drawn as 30:21, the digits in reverse,
+        // which reads as a clock that is hours wrong. Arabic-Indic digits still run
+        // left to right, so this box alone is pinned LTR. The date line below keeps
+        // the session direction, because its words are Arabic.
+        try {
+            this._timeBox.set_text_direction(Clutter.TextDirection.LTR);
+        } catch (e) {
+            logError(e, 'ather-widgets: the time box keeps the session direction');
+        }
+
         this._date = new St.Label({style_class: 'ather-clock-date', text: ''});
         this._second = new St.Label({style_class: 'ather-clock-second', text: ''});
         // every line is aligned to the card's right edge, including the small second
@@ -229,6 +240,13 @@ class ClockCard extends St.BoxLayout {
         const now = GLib.DateTime.new_now_local();
         const digits = toArabic(now.format('%H:%M')).split('');
         digits.forEach((d, i) => this._cells?.[i]?.set_text(d));
+        // one line a minute, in ASCII, so a frame that looks wrong can be checked
+        // against what the card actually holds instead of against a guess
+        const stamp = now.format('%H:%M');
+        if (stamp !== this._stamp) {
+            this._stamp = stamp;
+            console.log(`ather-widgets: clock card ${stamp} cells ${digits.join('')}`);
+        }
         this._date.set_text(toArabic(now.format('%A، %e %B')));
         // the small line under the date is a second clock in the mockup; Riyadh is the
         // nearest city a desktop in Egypt would carry a second time for. The plain
