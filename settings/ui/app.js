@@ -10,6 +10,12 @@ const DEMO = FLAGS.demo !== undefined ? FLAGS.demo : HASH.includes('demo');
 const OPAQUE = FLAGS.opaque !== undefined ? FLAGS.opaque : HASH.includes('opaque');
 const AR = {0:'٠',1:'١',2:'٢',3:'٣',4:'٤',5:'٥',6:'٦',7:'٧',8:'٨',9:'٩'};
 const ar = v => String(v).replace(/[0-9]/g, d => AR[d]);
+/* A number with the unit it is counted in. `num` is for a unit that is a symbol
+   (٪ × · / :), `unit` for a unit that is an Arabic word; both keep the number
+   and its unit as one run, so no unit ever flips to the wrong side of its
+   number. See .n and .t in style.css. */
+const num = (v, u = '٪') => `<span class="n">${ar(v)}${u}</span>`;
+const unit = (v, u) => `<span class="t">${ar(v)} ${u}</span>`;
 
 const SECTIONS = [
   {id:'net',        name:'الشبكة',    icon:'i-wifi',    title:'الشبكة',    sub:'الإنترنت والشبكات المحيطة'},
@@ -80,7 +86,7 @@ function renderNet(d) {
   const rows = d.networks.slice(0, 5).map(netRow).join('');
   const hero = d.active
     ? `<div class="hero-name">متصل بـ ${esc(d.active.ssid)}</div>
-       <div class="hero-meta"><span>${strength(d.active.signal)}</span>${d.active.band ? `<i class="dot"></i><span>${esc(d.active.band)}</span>` : ''}${d.active.rate ? `<i class="dot"></i><span>${ar(d.active.rate)} ميغابت في الثانية</span>` : ''}</div>`
+       <div class="hero-meta"><span>${strength(d.active.signal)}</span>${d.active.band ? `<i class="dot"></i><span>${esc(d.active.band)}</span>` : ''}${d.active.rate ? `<i class="dot"></i>${unit(d.active.rate, 'ميغابت في الثانية')}` : ''}</div>`
     : `<div class="hero-name">${d.wifi ? 'مش متصل بشبكة' : 'الواي فاي مقفول'}</div>
        <div class="hero-meta"><span>${d.wifi ? 'اختار شبكة من اللي تحت' : 'شغّله عشان تشوف الشبكات'}</span></div>`;
   const wired = d.wired && d.wired.length
@@ -98,7 +104,7 @@ function renderNet(d) {
       ${toggle(d.wifi, 'act-wifi')}
     </div>
     <div class="card">
-      <div class="card-head"><div class="card-t">شبكات متاحة</div><div class="card-t" style="color:rgba(255,255,255,.3)">${ar(d.networks.length)} شبكات</div></div>
+      <div class="card-head"><div class="card-t">شبكات متاحة</div><div class="card-t" style="color:rgba(255,255,255,.3)">${unit(d.networks.length, 'شبكات')}</div></div>
       <div class="list">${rows || `<div class="li" style="border-top:0"><div class="li-txt"><div class="li-sub">مفيش شبكات ظاهرة</div></div></div>`}</div>
     </div>
     <div class="card">
@@ -163,7 +169,7 @@ function renderBt(d) {
     <div class="card hero">
       <div class="hero-ic">${svg('i-bt')}</div>
       <div class="hero-txt"><div class="hero-name">${d.powered ? 'بلوتوث مفعّل' : 'بلوتوث مقفول'}</div>
-        <div class="hero-meta"><span>${d.powered ? ar((d.devices || []).length) + ' جهاز معروف' : 'شغّله عشان تبحث عن الأجهزة'}</span></div></div>
+        <div class="hero-meta"><span>${d.powered ? unit((d.devices || []).length, 'جهاز معروف') : 'شغّله عشان تبحث عن الأجهزة'}</span></div></div>
       ${toggle(d.powered, 'act-bt')}
     </div>
     <div class="card"><div class="card-t" style="margin-bottom:2px">الأجهزة</div>
@@ -175,13 +181,13 @@ function renderDisplay(d) {
   const rows = (d.monitors || []).map(m => `
     <div class="split"><div class="split-l"><div class="split-n">${esc(m.product || m.connector)}</div>
       <div class="split-s">${esc(m.connector)}</div></div>
-      <div class="split-v">${ar(m.width)} × ${ar(m.height)} · ${ar(String(m.rate).replace(/\.0+$/, ''))} هرتز</div></div>`).join('');
+      <div class="split-v"><span class="n">${ar(m.width)} × ${ar(m.height)}</span> · <span class="t">${ar(String(m.rate).replace(/\.0+$/, ''))} هرتز</span></div></div>`).join('');
   return head('الشاشات', 'الدقة والمعدل والمقياس') + `<div class="cards">
     <div class="card"><div class="card-t" style="margin-bottom:4px">الشاشة الحالية</div>
       ${rows || `<div class="split"><div class="split-l"><div class="split-n">مفيش شاشة مقروءة</div>
         <div class="split-s">النظام ماردّش على استعلام الشاشات</div></div></div>`}
       <div class="split"><div class="split-l"><div class="split-n">مقياس الواجهة</div>
-        <div class="split-s">تكبير النظام كله</div></div><div class="split-v">${ar(Math.round((d.scale || 1) * 100))}٪</div></div>
+        <div class="split-s">تكبير النظام كله</div></div><div class="split-v">${num(Math.round((d.scale || 1) * 100))}</div></div>
     </div>
     <div class="card"><div class="soon">${svg('i-display')}<span>تغيير الدقة من هنا لسه مش مبني — بيتظبط دلوقتي من شاشة جنوم.</span></div></div></div>`;
 }
@@ -204,7 +210,7 @@ function renderPower(d) {
   const seg = [['performance','أداء'],['balanced','متوازن'],['power-saver','توفير']]
     .map(([k,l]) => `<span class="${k === d.profile ? 'on' : ''}" data-profile="${k}">${l}</span>`).join('');
   const hero = d.hasBattery
-    ? `<div class="hero-name">البطارية ${ar(d.battery)}٪</div><div class="hero-meta"><span>${d.state === 'Charging' ? 'بتتشحن' : d.state === 'Discharging' ? 'بتفضى' : 'مستقرة'}</span></div>`
+    ? `<div class="hero-name">البطارية ${num(d.battery)}</div><div class="hero-meta"><span>${d.state === 'Charging' ? 'بتتشحن' : d.state === 'Discharging' ? 'بتفضى' : 'مستقرة'}</span></div>`
     : `<div class="hero-name">مفيش بطارية</div><div class="hero-meta"><span>الجهاز على الكهربا</span></div>`;
   return head('الطاقة', 'البطارية وأداء النظام') + `<div class="cards">
     <div class="card hero"><div class="hero-ic">${svg('i-bat')}</div><div class="hero-txt">${hero}</div></div>
@@ -216,7 +222,7 @@ function renderApps(d) {
       <div class="li-txt"><div class="li-name">${esc(a.name)}</div></div></div>`).join('');
   return head('التطبيقات', 'المثبتة على النظام') + `<div class="cards">
     <div class="card"><div class="card-head"><div class="card-t">التطبيقات</div>
-      <div class="card-t" style="color:rgba(255,255,255,.3)">${ar(d.count)} تطبيق</div></div>
+      <div class="card-t" style="color:rgba(255,255,255,.3)">${unit(d.count, 'تطبيق')}</div></div>
       <div class="list">${rows || `<div class="li" style="border-top:0"><div class="li-txt"><div class="li-sub">مفيش تطبيقات</div></div></div>`}</div></div></div>`;
 }
 

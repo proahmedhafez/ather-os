@@ -128,6 +128,15 @@ body{font-family:'IBM Plex Sans Arabic','Noto Sans Arabic',sans-serif;line-heigh
 .ticks span{unicode-bidi:isolate;direction:ltr}
 .ticks .now{color:rgba(255,255,255,.88);font-weight:500}
 
+/* A number and the unit after it are one run of their own, never a run that
+   borrows its direction from the sentence around it. When the unit is a symbol
+   (٪ × · / :) the run is written left to right, so the symbol keeps the side it
+   was typed on instead of flipping over to the other side of the digits. When
+   the unit is an Arabic word the order is already right, so the run is only
+   isolated and keeps the page's right-to-left reading. */
+.n{unicode-bidi:isolate;direction:ltr}
+.t{unicode-bidi:isolate}
+
 /* section placeholder (an honest one, never a dead control) */
 .soon{display:flex;align-items:center;gap:12px;color:rgba(255,255,255,.42);font-size:12.5px}
 .soon .ic{width:18px;height:18px;color:rgba(255,255,255,.35)}
