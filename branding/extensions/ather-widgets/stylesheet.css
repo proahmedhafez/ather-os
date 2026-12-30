@@ -17,7 +17,7 @@
   /* the two groups sit further apart than they were, and the whole block sits
      13px lower: the mockup's title starts 35px under the card's edge, not 22 */
   spacing: 30px;
-  padding-top: 13px;
+  padding-top: 21px;
 }
 
 .ather-widget-group {
@@ -53,6 +53,9 @@
   /* the mockup's time is 86x35 on a 1440 frame; at 44px it came out 71x27 */
   font-size: 56px;
   font-weight: 300;
+  /* tabular figures: the width of the clock moved with its digits (91 with 08:20,
+     112 with 09:57) and pulled the card's layout with it */
+  font-feature-settings: "tnum";
 }
 
 .ather-clock-date {
@@ -90,14 +93,16 @@
   background-color: #141414;
 }
 
-/* the dock's own backing: the mockup has a 1px edge line on the dock and a 15.2px
-   padding inside a 20px wall, and dash-to-dock draws neither */
-#dashtodockContainer .dash-background {
-  border: 1px solid rgba(255, 255, 255, 0.10);
+/* The dock's own backing. dash-to-dock ships 12px of padding and a 4px bottom
+   margin of its own: 36px icons plus 12+12 is 60 plus the 1px edge on each side is
+   62, and dropping its 4px margin puts the dock 46 above the screen edge. The edge
+   line is not one alpha: the mockup's top edge is much brighter than its bottom. */
+#dashtodockContainer.bottom #dash .dash-background {
+  margin-bottom: 0;
+  padding-top: 12px;
+  padding-bottom: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-top-color: rgba(255, 255, 255, 0.36);
+  border-bottom-color: rgba(255, 255, 255, 0.13);
   border-radius: 19px;
-}
-#dashtodockContainer.bottom .dash-background,
-#dashtodockContainer.bottom #dash {
-  padding-top: 13px;
-  padding-bottom: 13px;
 }
