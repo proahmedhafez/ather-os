@@ -214,7 +214,7 @@ jobs:
           # one path now: the image booted the way a person boots it. The
           # direct-kernel path went, because it photographed firmware and
           # reported frames.
-          test -n "$(ls ci-out/fedora/menu/*.png 2>/dev/null)" || { echo "::error::the boot produced no frames"; exit 1; }
+          test -n "$(ls ci-out/fedora/main/*.png 2>/dev/null)" || { echo "::error::the boot produced no frames"; exit 1; }
 
       - name: Upload the frames
         if: always()
@@ -222,8 +222,8 @@ jobs:
         with:
           name: fedora-frames
           path: |
-            ci-out/fedora/menu/*.png
-            ci-out/fedora/menu/serial.log
+            ci-out/fedora/main/*.png
+            ci-out/fedora/main/serial.log
             ci-out/fedora/greeter/*.png
             ci-out/fedora/greeter/serial.log
             ci-out/fedora.log

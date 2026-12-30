@@ -218,7 +218,7 @@ def menu_pass(iso):
 
     The menu is a designed screen, so it has to be captured from a real boot of
     the image rather than skipped by booting the kernel directly."""
-    mdir = os.path.join(OUT, "menu")
+    mdir = os.path.join(OUT, "main")
     os.makedirs(mdir, exist_ok=True)
     if not boot_record_ok(iso):
         # photographing the firmware and calling it a menu is worse than nothing
@@ -462,8 +462,8 @@ def main():
     except ImportError:
         print("no PIL on the runner", flush=True)
         return 0
-    text = open(os.path.join(OUT, "menu", "serial.log"), errors="replace").read() \
-        if os.path.exists(os.path.join(OUT, "menu", "serial.log")) else ""
+    text = open(os.path.join(OUT, "main", "serial.log"), errors="replace").read() \
+        if os.path.exists(os.path.join(OUT, "main", "serial.log")) else ""
     print(f"serial lines: {len(text.splitlines())}", flush=True)
     # print it as well as uploading it: an artifact path that misses the file
     # costs a whole run to find out, and this run's diagnostics were lost that way
@@ -473,7 +473,7 @@ def main():
         print("--- end serial console ---", flush=True)
     print("\nframe                                   size        colours  largest", flush=True)
     paths = []
-    for sub in ("greeter", "menu"):
+    for sub in ("greeter", "main"):
         d = os.path.join(OUT, sub)
         if os.path.isdir(d):
             paths += [os.path.join(d, n) for n in sorted(os.listdir(d)) if n.endswith(".png")]

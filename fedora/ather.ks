@@ -453,7 +453,7 @@ picture-uri-dark='file:///usr/share/backgrounds/ather/wallpaper.png'
 picture-options='zoom'
 primary-color='#050505'
 [org/gnome/shell]
-enabled-extensions=['user-theme@gnome-shell-extensions.gcampax.github.com']
+enabled-extensions=['user-theme@gnome-shell-extensions.gcampax.github.com', 'ather-widgets@ather.os']
 [org/gnome/shell/extensions/user-theme]
 name='Ather'
 DGDM
