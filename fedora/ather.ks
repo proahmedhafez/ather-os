@@ -93,6 +93,7 @@ mkdir -p "$S/usr/share/doc/ather"
 # its own artwork, which is exactly what run 81 shipped while reporting success.
 [ -d /work/branding/installer ] && cp -a /work/branding/installer "$S/usr/share/ather/branding/installer"
 [ -f /work/branding/packages/ather-files-0.1.0-1.fc45.noarch.rpm ] && cp -a /work/branding/packages/ather-files-0.1.0-1.fc45.noarch.rpm "$S/tmp/ather-files.rpm"
+[ -f /work/branding/packages/ather-settings-0.5.0-1.fc45.noarch.rpm ] && cp -a /work/branding/packages/ather-settings-0.5.0-1.fc45.noarch.rpm "$S/tmp/ather-settings.rpm"
 [ -f /work/branding/extensions/blur-my-shell-v81.zip ] && cp -a /work/branding/extensions/blur-my-shell-v81.zip "$S/usr/share/ather/branding/blur-my-shell-v81.zip"
 [ -f /work/branding/extensions/dash-to-dock-v111.zip ] && cp -a /work/branding/extensions/dash-to-dock-v111.zip "$S/usr/share/ather/branding/dash-to-dock-v111.zip"
 [ -f /work/branding/icons-theme/ather-icon-theme-04.tar.gz ] && cp -a /work/branding/icons-theme/ather-icon-theme-04.tar.gz "$S/usr/share/ather/branding/ather-icon-theme-04.tar.gz"
@@ -105,21 +106,7 @@ mkdir -p "$S/usr/share/applications"
 # Our own settings window replaces gnome-control-center's: the same gear in the
 # dock and the app grid, and it opens ours. install.sh honours DESTDIR, so it
 # writes into the image being built rather than into the build container.
-if [ -d /work/settings ]; then
-  DESTDIR="$S" PREFIX=/usr sh /work/settings/install.sh
-  if [ -f "$S/usr/share/applications/os.ather.Settings.desktop" ]; then
-    cp -a "$S/usr/share/applications/os.ather.Settings.desktop" \
-          "$S/usr/share/applications/org.gnome.Settings.desktop"
-    # the page is Arabic, so the only way to find it by typing is Arabic - unless
-    # the English word is a keyword too. It is, so a search for "settings" finds
-    # the window that is actually installed.
-    sed -i 's/^Keywords=/Keywords=settings;system;control;إعدادات;/' \
-          "$S/usr/share/applications/org.gnome.Settings.desktop"
-  fi
-  echo "ATHER: settings app installed: $(ls "$S/usr/libexec/ather-settings" 2>/dev/null | tr '\n' ' ')"
-else
-  echo "ATHER: no settings app in the tree" >&2
-fi
+# the package is installed in the chroot %post below, where /usr is the image
 ls -l "$S/usr/share/themes/Ather/gnome-shell/gnome-shell.css" "$S/usr/share/themes/Ather/gtk-4.0/gtk.css" || true
 ls -l "$S/usr/share/plymouth/themes/ather/ather.script" "$S/usr/share/backgrounds/ather/wallpaper.png" || true
 %end
@@ -417,6 +404,62 @@ LOGINCSS
   done
 else
   echo "ATHER: the theme did not arrive" >&2
+fi
+
+# ---- Ather settings -------------------------------------------------------
+# As a package, because the tree's copy went stale the moment the app's owner
+# fixed the network names and the switch state. The desktop entry is copied over
+# gnome-control-center's so the gear in the dock opens ours, and it keeps an
+# English keyword so a search for "settings" still finds it.
+if [ -f /tmp/ather-settings.rpm ]; then
+  if rpm -Uvh --replacepkgs --nosignature --nodeps /tmp/ather-settings.rpm >/tmp/ather-settings.log 2>&1; then
+    echo "ATHER: settings package installed: $(rpm -q --qf '%{NAME}-%{VERSION}-%{RELEASE}' ather-settings 2>/dev/null)"
+  else
+    echo "ATHER: the settings package failed:" >&2
+    tail -5 /tmp/ather-settings.log >&2
+  fi
+fi
+if [ -f /usr/share/applications/os.ather.Settings.desktop ]; then
+  cp -a /usr/share/applications/os.ather.Settings.desktop /usr/share/applications/org.gnome.Settings.desktop
+  sed -i 's/^Keywords=/Keywords=settings;system;control;إعدادات;/' /usr/share/applications/org.gnome.Settings.desktop
+  echo "ATHER: the gear opens our settings app"
+fi
+echo "ATHER: settings app on disk: $(ls /usr/libexec/ather-settings 2>/dev/null | tr '\n' ' ')"
+
+# ---- the installer's own page -------------------------------------------
+# Anaconda's pixmaps are the GTK interface's, and this image ships the web one:
+# run 85's install frame is cockpit blue and flat grey while our three pixmaps sit
+# in /usr/share/anaconda/pixmaps at the right sizes. The page's stylesheet is the
+# only surface a product may touch here, so the colours are set at the end of it,
+# after every framework rule, and the frame is the judge.
+WEBCSS=/usr/share/cockpit/anaconda-webui/index.css.gz
+if [ -f "$WEBCSS" ]; then
+  cp -a "$WEBCSS" /tmp/index.css.gz
+  if gunzip -c /tmp/index.css.gz > /tmp/index.css 2>/dev/null; then
+    cat >> /tmp/index.css <<'WEBOVR'
+
+/* Ather OS: the installer's surface */
+.pf-v6-c-masthead, #topbar, header.pf-v6-c-masthead {
+  background-color: #14141a !important;
+  background-image: none !important;
+  border-bottom: 1px solid rgba(255,255,255,0.09) !important;
+}
+.pf-v6-c-masthead__brand, .pf-v6-c-masthead .pf-v6-c-brand {
+  color: #e9e9ee !important;
+}
+.pf-v6-c-page__sidebar, .pf-v6-c-page__sidebar-body, #sidebar {
+  background-color: #101014 !important;
+  background-image: none !important;
+  border-inline-end: 1px solid rgba(255,255,255,0.07) !important;
+}
+WEBOVR
+    if gzip -9 -c /tmp/index.css > /tmp/index.css.new 2>/dev/null; then
+      cp -f /tmp/index.css.new "$WEBCSS"
+      echo "ATHER: installer page styled: $(stat -c %s "$WEBCSS") bytes"
+    fi
+  else
+    echo "ATHER: the installer's stylesheet would not unpack" >&2
+  fi
 fi
 
 # ---- Ather files ----------------------------------------------------------
