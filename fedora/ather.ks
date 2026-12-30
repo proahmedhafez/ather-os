@@ -18,7 +18,7 @@ repo --name=fedora --baseurl=https://mirrors.kernel.org/fedora/releases/45/Every
 part / --fstype=ext4 --size=10240
 
 lang ar_EG.UTF-8
-keyboard --vckeymap=ara --xlayouts='ara'
+keyboard --vckeymap=us --xlayouts='ara,us'
 timezone Africa/Cairo --utc
 selinux --enforcing
 services --enabled=gdm,NetworkManager
@@ -480,6 +480,48 @@ GTK4IMP
 }
 LOGINCSS
     echo "ATHER: the login screen got the wallpaper"
+  fi
+  # The sheet changes colour and radius but leaves the shell's own geometry alone,
+  # and several of shell 51's classes are not named in it at all, so the quick
+  # settings panel and the lock screen still read as the stock ones. These rules
+  # only fill the gaps: the same palette, the same radius family, the shell's own
+  # sizes where it computes them.
+  if [ -f "$SHELLCSS" ] && ! grep -q 'quick-settings-grid' "$SHELLCSS"; then
+    cat >> "$SHELLCSS" <<'QS_CSS'
+
+/* ---- the quick settings panel, shell 51's own classes ------------------ */
+.quick-settings-grid { spacing: 10px; }
+.quick-toggle {
+  min-height: 46px;
+  padding: 0 14px;
+  border-radius: 14px;
+}
+.quick-toggle-title { font-weight: 600; font-size: 14px; }
+.quick-toggle-subtitle { font-size: 12px; color: rgba(233, 233, 238, 0.62); }
+.quick-toggle-icon { icon-size: 16px; }
+.quick-toggle-menu {
+  background-color: rgba(20, 20, 24, 0.96);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 18px;
+}
+.quick-settings-system-item .icon-button { border-radius: 12px; }
+.quick-slider .slider-bin { padding: 2px 10px; }
+.slider {
+  -barlevel-height: 6px;
+  -barlevel-background-color: rgba(255, 255, 255, 0.14);
+  -barlevel-active-background-color: #e8e8ee;
+  -slider-handle-radius: 9px;
+}
+
+/* ---- the lock screen: our surface, not a flat plate -------------------- */
+.screen-shield-background {
+  background-image: linear-gradient(rgba(7, 7, 12, 0.55), rgba(7, 7, 12, 0.78)),
+                    url("file:///usr/share/backgrounds/ather/wallpaper.png");
+  background-size: cover;
+  background-color: #07070c;
+}
+QS_CSS
+    echo "ATHER: quick settings and lock screen rules added: $(grep -c 'quick-settings-grid' "$SHELLCSS") marker"
   fi
   chmod -R a+rX /usr/share/themes/Ather
   # which theme actually landed: the package's shell stylesheet is not the tree's,
@@ -1069,7 +1111,7 @@ install -d /usr/share/desktop-directories
 cat > /usr/share/desktop-directories/gnome-utilities.directory <<'UTILDIR'
 [Desktop Entry]
 Type=Directory
-Name=Utilities
+Name=الأدوات
 Name[ar]=الأدوات
 Comment=Utilities
 Comment[ar]=أدوات النظام
@@ -1116,6 +1158,81 @@ short_name /usr/share/applications/org.gnome.Snapshot.desktop الكاميرا
 short_name /usr/share/applications/snapshot.desktop الكاميرا
 short_name /usr/share/applications/org.gnome.Contacts.desktop جهات الاتصال
 short_name /usr/share/applications/gnome-contacts.desktop جهات الاتصال
+# the rest of the word list, approved one by one: each was a clipped, machine-cut
+# or wrong Arabic name in the grid. Latin brand names are left alone on purpose -
+# "Firefox" is a brand, not a translation.
+short_name /usr/share/applications/org.gnome.Characters.desktop الحروف والرموز
+short_name /usr/share/applications/org.gnome.Tour.desktop جولة تعريفية
+short_name /usr/share/applications/org.gnome.TextEditor.desktop محرر النصوص
+short_name /usr/share/applications/org.gnome.Software.desktop البرمجيات
+short_name /usr/share/applications/org.gnome.SimpleScan.desktop ماسح المستندات
+short_name /usr/share/applications/org.gnome.SystemMonitor.desktop مراقب النظام
+short_name /usr/share/applications/org.gnome.Logs.desktop السجلات
+short_name /usr/share/applications/org.gnome.Decibels.desktop مشغل الصوت
+short_name /usr/share/applications/org.gnome.Showtime.desktop مشغل الفيديو
+short_name /usr/share/applications/org.gnome.Connections.desktop الاتصالات
+short_name /usr/share/applications/org.gnome.ColorProfileViewer.desktop ملفات الألوان
+# two entries in the grid are not applications a person launches: a media-server
+# preferences dialog and a second copy of the system monitor. Hidden, not removed.
+hide_entry() {
+  f="$1"
+  [ -f "$f" ] || return 0
+  if grep -q '^NoDisplay=' "$f"; then
+    sed -i 's/^NoDisplay=.*/NoDisplay=true/' "$f"
+  else
+    sed -i '/^\[Desktop Entry\]/a NoDisplay=true' "$f"
+  fi
+  echo "ATHER: hidden from the grid: $(basename "$f")"
+}
+hide_entry /usr/share/applications/rygel-preferences.desktop
+hide_entry /usr/share/applications/gnome-system-monitor-kde.desktop
+
+# ---- the keyboard and the surfaces that still read as the distribution -----
+# Measured on the shipped image: /etc/X11/xorg.conf.d was empty and no dconf key
+# named an input source, so the desktop session had no Arabic layout at all while
+# the console keymap was ara. An Arabic system you cannot type Arabic on. Both
+# layouts are named here, Arabic first, and the console gets the Latin map so a
+# rescue shell can be typed on an ordinary keyboard.
+install -d /etc/X11/xorg.conf.d
+cat > /etc/X11/xorg.conf.d/00-keyboard.conf <<'KBD'
+Section "InputClass"
+    Identifier "system-keyboard"
+    MatchIsKeyboard "on"
+    Option "XkbLayout" "ara,us"
+EndSection
+KBD
+install -d /etc/dconf/db/local.d
+cat > /etc/dconf/db/local.d/15-ather-input-sources <<'INPUTSRC'
+[org/gnome/desktop/input-sources]
+sources=[('xkb','ara'),('xkb','us')]
+mru-sources=[('xkb','ara'),('xkb','us')]
+INPUTSRC
+# the lock screen has a background of its own and it is not
+# org.gnome.desktop.background: nothing ever set it, so the lock screen fell back
+# to the distribution's picture while the desktop showed ours.
+cat > /etc/dconf/db/local.d/16-ather-lock-background <<'LOCKBG'
+[org/gnome/desktop/screensaver]
+picture-uri='file:///usr/share/backgrounds/ather/wallpaper.png'
+picture-uri-dark='file:///usr/share/backgrounds/ather/wallpaper.png'
+LOCKBG
+# the top-left corner opens the overview on a stray move, which reads as the whole
+# screen lifting for no reason. The overview stays where it is - on Super - and the
+# corner stops being a trigger.
+cat > /etc/dconf/db/local.d/17-ather-hot-corner <<'HOTC'
+[org/gnome/desktop/interface]
+enable-hot-corners=false
+HOTC
+# the dock hid itself whenever a window came near and slid back on the next move:
+# it stays put, with no autohide and no intellihide, which is what a dock that is
+# part of the desktop does.
+if [ -f /etc/dconf/db/local.d/10-ather-theme ]; then
+  sed -i 's/^intellihide=.*/intellihide=false/' /etc/dconf/db/local.d/10-ather-theme
+  sed -i 's/^autohide=.*/autohide=false/' /etc/dconf/db/local.d/10-ather-theme
+  echo "ATHER: dock intellihide/autohide: $(grep -E '^(intellihide|autohide)=' /etc/dconf/db/local.d/10-ather-theme | tr '\n' ' ')"
+fi
+echo "ATHER: x11 layout: $(grep -m1 XkbLayout /etc/X11/xorg.conf.d/00-keyboard.conf | tr -s ' ')"
+echo "ATHER: input sources: $(grep -m1 '^sources' /etc/dconf/db/local.d/15-ather-input-sources)"
+echo "ATHER: lock background: $(grep -m1 '^picture-uri=' /etc/dconf/db/local.d/16-ather-lock-background)"
 
 # ---- the icon theme -------------------------------------------------------
 # 146 names across seven sizes, installed as the theme the session asks for. The
