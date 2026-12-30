@@ -302,7 +302,9 @@ class Chrome {
 
     _onWindowCreated() {
         // a window opening is the trigger the owner described: both go at once
-        if (this._windows() > 0)
+        const count = this._windows();
+        console.log(`ather-widgets: window created, ${count} on this workspace`);
+        if (count > 0)
             this.hide();
     }
 
@@ -369,7 +371,9 @@ class Chrome {
     }
 
     hide() {
-        if (this._windows() === 0)
+        const open = this._windows();
+        console.log(`ather-widgets: hide asked with ${open} windows`);
+        if (open === 0)
             return;
         this._clearTimers();
         this._visible = false;

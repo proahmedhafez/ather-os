@@ -439,6 +439,10 @@ if [ -d "$WIDSRC" ]; then
   cp -a "$WIDSRC"/. "$WID"/
   chmod -R a+rX "$WID"
   echo "ATHER: widgets installed: $(ls "$WID" | tr '\n' ' ')"
+  # which build of the extension actually went in: a frame can only be read against
+  # the code that drew it, and two builds in a row reported behaviour their source
+  # does not contain
+  echo "ATHER: widgets extension.js $(stat -c %s "$WID/extension.js") bytes sha $(sha256sum "$WID/extension.js" | cut -c1-16)"
   # the bar and dock timings are gsettings keys, so the schema has to be compiled
   # into the system schemas or getSettings() finds nothing at all
   if [ -d "$WID/schemas" ]; then
