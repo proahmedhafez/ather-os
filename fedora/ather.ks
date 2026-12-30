@@ -521,6 +521,21 @@ LOGINCSS
   background-size: cover;
   background-color: #07070c;
 }
+
+/* ---- the workspace switcher above the app grid -------------------------
+   Two live window previews sit between the search field and the first row of
+   icons, and they push the grid down. They are not part of the grid and nothing in
+   the shell's settings removes them, so they are collapsed here. If the frame still
+   shows them, this rule is the first thing to drop. */
+.app-grid .workspace-thumbnails,
+.app-grid .workspace-thumbnails-container,
+.workspace-thumbnails {
+  height: 0;
+  min-height: 0;
+  padding: 0;
+  margin: 0;
+  opacity: 0;
+}
 QS_CSS
     echo "ATHER: quick settings and lock screen rules added: $(grep -c 'quick-settings-grid' "$SHELLCSS") marker"
   fi
