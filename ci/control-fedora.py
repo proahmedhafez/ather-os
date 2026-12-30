@@ -322,39 +322,37 @@ def menu_pass(iso):
         if at == 210:
             session_visible(q, mdir)
         if at == 240:
-            # gnome-terminal is GTK3: a frame of it says whether the theme reaches
-            # GTK3 at all, which no GTK4 window can answer
-            q.chord("alt_l", "f2")
+            # the desktop's own context menu. It only exists when the desktop-icons
+            # extension is installed, which this image has not been checked for, so
+            # the terminal's menu below is the one that cannot fail.
+            q.pointer(300, 650)
+            time.sleep(1)
+            q.click("right")
+            print("  right-clicked the desktop", flush=True)
+        if at == 270:
+            q.key("esc")
+            time.sleep(1)
+        if at == 300:
+            # gnome-terminal is GTK3, so a frame of it says whether the theme
+            # reaches GTK3 at all. Alt+F2 opened nothing in run 82, so the terminal
+            # is opened the way the overview opens any app: Super, its name, Enter.
+            q.chord("meta_l")
             time.sleep(2)
-            q.text("gnome-terminal")
+            q.text("terminal")
             time.sleep(1)
             q.enter()
-            print("  opened gnome-terminal", flush=True)
-        if at == 300:
+            print("  opened the terminal through the overview", flush=True)
+        if at == 330:
             q.pointer(640, 400)
             time.sleep(1)
             q.click("right")
             print("  right-clicked inside the terminal", flush=True)
-        if at == 330:
-            q.key("esc")
-            time.sleep(1)
         if at == 360:
-            q.chord("alt_l", "f4")
-            time.sleep(2)
-            q.pointer(300, 650)
-            time.sleep(1)
-            q.click("right")
-            print("  closed the terminal and right-clicked the desktop", flush=True)
-        if at == 390:
             q.key("esc")
             time.sleep(1)
-        if at == 420:
-            # Fedora's live media does not start the installer by itself; a person
-            # does. Alt+F2 runs liveinst in ahmed's own session, where the polkit
-            # action is allow_active=yes, so it opens with no password prompt -
-            # the same path the icon takes, without needing a desktop icon.
-            q.chord("alt_l", "f2")
-            time.sleep(2)
+            # and now the installer, typed into a real shell in ahmed's own session.
+            # polkit's liveinst action is allow_active=yes, so it opens with no
+            # password prompt: the same path the icon takes.
             q.text("liveinst")
             time.sleep(1)
             q.enter()
@@ -372,7 +370,7 @@ def menu_pass(iso):
                 print("  opened the app grid and photographed it", flush=True)
             except Exception as exc:
                 print(f"  could not open the app grid: {exc}", flush=True)
-        if at == 540:
+        if at == 540 and not installer_started:
             # a settings window, through the overview's own search, so the icon
             # family is photographed inside a real application
             try:
