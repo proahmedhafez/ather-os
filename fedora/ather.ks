@@ -120,6 +120,7 @@ mkdir -p "$S/usr/share/doc/ather"
 [ -f /work/branding/icons-theme/ather-icon-theme-04.tar.gz ] && cp -a /work/branding/icons-theme/ather-icon-theme-04.tar.gz "$S/usr/share/ather/branding/ather-icon-theme-04.tar.gz"
 mkdir -p "$S/usr/share/ather/branding/extensions"
 [ -d /work/branding/extensions/ather-widgets ] && cp -a /work/branding/extensions/ather-widgets "$S/usr/share/ather/branding/extensions/ather-widgets"
+[ -d /work/branding/extensions/ather-lock-clock ] && cp -a /work/branding/extensions/ather-lock-clock "$S/usr/share/ather/branding/extensions/ather-lock-clock"
 mkdir -p "$S/usr/share/applications"
 # branding/applications/ather.desktop is no longer installed: the dock carries one
 # Ather icon (ather-slot.desktop) and a second entry with the same name would be
@@ -1061,18 +1062,38 @@ if [ -d "$WIDSRC" ]; then
     cp -f "$WID/schemas/org.gnome.shell.extensions.ather.shell.gschema.xml" /usr/share/glib-2.0/schemas/ 2>/dev/null || true
     glib-compile-schemas /usr/share/glib-2.0/schemas && echo "ATHER: system schemas recompiled with ours" || echo "ATHER: system schema compile failed"
   fi
-  sed -i "s/^enabled-extensions=.*/enabled-extensions=['user-theme@gnome-shell-extensions.gcampax.github.com', 'dash-to-dock@micxgx.gmail.com', 'blur-my-shell@aunetx', 'ather-widgets@ather.os']/" /etc/dconf/db/local.d/10-ather-theme
+  sed -i "s/^enabled-extensions=.*/enabled-extensions=['user-theme@gnome-shell-extensions.gcampax.github.com', 'dash-to-dock@micxgx.gmail.com', 'blur-my-shell@aunetx', 'ather-widgets@ather.os', 'ather-lock-clock@ather.os']/" /etc/dconf/db/local.d/10-ather-theme
   dconf update || true
   echo "ATHER: enabled extensions now $(grep '^enabled-extensions' /etc/dconf/db/local.d/10-ather-theme)"
 else
   echo "ATHER: no widget extension in the tree" >&2
 fi
 
+# ---- the lock screen's clock and date -------------------------------------
+# GLib formats both of them - the time through the shell's wall clock, the date
+# through a C format string - and GLib localises names, never digits. On an Arabic
+# desktop the bar reads ٢٢:٣٧ and the lock screen under it reads 22:37. This
+# extension rewrites those two labels. It reaches into the shell's own unlock
+# dialog, which is why it is a separate extension and a separate commit: deleting
+# one uuid from enabled-extensions is the whole rollback.
+LCK=/usr/share/gnome-shell/extensions/ather-lock-clock@ather.os
+LCKSRC=/usr/share/ather/branding/extensions/ather-lock-clock
+if [ -d "$LCKSRC" ]; then
+  rm -rf "$LCK"
+  mkdir -p "$LCK"
+  cp -a "$LCKSRC"/. "$LCK"/
+  chmod -R a+rX "$LCK"
+  echo "ATHER: lock clock installed: $(ls "$LCK" | tr '\n' ' ')"
+  echo "ATHER: lock clock extension.js $(stat -c %s "$LCK/extension.js") bytes sha $(sha256sum "$LCK/extension.js" | cut -c1-16)"
+else
+  echo "ATHER: no lock clock extension in the tree" >&2
+fi
+
 # One place owns the enabled list, last, so a block above can never leave an
 # extension out because of the order it ran in. All four are named here whatever
 # happened earlier, and the list is read back from disk afterwards rather than
 # reported from the intention.
-ENABLED="['user-theme@gnome-shell-extensions.gcampax.github.com', 'dash-to-dock@micxgx.gmail.com', 'blur-my-shell@aunetx', 'ather-widgets@ather.os']"
+ENABLED="['user-theme@gnome-shell-extensions.gcampax.github.com', 'dash-to-dock@micxgx.gmail.com', 'blur-my-shell@aunetx', 'ather-widgets@ather.os', 'ather-lock-clock@ather.os']"
 sed -i "s|^enabled-extensions=.*|enabled-extensions=$ENABLED|" /etc/dconf/db/local.d/10-ather-theme
 # ---- the installer's two words -------------------------------------------
 # anaconda's Arabic catalogue translates Quit as "أنه", which is not a word, and

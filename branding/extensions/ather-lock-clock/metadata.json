@@ -1,0 +1,7 @@
+{
+  "name": "Ather Lock Clock",
+  "description": "The lock screen's clock and date in Arabic-Indic digits. The shell formats both through GLib, which localises names and never digits, so an Arabic desktop shows 22:37 on the lock screen and ٢٢:٣٧ in the bar above it.",
+  "uuid": "ather-lock-clock@ather.os",
+  "shell-version": ["51"],
+  "version": 1
+}
