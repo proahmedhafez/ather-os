@@ -1,2 +1,4 @@
-url=https://sodium-appendix-prize-striking.trycloudflare.com/vnc.html?autoconnect=1&host=sodium-appendix-prize-striking.trycloudflare.com&port=443&path=websockify
+status=live
+url=https://sodium-appendix-prize-striking.trycloudflare.com/vnc.html?autoconnect=1&resize=scale
 password=ather-304515115
+checked=200 with <title>noVNC</title> at 2026-12-30T21:55Z
