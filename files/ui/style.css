@@ -58,12 +58,6 @@ body.solo{width:1280px;height:800px;overflow:hidden}
 .title{font-size:21.5px;line-height:1.1;font-weight:600;color:#F5F6F8}
 .sub{font-size:12.5px;color:#8E8F93;margin-top:5px}
 
-/* Every number the window prints keeps its unit beside it, and takes its
-   direction from its own run instead of the line it landed in. A size, a date,
-   a count, and the · between two of them are one run each, so none of them
-   reorders when the line around it changes. */
-.tile .mt,.c-size,.c-date,.hud span,.dlg .kv span,.sub{unicode-bidi:isolate}
-
 /* path bar */
 .path{margin-top:18px;height:44px;border-radius:14px;display:flex;align-items:center;gap:6px;padding:0 8px;
   background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.07)}
