@@ -206,18 +206,24 @@ class ClockCard extends St.BoxLayout {
                 y_align: Clutter.ActorAlign.CENTER,
             });
             this._cells.push(cell);
+            cells.push(cell);
+        }
+        for (const cell of (rtl ? cells.slice().reverse() : cells))
             this._timeBox.add_child(cell);
-        }
-        // The session runs right-to-left, and a box of cells follows the session's
-        // direction: the time 12:03 was drawn as 30:21, the digits in reverse,
-        // which reads as a clock that is hours wrong. Arabic-Indic digits still run
-        // left to right, so this box alone is pinned LTR. The date line below keeps
-        // the session direction, because its words are Arabic.
+        console.log(`ather-widgets: time cells added ${rtl ? 'reversed' : 'in order'} ` +
+                    `for direction ${rtl ? 'RTL' : 'LTR'}`);
+        // The session runs right-to-left, and a horizontal box lays its children out
+        // in the session's direction: the time 14:10 was drawn as 01:41. Pinning the
+        // box to LTR did not change that - run 84's frame still shows the digits in
+        // reverse - so the cells are added in the order that *renders* as the string:
+        // under RTL the box takes them right to left, so they go in backwards.
+        let rtl = false;
         try {
-            this._timeBox.set_text_direction(Clutter.TextDirection.LTR);
+            rtl = this.get_text_direction() === Clutter.TextDirection.RTL;
         } catch (e) {
-            logError(e, 'ather-widgets: the time box keeps the session direction');
+            logError(e, 'ather-widgets: could not read the text direction');
         }
+        const cells = [];
 
         this._date = new St.Label({style_class: 'ather-clock-date', text: ''});
         this._second = new St.Label({style_class: 'ather-clock-second', text: ''});

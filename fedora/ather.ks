@@ -347,6 +347,34 @@ if [ -d /usr/share/themes/Ather ]; then
     printf '[Settings]\ngtk-theme-name=Ather\ngtk-icon-theme-name=Ather\ngtk-font-name=IBM Plex Sans Arabic 11\n' > /etc/gtk-3.0/settings.ini
     echo "ATHER: the theme was written by hand, the package was not used" >&2
   fi
+  # A GTK3 sheet that only defines colours and rules has no base underneath it, so
+  # every widget it does not name falls back to the built-in light Adwaita: run 84's
+  # terminal frame has a light title bar on a dark desktop. The sheet is given the
+  # dark base it was always meant to sit on, once, if it does not carry one.
+  GTK3=/usr/share/themes/Ather/gtk-3.0/gtk.css
+  if [ -f "$GTK3" ] && ! grep -q 'gtk-contained-dark' "$GTK3"; then
+    printf '@import url("resource:///org/gtk/libgtk/theme/Adwaita/gtk-contained-dark.css");\n' | cat - "$GTK3" > /tmp/gtk3.css
+    mv /tmp/gtk3.css "$GTK3"
+    echo "ATHER: the GTK3 sheet got the dark Adwaita base it was missing"
+  fi
+  # the login screen's background is drawn by the shell theme, not by
+  # org.gnome.desktop.background: run 84's greeter frame is still flat grey with the
+  # gdm dconf in place. One rule on the login screen's own group puts our wallpaper
+  # under it.
+  SHELLCSS=/usr/share/themes/Ather/gnome-shell/gnome-shell.css
+  if [ -f "$SHELLCSS" ] && ! grep -q 'login-screen' "$SHELLCSS"; then
+    cat >> "$SHELLCSS" <<'LOGINCSS'
+
+/* the login screen: the desktop's wallpaper, so the first thing a person sees of
+   this system is the same surface as the last */
+.login-screen {
+  background-image: url("file:///usr/share/backgrounds/ather/wallpaper.png");
+  background-size: cover;
+  background-color: #050505;
+}
+LOGINCSS
+    echo "ATHER: the login screen got the wallpaper"
+  fi
   chmod -R a+rX /usr/share/themes/Ather
   # which theme actually landed: the package's shell stylesheet is not the tree's,
   # so its size and hash say whether the rpm took or the hand copy did
@@ -459,6 +487,15 @@ DTH
 dconf update || true
 
 # ---- the system says its own name ---------------------------------------
+# The hostname was "fedora", which is what the prompt in a terminal reads:
+# [ahmed@fedora ~]$. It is the first line of text a person types into on this
+# system, so it says the system's name.
+echo ather > /etc/hostname
+if [ -f /etc/hosts ]; then
+  sed -i 's/\bfedora\b/ather/g' /etc/hosts
+fi
+echo "ATHER: hostname: $(cat /etc/hostname)"
+ ---------------------------------------
 # The kernel's console banner, the login screen's footer and everything that reads
 # os-release said "Fedora Linux 45 (Forty Five)". ID stays fedora because dnf,
 # systemd and the release packages look at it, and everything a person reads says

@@ -349,14 +349,21 @@ def menu_pass(iso):
         if at == 360:
             q.key("esc")
             time.sleep(1)
-            # and now the installer, typed into a real shell in ahmed's own session.
-            # polkit's liveinst action is allow_active=yes, so it opens with no
-            # password prompt: the same path the icon takes.
+            # and now the installer, typed into a real shell in ahmed's own session
             q.text("liveinst")
             time.sleep(1)
             q.enter()
             installer_started = True
             print("  asked the session to start liveinst", flush=True)
+        if at == 390:
+            # run 84 stopped here: pkexec put up "Authentication is required to run
+            # the installer" and the pass typed nothing into it, so the frames after
+            # this were a password dialog and not an installer. The image's live user
+            # has a password, so it is typed the way a person would.
+            q.text("ather")
+            time.sleep(1)
+            q.enter()
+            print("  answered the authentication dialog", flush=True)
         if at == 480 and not installer_started:
             # the app grid is a designed surface and it cannot be judged from a
             # bare desktop, so open it here and photograph it. Guarded: a key
