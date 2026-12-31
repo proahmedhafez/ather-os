@@ -191,18 +191,21 @@ def main():
     # kept, and the login screen is whichever of them turns out to be one.
     gdir = os.path.join(OUT, "greeter")
     os.makedirs(gdir, exist_ok=True)
+    # two seconds, not eight: the login screen on this image is on screen only while
+    # gdm waits for the automatic login, and the pass that probed every eight seconds
+    # saw the splash at t+48 and the session at t+56 and never the greeter between
     for i in range(45):
-        time.sleep(8)
+        time.sleep(2)
         q.cmd({"execute": "screendump", "arguments": {"filename": probe, "format": "png"}})
         bright = panel_bright(probe)
-        print(f"  t+{(i + 1) * 8}s bright pixels in the top rows: {bright}", flush=True)
+        print(f"  t+{(i + 1) * 2}s bright pixels in the top rows: {bright}", flush=True)
         if bright > 30:
             up = True
             break
         try:
-            shutil.copyfile(probe, os.path.join(gdir, f"early-{(i + 1) * 8:03d}.png"))
+            shutil.copyfile(probe, os.path.join(gdir, f"early-{(i + 1) * 2:03d}.png"))
         except OSError as exc:
-            print(f"  kept no early frame at t+{(i + 1) * 8}s: {exc}", flush=True)
+            print(f"  kept no early frame at t+{(i + 1) * 2}s: {exc}", flush=True)
     print(f"  session up: {up}", flush=True)
     if not up:
         q.shot("00-not-up.png")
