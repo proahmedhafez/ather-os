@@ -340,8 +340,14 @@ def main():
         time.sleep(3)
         q.shot(f"11-page-{y:03d}.png")
 
-    q.chord("alt_l", "f4")
+    # alt+F4 left the settings window open behind the file manager (frames 20-files.png
+    # of runs 52998929048 and 52999554046 both show it), so the window is closed by its
+    # own close button, at 919,122 on frame 10-settings.png
+    q.pointer(919, 122)
+    time.sleep(1)
+    q.click()
     time.sleep(4)
+    q.shot("12-settings-closed.png")
     q.chord("meta_l", "a")
     time.sleep(4)
     q.pointer(579, 562)
