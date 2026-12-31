@@ -650,7 +650,12 @@ export default class AtherWidgetsExtension extends Extension {
         this._place();
         this._monitorsId = Main.layoutManager.connect('monitors-changed', () => this._place());
 
-        this._timerId = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 20, () => {
+        // The cards used to refresh on a plain 20-second timer, which is up to 20
+        // seconds of the previous minute on screen: capture run 52870090634 shot frame
+        // 02 at 02:27:05 and the card still read ٠٢:٢٦ while the bar clock read ٠٢:٢٧.
+        // So the timer is aligned to the minute instead - it sleeps until just past the
+        // next boundary, refreshes, and sleeps again.
+        const tick = () => {
             try {
                 this._memory?.refresh();
                 this._clock?.refresh();
@@ -659,8 +664,14 @@ export default class AtherWidgetsExtension extends Extension {
             } catch (e) {
                 logError(e, 'ather-widgets: refresh');
             }
-            return GLib.SOURCE_CONTINUE;
-        });
+            const now = GLib.DateTime.new_now_local();
+            const ms = (60 - now.get_seconds()) * 1000 -
+                Math.round(now.get_microsecond() / 1000) + 50;
+            this._timerId = GLib.timeout_add(GLib.PRIORITY_DEFAULT,
+                Math.max(500, ms), tick);
+            return GLib.SOURCE_REMOVE;
+        };
+        tick();
 
         // the bar and the dock follow the owner's autohide model, driven by keys
         try {
