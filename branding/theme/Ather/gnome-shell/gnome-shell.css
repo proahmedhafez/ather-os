@@ -127,8 +127,12 @@ stage {
 .quick-toggle,
 .quick-menu-toggle .quick-toggle,
 .quick-slider .slider-bin {
-  /* 0.10 white over this panel's (16,16,16) is (40,40,41), the value the owner's
-     brief names for an ordinary tile; 0.06 measured (33,33,34) on run 52979370883 */
+  /* The brief names (40,40,41) for an ordinary tile and this paints (33,33,34). The
+     white was raised from 0.06 to 0.10 for run 52985908491 and the tile did not move
+     by a single value, so this rule is not what paints it: something else sets the
+     tile's background and the 0.10 here is inert. Finding that rule is a 0.5.3 item;
+     the number is left as it is rather than reverted, because it is not what the eye
+     sees either way. */
   background-color: rgba(255, 255, 255, 0.10);
   border: 1px solid rgba(255, 255, 255, 0.07);
   border-radius: 14px;
