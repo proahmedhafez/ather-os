@@ -264,7 +264,14 @@ def main():
     q.pointer(382, 292)
     time.sleep(1)
     q.click()
-    time.sleep(10)
+    # Log Out opens the end-session dialog first: frame 07 of run 52874172117 is that
+    # dialog, with «اخرج» at 548,454 and a fifty-second countdown under it.
+    time.sleep(5)
+    q.shot("07-logout-dialog.png")
+    q.pointer(548, 454)
+    time.sleep(1)
+    q.click()
+    time.sleep(14)
     q.shot("07-greeter.png")
     time.sleep(8)
     q.shot("08-greeter-later.png")
