@@ -12,6 +12,7 @@ Usage: capture-menus.py <iso> <outdir>
 import json
 import os
 import socket
+import shutil
 import subprocess
 import sys
 import time
@@ -183,6 +184,13 @@ def main():
     # the splash has none there, so that is the signal.
     up = False
     probe = os.path.join(OUT, "probe.png")
+    # the login screen is on screen before the session is, and it is the one surface
+    # nobody has photographed from this image: the greeter's own dconf now carries a
+    # wallpaper, our icon theme and one keyboard layout, and none of that can be
+    # claimed without a frame. So every probe taken while the panel is still dark is
+    # kept, and the login screen is whichever of them turns out to be one.
+    gdir = os.path.join(OUT, "greeter")
+    os.makedirs(gdir, exist_ok=True)
     for i in range(45):
         time.sleep(8)
         q.cmd({"execute": "screendump", "arguments": {"filename": probe, "format": "png"}})
@@ -191,6 +199,10 @@ def main():
         if bright > 30:
             up = True
             break
+        try:
+            shutil.copyfile(probe, os.path.join(gdir, f"early-{(i + 1) * 8:03d}.png"))
+        except OSError as exc:
+            print(f"  kept no early frame at t+{(i + 1) * 8}s: {exc}", flush=True)
     print(f"  session up: {up}", flush=True)
     if not up:
         q.shot("00-not-up.png")
