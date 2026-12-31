@@ -1532,6 +1532,11 @@ if ! id ahmed >/dev/null 2>&1; then
   useradd -m -G wheel -s /bin/bash ahmed || true
 fi
 echo 'ahmed:ather' | chpasswd || true
+# The account's display name, not its login name: the greeter, the logout dialog and
+# the user menu all draw RealName, and they were drawing "ahmed" in Latin inside an
+# Arabic sentence. The login name stays ahmed, which is what the shell, the paths and
+# the password prompt use. The owner's own mark stays Latin everywhere else.
+usermod -c 'أحمد' ahmed || true
 mkdir -p /home/ahmed
 if [ -z "$(ls -A /home/ahmed 2>/dev/null)" ]; then
   cp -a /etc/skel/. /home/ahmed/ 2>/dev/null || true
@@ -1544,8 +1549,10 @@ install -d /var/lib/AccountsService/users
 if [ -f /var/lib/AccountsService/users/ahmed ]; then
   sed -i '/^Icon=/d' /var/lib/AccountsService/users/ahmed
   sed -i '/^\[User\]/a Icon=/usr/share/ather/branding/icon.svg' /var/lib/AccountsService/users/ahmed
+  grep -q '^RealName=' /var/lib/AccountsService/users/ahmed || \
+    sed -i '/^\[User\]/a RealName=أحمد' /var/lib/AccountsService/users/ahmed
 else
-  printf '[User]\nIcon=/usr/share/ather/branding/icon.svg\nSystemAccount=false\n' \
+  printf '[User]\nIcon=/usr/share/ather/branding/icon.svg\nRealName=أحمد\nSystemAccount=false\n' \
     > /var/lib/AccountsService/users/ahmed
 fi
 echo "ATHER: account icon: $(grep -m1 '^Icon=' /var/lib/AccountsService/users/ahmed), file $([ -f /usr/share/ather/branding/icon.svg ] && echo present || echo MISSING)"

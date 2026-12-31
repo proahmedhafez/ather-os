@@ -129,3 +129,15 @@ msgstr "تسجيل الخروج…"
 msgctxt "title"
 msgid "Power Off"
 msgstr "إطفاء الحاسوب"
+
+# The logout dialog's own sentence, from endSessionDialog.js: ngettext with the
+# count and the user name inside it. The placeholders stay exactly as the shell
+# writes them - %s for the name, %d for the seconds - or the dialog prints them raw.
+msgid "%s will be logged out automatically in %d second"
+msgid_plural "%s will be logged out automatically in %d seconds"
+msgstr[0] "سيتم خروج %s تلقائيًا بعد %d ثانية"
+msgstr[1] "سيتم خروج %s تلقائيًا بعد ثانية واحدة"
+msgstr[2] "سيتم خروج %s تلقائيًا بعد ثانيتين"
+msgstr[3] "سيتم خروج %s تلقائيًا بعد %d ثوانٍ"
+msgstr[4] "سيتم خروج %s تلقائيًا بعد %d ثانية"
+msgstr[5] "سيتم خروج %s تلقائيًا بعد %d ثانية"
