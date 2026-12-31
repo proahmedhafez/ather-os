@@ -93,6 +93,21 @@ class Qmp:
         print(f"  frame {name}: {'written' if ok else 'MISSING'}", flush=True)
         return ok
 
+    def shot_now(self, name):
+        """A frame with no pointer move and no key press.
+
+        The login screen is on this image for a second or two before automatic login
+        takes it away again, and shot() spends two of them waking the session."""
+        path = os.path.join(OUT, name)
+        try:
+            self.cmd({"execute": "screendump",
+                      "arguments": {"filename": path, "format": "png"}})
+        except Exception as exc:
+            print(f"  screendump {name} failed: {exc}", flush=True)
+        ok = os.path.exists(path)
+        print(f"  frame {name}: {'written' if ok else 'MISSING'}", flush=True)
+        return ok
+
     def key(self, qcode):
         return self.cmd({"execute": "send-key",
                          "arguments": {"keys": [{"type": "qcode", "data": qcode}]}})
@@ -141,6 +156,103 @@ def panel_bright(path):
         return sum(1 for p in top.getdata() if p > 140)
     except Exception:
         return 0
+
+
+def text_bands(path, box):
+    """Bands of text in a region of a frame, as (top, bottom) rows.
+
+    The power menu's rows are not at fixed heights: run 52954838106's menu carried
+    one item more than the run before it, so the height that was right once landed
+    in the gap under «إطفاء الحاسوب...» and only dismissed the menu."""
+    try:
+        from PIL import Image
+        im = Image.open(path).convert("L").crop(box)
+        w, h = im.size
+        px = im.load()
+        bands, start, last = [], None, None
+        for y in range(h):
+            values = [px[x, y] for x in range(w)]
+            is_text = max(values) > 200 and sum(1 for v in values if v > 110) >= 3
+            if is_text:
+                if start is None:
+                    start = y
+                last = y
+            elif start is not None and y - last > 5:
+                bands.append((start + box[1], last + box[1]))
+                start = last = None
+        if start is not None:
+            bands.append((start + box[1], last + box[1]))
+        return [b for b in bands if b[1] - b[0] + 1 >= 6]
+    except Exception as exc:
+        print(f"  could not read the frame for its text rows: {exc}", flush=True)
+        return []
+
+
+def logout_row(path):
+    """The centre of the power menu's last row, which is always «تسجيل الخروج...»."""
+    bands = text_bands(path, (20, 100, 385, 332))
+    print(f"  power menu text rows: {bands}", flush=True)
+    if len(bands) < 2:
+        return None
+    top, bottom = bands[-1]   # bands[0] is the menu's own title, not an item
+    return (top + bottom) // 2
+
+
+def end_session_dialog(path):
+    """Whether a frame is the end-session dialog, measured rather than assumed.
+
+    The dialog dims the whole screen - mean brightness 6.5 against 10.8 to 20.8 for
+    every other surface photographed here - and carries the account name in white at
+    its top. Both numbers are printed so the answer is checkable."""
+    try:
+        from PIL import Image, ImageStat
+        im = Image.open(path).convert("L")
+        mean = ImageStat.Stat(im).mean[0]
+        title = max(im.crop((580, 340, 700, 368)).getdata())
+        print(f"  end-session check on {os.path.basename(path)}: mean {mean:.2f}, "
+              f"title max {title}", flush=True)
+        return mean < 10 and title > 200
+    except Exception as exc:
+        print(f"  could not measure {path}: {exc}", flush=True)
+        return False
+
+
+def serial_since(offset):
+    try:
+        with open(SERIAL, "rb") as f:
+            f.seek(offset)
+            return f.read().decode("utf-8", "replace")
+    except OSError:
+        return ""
+
+
+def serial_size():
+    try:
+        return os.path.getsize(SERIAL)
+    except OSError:
+        return 0
+
+
+def wait_for_greeter(q, since, deadline=45):
+    """Photograph the login screen the moment its own shell says it is up.
+
+    The greeter writes its own line into this serial log - runs 52924615744 and
+    52929096005 both carry «ATHER: greeter theme loaded» - so the line arriving is
+    the login screen arriving, and a frame taken then is the login screen rather
+    than the session that replaced it."""
+    end = time.time() + deadline
+    while time.time() < end:
+        text = serial_since(since)
+        if "greeter theme loaded" in text or "greeter mode" in text:
+            print(f"  the greeter logged itself at t+{deadline - (end - time.time()):.0f}s", flush=True)
+            q.shot_now("07-greeter.png")
+            time.sleep(1.5)
+            q.shot_now("08-greeter-later.png")
+            return True
+        time.sleep(0.5)
+    print(f"  no «greeter theme loaded» line in {deadline}s of serial log after the "
+          f"logout click: the login screen never started", flush=True)
+    return False
 
 
 def main():
@@ -259,22 +371,34 @@ def main():
     time.sleep(3)
     q.shot("06-power-menu.png")
 
-    # Log Out... is the fourth item in that menu, measured on frame 06: the menu
-    # opens under the power button at the left, and its last row sits at y=292.
-    q.pointer(382, 292)
-    time.sleep(1)
-    q.click()
-    # Log Out opens the end-session dialog first: frame 07 of run 52874172117 is that
-    # dialog, with «اخرج» at 548,454 and a fifty-second countdown under it.
-    time.sleep(5)
+    # «تسجيل الخروج...» is the last row of that menu, and its height is read out of
+    # the frame instead of remembered: the menu carried four items in run 52954838106
+    # and three in 52924615744, and the height that was right for one dismissed the
+    # other without logging out.
+    row = logout_row(os.path.join(OUT, "06-power-menu.png"))
+    if row is None:
+        print("  no logout row found in the power menu frame, not clicking blind", flush=True)
+    else:
+        print(f"  clicking the logout row at y={row}", flush=True)
+        q.pointer(200, row)
+        time.sleep(1)
+        q.click()
+        time.sleep(5)
     q.shot("07-logout-dialog.png")
-    q.pointer(548, 454)
-    time.sleep(1)
-    q.click()
-    time.sleep(14)
-    q.shot("07-greeter.png")
-    time.sleep(8)
-    q.shot("08-greeter-later.png")
+
+    # Log Out opens the end-session dialog first, with «اخرج» as its left button at
+    # 548,454 in every frame that carried one (runs 52874172117 and 52924615744).
+    # Clicking that blind when the dialog is not there dismisses something else.
+    before = serial_size()
+    if end_session_dialog(os.path.join(OUT, "07-logout-dialog.png")):
+        q.pointer(548, 454)
+        time.sleep(1)
+        q.click()
+        wait_for_greeter(q, before)
+    else:
+        print("  the end-session dialog is not in that frame, so the logout click is "
+              "skipped rather than fired at whatever is on screen", flush=True)
+        q.shot_now("08-greeter-later.png")
 
     # the lock screen, if a session is still there to lock
     q.chord("meta_l", "l")
