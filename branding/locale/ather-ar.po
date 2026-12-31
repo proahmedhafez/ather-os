@@ -87,22 +87,28 @@ msgstr "المظهر الفاتح"
 msgid "Battery"
 msgstr "البطارية"
 
-# the power profile names are drawn with a context, not as plain strings: the
-# catalogue in the image carries 35 contextual entries and none of these, and the
-# plain msgids above did not take effect on the running system. Both forms are
-# carried so either lookup finds one.
-msgctxt "power profile"
-msgid "Power Mode"
-msgstr "وضع الطاقة"
-
-msgctxt "power profile"
+# The contexts are not guesses: they are read out of the shell's own source, which
+# ships inside /usr/lib64/gnome-shell/libshell-51.so as a gresource. powerProfiles.js
+# asks for C_('Power profile', 'Balanced'), C_('Power profile', 'Performance'),
+# C_('Power profile', 'Power Saver'), C_('Quick settings button title', 'Power Mode')
+# and C_('Quick settings menu header', 'Power Mode'). gettext matches a context
+# exactly, so the earlier "power profile" entries never matched anything.
+msgctxt "Power profile"
 msgid "Balanced"
 msgstr "متوازن"
 
-msgctxt "power profile"
+msgctxt "Power profile"
 msgid "Performance"
 msgstr "الأداء"
 
-msgctxt "power profile"
+msgctxt "Power profile"
 msgid "Power Saver"
 msgstr "موفّر الطاقة"
+
+msgctxt "Quick settings button title"
+msgid "Power Mode"
+msgstr "وضع الطاقة"
+
+msgctxt "Quick settings menu header"
+msgid "Power Mode"
+msgstr "وضع الطاقة"

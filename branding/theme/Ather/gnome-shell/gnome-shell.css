@@ -136,12 +136,14 @@ stage {
 .quick-toggle:hover { background-color: rgba(255, 255, 255, 0.10); }
 .quick-toggle:checked,
 .quick-menu-toggle .quick-toggle:checked {
-  background-color: #e8e8ee;
-  color: #101013;
+  /* the owner's word for a chosen control: charcoal, a shade lighter than the
+     ordinary tile (40,40,41) so it reads as chosen without a colour in it */
+  background-color: #45474a;
+  color: #ffffff;
   border-color: rgba(255, 255, 255, 0.22);
 }
 .quick-toggle:checked .quick-toggle-title,
-.quick-toggle:checked .quick-toggle-subtitle { color: #101013; }
+.quick-toggle:checked .quick-toggle-subtitle { color: #ffffff; }
 
 .quick-settings .icon-button,
 .quick-settings .button {

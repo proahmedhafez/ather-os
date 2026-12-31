@@ -228,12 +228,15 @@ dconf update || true
 
 # The settings window showed "Wired connection 1" inside an Arabic page: that name
 # is a profile NetworkManager invents at first boot, so the image ships its own with
-# an Arabic id and NetworkManager uses that instead.
+# an Arabic id and NetworkManager uses that instead. The first UUID spelled
+# "ather0001wired" at the end, which is not hexadecimal: NetworkManager rejects the
+# whole profile and invents its own, which is why capture run 52870090634 still read
+# "Wired" on the network toggle. This one is hexadecimal in every group.
 mkdir -p /etc/NetworkManager/system-connections
 cat > /etc/NetworkManager/system-connections/ather-wired.nmconnection <<'NMCON'
 [connection]
 id=سلكي
-uuid=6f1c7d2e-3a44-4c8b-9d61-ather0001wired
+uuid=6f1c7d2e-3a44-4c8b-9d61-0000000a7e01
 type=ethernet
 autoconnect=true
 autoconnect-priority=100
@@ -577,19 +580,26 @@ LOGINCSS
 QS_CSS
     echo "ATHER: sheet block appended: $(grep -c 'ATHER-SHEET-0.5.1' "$SHELLCSS") marker, sheet now $(stat -c %s "$SHELLCSS") bytes"
   fi
-  # The accent is a named colour, and named colours are read before they are used:
-  # declared at the end of a sheet they change nothing, which is exactly what the
-  # first attempt did. This puts them first, in every sheet that draws a control.
-  ACCENT_DEFS='@define-color accent_bg_color #e8e8ee;
-@define-color accent_color #e8e8ee;
-@define-color accent_fg_color #101013;'
+  # The accent is not a named colour: nothing in the stock sheet says
+  # @define-color accent_bg_color, so declaring that changed nothing - capture run
+  # 52870090634 measured the checked toggles at exactly (111,131,150), the same
+  # value as before the attempt. St draws those fills from its own accent
+  # properties, -st-accent-color and -st-accent-fg-color, which come from the
+  # desktop's accent setting unless a sheet declares them. So they are declared
+  # here, on every node, at the top of each sheet: charcoal for the fill, white for
+  # the text on it. The greeter's focus ring is the same property, so it goes grey
+  # with it.
+  ACCENT_DEFS='* {
+  -st-accent-color: #45474a;
+  -st-accent-fg-color: #ffffff;
+}'
   for sheet in /usr/share/themes/Ather/gnome-shell/gnome-shell.css \
                /usr/share/themes/Ather/gtk-4.0/gtk.css \
                /usr/share/themes/Ather/gtk-3.0/gtk.css; do
     [ -f "$sheet" ] || continue
-    grep -q '@define-color accent_bg_color' "$sheet" && continue
+    grep -q '\-st-accent-color' "$sheet" && continue
     { printf '%s\n' "$ACCENT_DEFS"; cat "$sheet"; } > /tmp/sheet.tmp && mv /tmp/sheet.tmp "$sheet"
-    echo "ATHER: accent defined at the top of $sheet"
+    echo "ATHER: accent declared at the top of $sheet"
   done
   chmod -R a+rX /usr/share/themes/Ather
   # which theme actually landed: the package's shell stylesheet is not the tree's,
