@@ -332,6 +332,17 @@ def main():
     time.sleep(2)
     q.shot("21-files-later.png")
 
+    # the home is nine empty folders; Ctrl+Shift+N is the new-folder shortcut every
+    # GNOME file manager carries, and a name in ASCII needs no Arabic keyboard
+    q.chord("ctrl_l", "shift_l", "n")
+    time.sleep(3)
+    q.shot("22-newfolder.png")
+    qtype(q, "Ather")
+    time.sleep(1)
+    q.key("ret")
+    time.sleep(3)
+    q.shot("23-after-folder.png")
+
     q.chord("meta_l", "a")
     time.sleep(4)
     q.pointer(322, 290)
