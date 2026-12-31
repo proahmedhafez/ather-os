@@ -331,7 +331,9 @@ def main():
     time.sleep(9)
     q.shot("10-settings.png")
 
-    for y in range(130, 620, 60):
+    # the sidebar rows sit at 222, 266, 310, 354, 398, 463, 509, 555, 601 on frame
+    # 10-settings.png of run 52998929048; المظهر is the one at 463, measured there
+    for y in (455, 463, 471):
         q.pointer(1100, y)
         time.sleep(0.8)
         q.click()
