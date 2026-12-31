@@ -388,3 +388,16 @@ stage {
   background-color: rgb(34, 34, 38);
   border-top-color: rgba(255, 255, 255, 0.30);
 }
+
+/* The greeter's background is not a dconf setting, and never was: layout.js returns
+   before it builds any background manager when the session is the greeter
+   (Main.sessionMode.isGreeter), so picture-uri in gdm.d can never paint that screen.
+   Build 5eec003's log proves the key is right where the greeter reads it - dconf
+   update ok, compiled db 1236 bytes, gdm profile sees the file and 'zoom' - and the
+   greeter still drew one flat (34,34,38) over 96.9% of the frame. So the wallpaper is
+   painted by the theme on the group the shield sits in, which is the one surface the
+   greeter always has. */
+#lockDialogGroup {
+  background-image: url("file:///usr/share/backgrounds/ather/wallpaper.png");
+  background-size: cover;
+}
