@@ -608,6 +608,36 @@ export default class AtherWidgetsExtension extends Extension {
             console.log('ather-widgets: greeter mode, the theme sheet and the clock digits');
             return;
         }
+        // The checked tile in the quick settings panel is the one colour that has never
+        // matched the design, and every guess at its selector has been wrong: the sheet
+        // carries .quick-toggle:checked with the charcoal, the log says that sheet is the
+        // one loaded in the session, and the tile still paints (111,131,150). So instead
+        // of guessing a selector again, the shell is asked what it actually built: every
+        // actor under the quick settings area with its class, whether it reports itself
+        // checked, and the background colour its own theme node resolves to. That names
+        // the actor that paints, and the rule gets written against that name.
+        this._qsTimeout = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 2500, () => {
+            this._qsTimeout = 0;
+            this._dumpQuickSettings('enable');
+            return GLib.SOURCE_REMOVE;
+        });
+        // a second dump every time the panel opens: a toggle's checked state settles
+        // when the menu opens, and the frame that matters is taken with it open
+        const qsMenu = Main.panel.statusArea.quickSettings?.menu;
+        if (qsMenu) {
+            this._qsOpenId = qsMenu.connect('open-state-changed', (menu, open) => {
+                if (!open)
+                    return;
+                this._qsOpenTimeout = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 1200, () => {
+                    this._qsOpenTimeout = 0;
+                    this._dumpQuickSettings('open');
+                    return GLib.SOURCE_REMOVE;
+                });
+            });
+        } else {
+            console.log('ATHER-QS: the quick settings area has no menu to watch');
+        }
+
         // the bar: the Activities button is the only thing in it that is not the
         // clock or the system status, and the approved desktop has neither; the
         // clock itself moves to the side the owner asked for
@@ -900,7 +930,73 @@ export default class AtherWidgetsExtension extends Extension {
                     `hairline ${this._hairline ? `${width}x1 at y${panelHeight - 1}` : 'none'}`);
     }
 
+    // What the quick settings panel is actually made of. One line per actor that can
+    // carry a colour, with the class the shell gave it, its checked state and the
+    // background its theme node resolves to, so the checked tile's real selector is a
+    // measured name and not another guess.
+    _dumpQuickSettings(tag) {
+        const area = Main.panel.statusArea.quickSettings;
+        if (!area) {
+            console.log(`ATHER-QS ${tag}: no quick settings area`);
+            return;
+        }
+        const background = actor => {
+            try {
+                const c = actor.get_theme_node().get_background_color();
+                return c ? `${c.red},${c.green},${c.blue},${c.alpha}` : 'none';
+            } catch (e) {
+                return 'unreadable';
+            }
+        };
+        const lines = [];
+        let toggles = 0;
+        let checked = 0;
+        const walk = (actor, depth) => {
+            if (!actor || depth > 9)
+                return;
+            const cls = actor.style_class ?? '';
+            const isToggle = 'checked' in actor || typeof actor.checked === 'boolean';
+            if (isToggle) {
+                toggles++;
+                if (actor.checked)
+                    checked++;
+            }
+            if (cls || isToggle || depth <= 2) {
+                lines.push(`${'  '.repeat(depth)}${actor.constructor?.name ?? '?'} ` +
+                           `class="${cls}"${isToggle ? ` checked=${actor.checked}` : ''} ` +
+                           `bg=${background(actor)}`);
+            }
+            let children = [];
+            try {
+                children = actor.get_children?.() ?? [];
+            } catch (e) {
+                children = [];
+            }
+            for (const child of children)
+                walk(child, depth + 1);
+        };
+        walk(area, 0);
+        console.log(`ATHER-QS ${tag}: ${toggles} toggles, ${checked} checked, ` +
+                    `${lines.length} actors with a class`);
+        for (const line of lines)
+            console.log(`ATHER-QS ${tag} ${line}`);
+    }
+
     disable() {
+        if (this._qsOpenId) {
+            try {
+                Main.panel.statusArea.quickSettings?.menu?.disconnect(this._qsOpenId);
+            } catch (e) {
+                logError(e, 'ather-widgets: the quick settings menu would not disconnect');
+            }
+            this._qsOpenId = 0;
+        }
+        for (const key of ['_qsTimeout', '_qsOpenTimeout']) {
+            if (this[key]) {
+                GLib.source_remove(this[key]);
+                this[key] = 0;
+            }
+        }
         try {
             if (this._theme && this._themeSheet)
                 this._theme.unload_stylesheet(this._themeSheet);
