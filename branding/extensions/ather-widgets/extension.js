@@ -17,6 +17,10 @@ import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 
 const ARABIC = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
 
+// the theme's own stylesheet, the one user-theme applies in a session; the greeter
+// has to load it by hand because no extension runs user-theme there
+const THEME_SHEET = '/usr/share/themes/Ather/gnome-shell/gnome-shell.css';
+
 function toArabic(value) {
     return String(value).replace(/[0-9]/g, d => ARABIC[Number(d)]);
 }
@@ -555,17 +559,34 @@ export default class AtherWidgetsExtension extends Extension {
             logError(e, 'ather-widgets: the stylesheet');
         }
 
-        // The login screen is the same shell in a different session mode, and the
-        // stylesheet has to be loaded there too. It used to return before this point,
-        // so the greeter wore the stock sheet: the flat #222226 that gnome-shell-dark.css
-        // gives #lockDialogGroup, a stock user tile, and our #lockDialogGroup wallpaper
-        // rule never applied (capture runs 52878188881 and 52888271797 measured exactly
-        // that). What stays out of the greeter is the desktop's furniture - the cards,
-        // the dock, the hairline, the bar - not the sheet they are drawn with.
+        // The login screen is the same shell in a different session mode, and it needs
+        // the THEME's sheet, not the one above. The cards are not drawn there, and the
+        // rule that paints the wallpaper (#lockDialogGroup) lives in
+        // /usr/share/themes/Ather/gnome-shell/gnome-shell.css - which user-theme loads
+        // in a session and nothing loads in the greeter. Loading the extension's own
+        // sheet there, as the previous pass did, put the cards' rules on a screen that
+        // has no cards and left #lockDialogGroup at the stock #222226 (capture run
+        // 52918050127 measured exactly that, and the log line said which sheet it was).
+        // One sheet only: the theme's in the greeter, the extension's in the session.
         if (Main.sessionMode.isGreeter) {
             this._greeter = true;
+            try {
+                const themeSheet = Gio.File.new_for_path(THEME_SHEET);
+                if (themeSheet.query_exists(null)) {
+                    this._theme = St.ThemeContext.get_for_stage(global.stage).get_theme();
+                    this._css = themeSheet;
+                    this._theme.load_stylesheet(themeSheet);
+                    console.log(`ATHER: greeter theme loaded ${themeSheet.get_path()}`);
+                } else {
+                    console.log(`ATHER: no theme sheet at ${THEME_SHEET}`);
+                }
+            } catch (e) {
+                this._theme = null;
+                this._css = null;
+                logError(e, 'ather-widgets: the greeter theme');
+            }
             this._arabizeClock();
-            console.log('ather-widgets: greeter mode, the stylesheet and the clock digits');
+            console.log('ather-widgets: greeter mode, the theme sheet and the clock digits');
             return;
         }
         // the bar: the Activities button is the only thing in it that is not the

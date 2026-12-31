@@ -260,6 +260,11 @@ echo "ATHER: network profile: $(grep '^id=' /etc/NetworkManager/system-connectio
 # called. One shot at boot, after NetworkManager is up.
 cat > /usr/libexec/ather-network-name <<'ANAMESH'
 #!/bin/sh
+# The previous pass wrote this script and its log line never appeared in the serial
+# console, so the next pass says whether it runs at all before it says what it found:
+# the first line is a marker, and the trace shows which command stops.
+echo "ATHER: network-name start"
+set -x
 # name the wired connection that is actually active, whatever NetworkManager called it
 i=0
 while [ "$i" -lt 20 ]; do
