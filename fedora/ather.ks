@@ -258,46 +258,24 @@ echo "ATHER: network profile: $(grep '^id=' /etc/NetworkManager/system-connectio
 # draws the name of the ACTIVE one. So the active connection is renamed instead of
 # relying on a second profile being picked, which works whatever the interface is
 # called. One shot at boot, after NetworkManager is up.
-cat > /usr/libexec/ather-network-name <<'ANAMESH'
+# The shipped profile was never the active connection, and a systemd oneshot never
+# ran (its start marker did not appear in the serial console of run 52923761520). A
+# NetworkManager dispatcher script needs neither: it runs as root when a connection
+# comes up, which is exactly the moment the name has to be right.
+cat > /etc/NetworkManager/dispatcher.d/50-ather-name <<'ANAMESH'
 #!/bin/sh
-# The previous pass wrote this script and its log line never appeared in the serial
-# console, so the next pass says whether it runs at all before it says what it found:
-# the first line is a marker, and the trace shows which command stops.
-echo "ATHER: network-name start"
-set -x
-# name the wired connection that is actually active, whatever NetworkManager called it
-i=0
-while [ "$i" -lt 20 ]; do
-  name=$(nmcli -t -f NAME,TYPE connection show --active 2>/dev/null |
-         grep ':802-3-ethernet$' | cut -d: -f1 | head -1)
-  if [ -n "$name" ]; then
-    if [ "$name" != "سلكي" ]; then
-      nmcli connection modify "$name" connection.id "سلكي"
-    fi
-    echo "ATHER: wired connection: $name -> $(nmcli -t -f NAME connection show --active 2>/dev/null | head -1)"
-    exit 0
-  fi
-  i=$((i + 1))
-  sleep 2
-done
-echo "ATHER: no active wired connection to name"
+# $1 interface, $2 action - rename the wired connection that just came up
+echo "ATHER: network-name start $2 $1"
+[ "$2" = "up" ] || exit 0
+name=$(nmcli -t -f NAME,TYPE connection show --active 2>/dev/null |
+       grep ':802-3-ethernet$' | cut -d: -f1 | head -1)
+[ -n "$name" ] || { echo "ATHER: no active wired connection"; exit 0; }
+if [ "$name" != "سلكي" ]; then
+  nmcli connection modify "$name" connection.id "سلكي" && echo "ATHER: wired connection named: $name -> سلكي"
+fi
+exit 0
 ANAMESH
-chmod 755 /usr/libexec/ather-network-name
-cat > /etc/systemd/system/ather-network-name.service <<'ANAME'
-[Unit]
-Description=Ather: name the wired connection in Arabic
-After=NetworkManager.service
-Wants=NetworkManager.service
-
-[Service]
-Type=oneshot
-ExecStart=/usr/libexec/ather-network-name
-RemainAfterExit=yes
-
-[Install]
-WantedBy=multi-user.target
-ANAME
-systemctl enable ather-network-name.service >/dev/null 2>&1 || true
+chmod 755 /etc/NetworkManager/dispatcher.d/50-ather-name
 
 # ---- the installer -------------------------------------------------------
 # Ahmed asked for the install screen, and there is none in a live build until
@@ -627,19 +605,19 @@ LOGINCSS
 QS_CSS
     echo "ATHER: sheet block appended: $(grep -c 'ATHER-SHEET-0.5.1' "$SHELLCSS") marker, sheet now $(stat -c %s "$SHELLCSS") bytes"
   fi
-  # The accent is not a named colour: nothing in the stock sheet says
-  # @define-color accent_bg_color, so declaring that changed nothing - capture run
-  # 52870090634 measured the checked toggles at exactly (111,131,150), the same
-  # value as before the attempt. St draws those fills from its own accent
+  # The accent IS a named colour after all, and the first attempt failed for a
+  # different reason: user-theme never loads this sheet in the session, so the defines
+  # were never read. Capture run 52923761520 proves it - the moment the greeter loaded
+  # this sheet, its focus ring turned from (117,157,204) to (224,224,230), which is the
+  # #e8e8ee the first attempt had put here. Charcoal now, as the owner asked. St draws those fills from its own accent
   # properties, -st-accent-color and -st-accent-fg-color, which come from the
   # desktop's accent setting unless a sheet declares them. So they are declared
   # here, on every node, at the top of each sheet: charcoal for the fill, white for
   # the text on it. The greeter's focus ring is the same property, so it goes grey
   # with it.
-  ACCENT_DEFS='* {
-  -st-accent-color: #45474a;
-  -st-accent-fg-color: #ffffff;
-}'
+  ACCENT_DEFS='@define-color accent_bg_color #45474a;
+@define-color accent_color #45474a;
+@define-color accent_fg_color #ffffff;'
   for sheet in /usr/share/themes/Ather/gnome-shell/gnome-shell.css \
                /usr/share/themes/Ather/gtk-4.0/gtk.css \
                /usr/share/themes/Ather/gtk-3.0/gtk.css; do

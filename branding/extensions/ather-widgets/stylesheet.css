@@ -1,3 +1,11 @@
+/* The accent, in the sheet the session actually reads. The theme sheet's defines only
+   reach the greeter (user-theme does not load it in a session), which is why two
+   earlier attempts measured no change at all. Charcoal for a chosen control, white on
+   it, and no colour in the selection. */
+@define-color accent_bg_color #45474a;
+@define-color accent_color #45474a;
+@define-color accent_fg_color #ffffff;
+
 /* The two cards the approved desktop has. Geometry is the mockup's, measured on a
    1440x900 frame and scaled: card radius 21 there, so 19 here; the text sits 22px
    inside the card's edge and the ring's centre 55px from the other edge. */
