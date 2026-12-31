@@ -627,6 +627,52 @@ QS_CSS
     echo "ATHER: accent declared at the top of $sheet"
   done
   chmod -R a+rX /usr/share/themes/Ather
+  # ---- the shell's own stylesheet -----------------------------------------
+  # The shell reads /usr/share/gnome-shell/gnome-shell-theme.gresource in every mode:
+  # the desktop, the lock screen and the greeter. user-theme was meant to put our sheet
+  # on top of it and never did - capture run 52929096005 still measured the stock
+  # (111,131,150) accent on the session's checked tiles - so the gresource is rebuilt
+  # here instead: the stock sheet, with our colour definitions first and our rules last.
+  # Stock rules stay in place, so nothing the shell draws loses its styling.
+  GRES=/usr/share/gnome-shell/gnome-shell-theme.gresource
+  if [ -f "$GRES" ]; then
+    command -v glib-compile-resources >/dev/null 2>&1 || dnf -y install glib2-devel >/dev/null 2>&1 || true
+    if command -v glib-compile-resources >/dev/null 2>&1 && command -v gresource >/dev/null 2>&1; then
+      cp -f "$GRES" "$GRES.stock"
+      TW=/tmp/ather-theme
+      rm -rf "$TW"
+      mkdir -p "$TW/org/gnome/shell/theme"
+      for p in $(gresource list "$GRES"); do
+        mkdir -p "$TW$(dirname "$p")"
+        gresource extract "$GRES" "$p" > "$TW$p" 2>/dev/null || true
+      done
+      for css in gnome-shell-dark.css gnome-shell-light.css gnome-shell-high-contrast.css; do
+        f="$TW/org/gnome/shell/theme/$css"
+        [ -f "$f" ] || continue
+        { printf '%s\n' "$ACCENT_DEFS"
+          cat "$f"
+          printf '\n/* ---- Ather OS ---- */\n'
+          cat /usr/share/themes/Ather/gnome-shell/gnome-shell.css
+        } > "$f.ather" && mv "$f.ather" "$f"
+      done
+      { printf '<?xml version="1.0" encoding="UTF-8"?>\n<gresources>\n'
+        printf '  <gresource prefix="/org/gnome/shell/theme">\n'
+        for p in $(gresource list "$GRES"); do
+          printf '    <file>%s</file>\n' "${p#/org/gnome/shell/theme/}"
+        done
+        printf '  </gresource>\n</gresources>\n'
+      } > "$TW/ather-theme.gresource.xml"
+      if glib-compile-resources --sourcedir="$TW/org/gnome/shell/theme" \
+           --target="$GRES" "$TW/ather-theme.gresource.xml"; then
+        echo "ATHER: theme gresource replaced, $(grep -c '{' "$TW/org/gnome/shell/theme/gnome-shell-dark.css") rules"
+      else
+        cp -f "$GRES.stock" "$GRES"
+        echo "ATHER: theme gresource FAILED, the stock one is back in place" >&2
+      fi
+    else
+      echo "ATHER: no glib-compile-resources, the shell keeps its stock stylesheet" >&2
+    fi
+  fi
   # which theme actually landed: the package's shell stylesheet is not the tree's,
   # so its size and hash say whether the rpm took or the hand copy did
   echo "ATHER: shell theme on disk: $(stat -c %s /usr/share/themes/Ather/gnome-shell/gnome-shell.css 2>/dev/null) bytes sha $(sha256sum /usr/share/themes/Ather/gnome-shell/gnome-shell.css 2>/dev/null | cut -c1-16)"
