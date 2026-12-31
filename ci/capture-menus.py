@@ -258,10 +258,18 @@ def main():
     q.click()
     time.sleep(3)
     q.shot("06-power-menu.png")
-    q.key("esc")
-    time.sleep(2)
 
-    # the lock screen
+    # Log Out... is the fourth item in that menu, measured on frame 06: the menu
+    # opens under the power button at the left, and its last row sits at y=292.
+    q.pointer(382, 292)
+    time.sleep(1)
+    q.click()
+    time.sleep(10)
+    q.shot("07-greeter.png")
+    time.sleep(8)
+    q.shot("08-greeter-later.png")
+
+    # the lock screen, if a session is still there to lock
     q.chord("meta_l", "l")
     time.sleep(6)
     q.shot("05-lock-screen.png")
