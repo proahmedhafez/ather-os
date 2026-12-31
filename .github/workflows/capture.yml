@@ -80,6 +80,7 @@ jobs:
           name: capture-frames
           path: |
             ci-out/menus/*.png
+            ci-out/menus/greeter/*.png
             ci-out/menus/serial.log
             ci-out.log
           if-no-files-found: ignore
