@@ -100,6 +100,10 @@ mkdir -p "$S/usr/share/doc/ather"
 # tree by the agent that owns it). The tree copy stays as the fallback for a build
 # where the rpm is missing; the package is what installs by default.
 [ -d /work/branding/theme/Ather ] && cp -a /work/branding/theme/Ather "$S/usr/share/themes/Ather"
+# The theme is installed from the package below, and that package is a file in the tree
+# that nothing rebuilds - so its sheet can be older than this tree. The tree's sheet is
+# staged here, where /work is mounted, and put over the installed one later.
+[ -f /work/branding/theme/Ather/gnome-shell/gnome-shell.css ] && cp -a /work/branding/theme/Ather/gnome-shell/gnome-shell.css "$S/tmp/ather-theme-sheet.css"
 [ -f /work/branding/theme-rpm/ather-theme-0.6.0-3.fc45.noarch.rpm ] && cp -a /work/branding/theme-rpm/ather-theme-0.6.0-3.fc45.noarch.rpm "$S/tmp/ather-theme.rpm"
 [ -d /work/branding/icons ] && cp -a /work/branding/icons "$S/usr/share/ather/branding/icons"
 # the full icon theme, as the archive the icon agent ships. A tarball rather than a
@@ -637,15 +641,18 @@ QS_CSS
   # built from, and every edit to branding/theme since the last package build was going
   # nowhere. The tree's copy is put over it, always, and the log says what landed: the
   # size and hash of the installed sheet are the only way to see which one is in there.
-  if [ -d /work/branding/theme/Ather ]; then
-    TSHEET=/work/branding/theme/Ather/gnome-shell/gnome-shell.css
-    ISHEET=/usr/share/themes/Ather/gnome-shell/gnome-shell.css
-    echo "ATHER: theme sheet in the tree:      $(stat -c %s "$TSHEET") bytes sha $(sha256sum "$TSHEET" | cut -c1-16) quick-toggle:checked=$(grep -c 'quick-toggle:checked' "$TSHEET")"
-    echo "ATHER: theme sheet installed before: $(stat -c %s "$ISHEET" 2>/dev/null) bytes sha $(sha256sum "$ISHEET" 2>/dev/null | cut -c1-16) quick-toggle:checked=$(grep -c 'quick-toggle:checked' "$ISHEET" 2>/dev/null)"
-    cp -a /work/branding/theme/Ather/. /usr/share/themes/Ather/
-    echo "ATHER: theme refreshed from the tree: $(stat -c %s "$ISHEET") bytes sha $(sha256sum "$ISHEET" | cut -c1-16) quick-toggle:checked=$(grep -c 'quick-toggle:checked' "$ISHEET")"
+  # /work is not mounted in this section - the previous pass proved it by reporting "no
+  # theme in the tree" while the same path was read a few lines into the build - so the
+  # sheet was staged in /tmp by the section that does have the tree.
+  TSHEET=/tmp/ather-theme-sheet.css
+  ISHEET=/usr/share/themes/Ather/gnome-shell/gnome-shell.css
+  if [ -f "$TSHEET" ]; then
+    echo "ATHER: theme sheet staged from the tree: $(stat -c %s "$TSHEET") bytes sha $(sha256sum "$TSHEET" | cut -c1-16) quick-toggle:checked=$(grep -c 'quick-toggle:checked' "$TSHEET")"
+    echo "ATHER: theme sheet installed before:     $(stat -c %s "$ISHEET" 2>/dev/null) bytes sha $(sha256sum "$ISHEET" 2>/dev/null | cut -c1-16) quick-toggle:checked=$(grep -c 'quick-toggle:checked' "$ISHEET" 2>/dev/null)"
+    cp -f "$TSHEET" "$ISHEET"
+    echo "ATHER: theme sheet installed after:      $(stat -c %s "$ISHEET") bytes sha $(sha256sum "$ISHEET" | cut -c1-16) quick-toggle:checked=$(grep -c 'quick-toggle:checked' "$ISHEET")"
   else
-    echo "ATHER: no theme in the tree, the installed one stays" >&2
+    echo "ATHER: no theme sheet was staged, the installed one stays" >&2
   fi
 
   # ---- the shell's own stylesheet -----------------------------------------
