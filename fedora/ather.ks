@@ -1016,6 +1016,18 @@ elif ! grep -q '^system-db:gdm' /etc/dconf/profile/gdm; then
 fi
 dconf update || true
 echo "ATHER: greeter theme: $(grep -c . /etc/dconf/db/gdm.d/00-ather) lines, profile $(tr '\n' ' ' < /etc/dconf/profile/gdm)"
+# The greeter drew a flat (34,34,38) over 96.9% of the screen while the file, the
+# profile and dconf update all looked right, so the next pass measures the compiled
+# database instead of the file: dconf update's own exit code, what the gdm profile
+# actually resolves the background keys to, and whether the compiled db exists.
+if [ -f /etc/dconf/db/gdm.d/00-ather ]; then
+  if dconf update; then echo "ATHER: dconf update: ok"; else echo "ATHER: dconf update: FAILED"; fi
+  echo "ATHER: compiled gdm db: $(ls -l /etc/dconf/db/gdm 2>/dev/null | awk '{print $5}') bytes"
+  echo "ATHER: gdm profile sees background: $(DCONF_PROFILE=gdm dconf read /org/gnome/desktop/background/picture-uri 2>&1)"
+  echo "ATHER: gdm profile sees picture-options: $(DCONF_PROFILE=gdm dconf read /org/gnome/desktop/background/picture-options 2>&1)"
+  echo "ATHER: gdm profile sees shell theme: $(DCONF_PROFILE=gdm dconf read /org/gnome/shell/extensions/user-theme/name 2>&1)"
+  echo "ATHER: gdm profile sees extensions: $(DCONF_PROFILE=gdm dconf read /org/gnome/shell/enabled-extensions 2>&1)"
+fi
 
 # ---- nothing in English at first sight -----------------------------------
 # A notification banner in English over an Arabic desktop is the first thing a
