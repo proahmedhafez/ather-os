@@ -112,3 +112,20 @@ msgstr "وضع الطاقة"
 msgctxt "Quick settings menu header"
 msgid "Power Mode"
 msgstr "وضع الطاقة"
+
+# The power menu read «عَلِّق» in Arabic and "Restart…", "Power Off…", "Log Out…" in
+# English, on the same menu. system.js asks for them as plain msgids that carry the
+# ellipsis character (U+2026), which the catalogue does not have, so the lookup
+# falls back to English. The header above them is C_('title', 'Power Off').
+msgid "Restart…"
+msgstr "إعادة التشغيل…"
+
+msgid "Power Off…"
+msgstr "إطفاء الحاسوب…"
+
+msgid "Log Out…"
+msgstr "تسجيل الخروج…"
+
+msgctxt "title"
+msgid "Power Off"
+msgstr "إطفاء الحاسوب"
