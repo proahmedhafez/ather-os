@@ -171,7 +171,14 @@ stage {
   color: #e9e9ee;
 }
 
-.slider { color: #e8e8ee; }
+.slider {
+  color: #e8e8ee;
+  /* the filled part of every slider in the shell - the volume in quick settings, the
+     brightness, the microphone - is painted by the stock rule with -st-accent-color,
+     which this image sets to slate. Measured (111,131,150) over 303 pixels of the
+     volume track in run 52979370883. */
+  -barlevel-active-background-color: #45474a !important;
+}
 
 /* ---- calendar and notifications --------------------------------------- */
 .message-list,
