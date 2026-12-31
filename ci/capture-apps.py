@@ -316,24 +316,39 @@ def main():
     time.sleep(3)
     q.shot("00-desktop.png")
 
-    # the settings app on the two pages the owner asked for: --section 5 is
-    # المظهر and 0 is الشبكة, both from SECTIONS in settings/ui/app.js
-    for name, command in [
-        ("10-settings-network", "ather-settings --section 0"),
-        ("11-settings-appearance", "ather-settings --section 5"),
-        ("20-files", "ather-files"),
-    ]:
-        q.key("esc")
-        time.sleep(1)
-        q.chord("alt_l", "f2")
-        time.sleep(2)
-        q.shot(f"19-dialog-before-{name}.png")
-        qtype(q, command)
-        time.sleep(1)
-        q.key("ret")
-        time.sleep(9)
-        q.shot(f"{name}.png")
-        time.sleep(2)
+    # The run dialog never appeared: frames 19-dialog-before-* of run 52997677411 are
+    # the desktop, 1647 colours, and Alt+F2 changed nothing. So the apps are opened the
+    # way a person opens them: the app grid, and the icon's place in it, measured on
+    # frame 04-app-grid.png of run 52985908491 (الإعدادات at 322,290 and الملفات at
+    # 579,562). The settings pages are reached by clicking down the sidebar, because
+    # the app opens on its own first section and --section needs a shell to type into.
+    q.chord("meta_l", "a")
+    time.sleep(4)
+    q.shot("01-grid.png")
+    q.pointer(322, 290)
+    time.sleep(1)
+    q.click()
+    time.sleep(9)
+    q.shot("10-settings.png")
+
+    for y in range(130, 620, 60):
+        q.pointer(1100, y)
+        time.sleep(0.8)
+        q.click()
+        time.sleep(3)
+        q.shot(f"11-page-{y:03d}.png")
+
+    q.chord("alt_l", "f4")
+    time.sleep(4)
+    q.chord("meta_l", "a")
+    time.sleep(4)
+    q.pointer(579, 562)
+    time.sleep(1)
+    q.click()
+    time.sleep(10)
+    q.shot("20-files.png")
+    time.sleep(2)
+    q.shot("21-files-later.png")
 
     proc.terminate()
     try:
