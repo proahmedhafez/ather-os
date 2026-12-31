@@ -605,6 +605,9 @@ export default class AtherWidgetsExtension extends Extension {
                 logError(e, 'ather-widgets: the greeter theme');
             }
             this._arabizeClock();
+            this._startupId = Main.layoutManager.connect('startup-complete', () => {
+                this._raiseThemeSheet('greeter-startup-complete');
+            });
             console.log('ather-widgets: greeter mode, the theme sheet and the clock digits');
             return;
         }
@@ -623,6 +626,14 @@ export default class AtherWidgetsExtension extends Extension {
             return GLib.SOURCE_REMOVE;
         });
         this._emit(`ATHER-QS: timeout ${this._qsTimeout}, mode ${Main.sessionMode.currentMode}`);
+        // startup-complete is after the shell has finished its own loading, and
+        // session-mode 'updated' is what the shell reacts to when the mode changes
+        this._startupId = Main.layoutManager.connect('startup-complete', () => {
+            this._raiseThemeSheet('startup-complete');
+        });
+        this._modeId = Main.sessionMode.connect('updated', () => {
+            this._raiseThemeSheet('session-mode');
+        });
         // a second dump every time the panel opens: a toggle's checked state settles
         // when the menu opens, and the frame that matters is taken with it open
         const qsMenu = Main.panel.statusArea.quickSettings?.menu;
@@ -937,6 +948,33 @@ export default class AtherWidgetsExtension extends Extension {
     // carry a colour, with the class the shell gave it, its checked state and the
     // background its theme node resolves to, so the checked tile's real selector is a
     // measured name and not another guess.
+    // Loading the sheet at enable is not the last word on it: the shell loads its own
+    // theme after the extensions, so a rule of ours that ties on specificity loses to
+    // the stock one, which is exactly what the checked tile does while the rest of the
+    // sheet (the 30px bar, the 14px radius) plainly applies. Unloading and loading the
+    // same file again puts it at the end of the theme's list, and the last sheet wins.
+    _raiseThemeSheet(tag) {
+        try {
+            const theme = St.ThemeContext.get_for_stage(global.stage).get_theme();
+            const sheet = Gio.File.new_for_path(THEME_SHEET);
+            if (!sheet.query_exists(null)) {
+                this._emit(`ATHER-QS ${tag}: no theme sheet at ${THEME_SHEET}`);
+                return;
+            }
+            try {
+                theme.unload_stylesheet(sheet);
+            } catch (e) {
+                // not loaded on this theme object yet; the load below is what matters
+            }
+            theme.load_stylesheet(sheet);
+            this._theme = theme;
+            this._themeSheet = sheet;
+            this._emit(`ATHER-QS ${tag}: theme sheet loaded last`);
+        } catch (e) {
+            this._emit(`ATHER-QS ${tag}: raising the theme sheet failed: ${e}`);
+        }
+    }
+
     // console.log reaches the serial log through the journal, and this dump is the
     // one thing the colour question rests on, so every line also goes straight to the
     // console device under a different tag: if only one of the two tags shows up, the
@@ -955,6 +993,7 @@ export default class AtherWidgetsExtension extends Extension {
 
     _dumpQuickSettings(tag) {
         this._emit(`ATHER-QS ${tag}: dump start`);
+        this._raiseThemeSheet(tag);
         const area = Main.panel.statusArea.quickSettings;
         if (!area) {
             this._emit(`ATHER-QS ${tag}: no quick settings area`);
@@ -1028,6 +1067,18 @@ export default class AtherWidgetsExtension extends Extension {
     }
 
     disable() {
+        for (const [id, connectee] of [[this._startupId, Main.layoutManager],
+                                       [this._modeId, Main.sessionMode]]) {
+            if (!id)
+                continue;
+            try {
+                connectee.disconnect(id);
+            } catch (e) {
+                logError(e, 'ather-widgets: a theme reload hook would not disconnect');
+            }
+        }
+        this._startupId = 0;
+        this._modeId = 0;
         if (this._qsOpenId) {
             try {
                 Main.panel.statusArea.quickSettings?.menu?.disconnect(this._qsOpenId);

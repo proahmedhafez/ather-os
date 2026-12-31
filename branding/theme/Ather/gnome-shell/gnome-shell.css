@@ -139,6 +139,9 @@ stage {
   /* the owner's word for a chosen control: charcoal, a shade lighter than the
      ordinary tile (40,40,41) so it reads as chosen without a colour in it */
   background-color: #45474a;
+  /* the shell's checked state also carries a background image (the accent as a
+     gradient), and a colour on its own loses to it: both are cleared here */
+  background-image: none;
   color: #ffffff;
   border-color: rgba(255, 255, 255, 0.22);
 }
