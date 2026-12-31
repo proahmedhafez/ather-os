@@ -417,5 +417,8 @@ stage {
 .quick-settings .quick-menu-toggle .quick-toggle:checked {
   background-color: #45474a;
   background-image: none;
+  /* the checked state in this shell also carries the accent as an inner shadow, so
+     the colour is not the only thing painted on the tile */
+  box-shadow: none;
   color: #ffffff;
 }
