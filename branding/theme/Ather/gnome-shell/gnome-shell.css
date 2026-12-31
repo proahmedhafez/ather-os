@@ -404,3 +404,18 @@ stage {
   background-image: url("file:///usr/share/backgrounds/ather/wallpaper.png");
   background-size: cover;
 }
+
+/* TEMPORARY, for one capture: a class nothing else in the shell styles, so its
+   colour is this sheet's own answer to whether the end of this file parsed and
+   applied. Removed as soon as the run has been read. */
+.ather-probe-check { background-color: #ff00ff; }
+
+/* The checked tile, again and at the end of the file: the same colour as the block
+   above, with the panel as a second class on the selector, so it wins on specificity
+   whatever order the shell loads sheets in. */
+.quick-settings .quick-toggle:checked,
+.quick-settings .quick-menu-toggle .quick-toggle:checked {
+  background-color: #45474a;
+  background-image: none;
+  color: #ffffff;
+}

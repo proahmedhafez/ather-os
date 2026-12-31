@@ -983,11 +983,28 @@ export default class AtherWidgetsExtension extends Extension {
         console.log(text);
         try {
             const stream = Gio.File.new_for_path('/dev/console')
-                .append_to(null, Gio.FileCreateFlags.NONE, null);
+                .append_to(Gio.FileCreateFlags.NONE, null);
             stream.write_all(`ATHER-QSX ${text}\n`, null);
             stream.close(null);
         } catch (e) {
             // no console device here; the console.log line already carries the text
+        }
+    }
+
+    // The log is not a reliable carrier here: run 52971530469's serial log holds 252
+    // GJS warnings from this very dump and not one of its console.log lines, so the
+    // answer also goes on the screen, where the capture pass photographs it.
+    _card(lines) {
+        try {
+            this._probeLabel?.destroy();
+            const label = new St.Label({text: lines.join('\n')});
+            label.set_style('font-family: monospace; font-size: 12px; color: #ffffff; ' +
+                            'background-color: rgba(0, 0, 0, 0.86); padding: 8px;');
+            Main.layoutManager.uiGroup.add_child(label);
+            label.set_position(16, 300);
+            this._probeLabel = label;
+        } catch (e) {
+            this._emit(`ATHER-QS: the on-screen card failed: ${e}`);
         }
     }
 
@@ -1064,6 +1081,24 @@ export default class AtherWidgetsExtension extends Extension {
                    `${lines.length} lines, mode ${Main.sessionMode.currentMode}`);
         for (const line of lines)
             this._emit(`ATHER-QS ${tag} ${line}`);
+        // the sheet's tail, measured: a class nothing else styles, so its colour is
+        // the sheet's own answer to "did the end of the file parse and apply"
+        let probe = 'n/a';
+        try {
+            const widget = new St.Widget({style_class: 'ather-probe-check',
+                                          width: 4, height: 4});
+            Main.layoutManager.uiGroup.add_child(widget);
+            probe = background(widget);
+            widget.destroy();
+        } catch (e) {
+            probe = `failed ${e}`;
+        }
+        this._card([
+            `ATHER-QS ${tag} mode=${Main.sessionMode.currentMode} ` +
+            `toggles=${toggles} checked=${checked}`,
+            `probe(ather-probe-check)=${probe}`,
+            ...lines.filter(l => l.startsWith('CHECKED') || /class="[^"]*quick-toggle/.test(l)),
+        ].slice(0, 26));
     }
 
     disable() {
@@ -1118,6 +1153,8 @@ export default class AtherWidgetsExtension extends Extension {
         this._gridAdjustment = null;
         this._gridDisplay = null;
         this._gridStateId = 0;
+        this._probeLabel?.destroy();
+        this._probeLabel = null;
         this._activities?.show();
         this._activities = null;
         if (this._timerId) {
