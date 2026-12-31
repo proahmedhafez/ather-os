@@ -618,12 +618,17 @@ QS_CSS
   ACCENT_DEFS='@define-color accent_bg_color #45474a;
 @define-color accent_color #45474a;
 @define-color accent_fg_color #ffffff;'
+  # No sheet is skipped. The guard that used to sit here skipped any sheet that already
+  # mentioned -st-accent-color, which is not the same question as "does it carry our
+  # definitions", and a skipped sheet takes every rule below it with it. Any copy of our
+  # defines is dropped first, so the file is the same on every build.
   for sheet in /usr/share/themes/Ather/gnome-shell/gnome-shell.css \
                /usr/share/themes/Ather/gtk-4.0/gtk.css \
                /usr/share/themes/Ather/gtk-3.0/gtk.css; do
     [ -f "$sheet" ] || continue
-    grep -q '\-st-accent-color' "$sheet" && continue
-    { printf '%s\n' "$ACCENT_DEFS"; cat "$sheet"; } > /tmp/sheet.tmp && mv /tmp/sheet.tmp "$sheet"
+    echo "ATHER: before the accent, $sheet holds: $(grep -c 'e8e8ee' "$sheet") e8e8ee, $(grep -c 'st-accent-color' "$sheet") st-accent-color, $(grep -c 'accent_bg_color' "$sheet") accent_bg_color"
+    grep -v '^@define-color accent_' "$sheet" > /tmp/sheet.tmp || true
+    { printf '%s\n' "$ACCENT_DEFS"; cat /tmp/sheet.tmp; } > "$sheet" && rm -f /tmp/sheet.tmp
     echo "ATHER: accent declared at the top of $sheet"
   done
   chmod -R a+rX /usr/share/themes/Ather
@@ -646,7 +651,10 @@ QS_CSS
         mkdir -p "$TW$(dirname "$p")"
         gresource extract "$GRES" "$p" > "$TW$p" 2>/dev/null || true
       done
-      for css in gnome-shell-dark.css gnome-shell-light.css gnome-shell-high-contrast.css; do
+      # dark only: the image ships dark, and pasting our dark rules into the light and
+      # high-contrast sheets would draw white text on a white surface if either were
+      # ever selected.
+      for css in gnome-shell-dark.css; do
         f="$TW/org/gnome/shell/theme/$css"
         [ -f "$f" ] || continue
         { printf '%s\n' "$ACCENT_DEFS"

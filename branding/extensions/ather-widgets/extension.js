@@ -539,6 +539,25 @@ export default class AtherWidgetsExtension extends Extension {
     enable() {
         console.log('ather-widgets: enable');
 
+        // The theme's own sheet first, then ours. user-theme is supposed to apply it and
+        // does not: capture run 52929096005 measured the stock (111,131,150) accent on
+        // the session's checked tiles, and build d53ae56's log shows the rebuild of
+        // gnome-shell-theme.gresource never ran because the image has no
+        // glib-compile-resources. Loading it here is the same result without a tool:
+        // the sheet's rules (the charcoal .quick-toggle:checked among them) reach the
+        // session, and ours still load on top of them.
+        try {
+            const themeSheet = Gio.File.new_for_path(THEME_SHEET);
+            if (themeSheet.query_exists(null)) {
+                this._theme = St.ThemeContext.get_for_stage(global.stage).get_theme();
+                this._themeSheet = themeSheet;
+                this._theme.load_stylesheet(themeSheet);
+                console.log(`ATHER: session theme loaded ${themeSheet.get_path()}`);
+            }
+        } catch (e) {
+            logError(e, 'ather-widgets: the session theme');
+        }
+
         // A system extension's stylesheet is not loaded by itself in this shell, and
         // without it the cards draw with no surface at all: build 61's frame has the
         // right text in the right place over bare wallpaper, while the stylesheet asks
@@ -574,7 +593,7 @@ export default class AtherWidgetsExtension extends Extension {
                 const themeSheet = Gio.File.new_for_path(THEME_SHEET);
                 if (themeSheet.query_exists(null)) {
                     this._theme = St.ThemeContext.get_for_stage(global.stage).get_theme();
-                    this._css = themeSheet;
+                    this._themeSheet = themeSheet;
                     this._theme.load_stylesheet(themeSheet);
                     console.log(`ATHER: greeter theme loaded ${themeSheet.get_path()}`);
                 } else {
@@ -882,6 +901,13 @@ export default class AtherWidgetsExtension extends Extension {
     }
 
     disable() {
+        try {
+            if (this._theme && this._themeSheet)
+                this._theme.unload_stylesheet(this._themeSheet);
+        } catch (e) {
+            logError(e, 'ather-widgets: the theme sheet would not unload');
+        }
+        this._themeSheet = null;
         try {
             if (this._theme && this._css)
                 this._theme.unload_stylesheet(this._css);
