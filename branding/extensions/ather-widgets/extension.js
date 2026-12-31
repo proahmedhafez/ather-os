@@ -616,11 +616,13 @@ export default class AtherWidgetsExtension extends Extension {
         // actor under the quick settings area with its class, whether it reports itself
         // checked, and the background colour its own theme node resolves to. That names
         // the actor that paints, and the rule gets written against that name.
-        this._qsTimeout = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 2500, () => {
+        this._dumpQuickSettings('enable');
+        this._qsTimeout = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 3000, () => {
             this._qsTimeout = 0;
-            this._dumpQuickSettings('enable');
+            this._dumpQuickSettings('delay');
             return GLib.SOURCE_REMOVE;
         });
+        this._emit(`ATHER-QS: timeout ${this._qsTimeout}, mode ${Main.sessionMode.currentMode}`);
         // a second dump every time the panel opens: a toggle's checked state settles
         // when the menu opens, and the frame that matters is taken with it open
         const qsMenu = Main.panel.statusArea.quickSettings?.menu;
@@ -628,9 +630,10 @@ export default class AtherWidgetsExtension extends Extension {
             this._qsOpenId = qsMenu.connect('open-state-changed', (menu, open) => {
                 if (!open)
                     return;
-                this._qsOpenTimeout = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 1200, () => {
+                this._dumpQuickSettings('open');
+                this._qsOpenTimeout = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 1500, () => {
                     this._qsOpenTimeout = 0;
-                    this._dumpQuickSettings('open');
+                    this._dumpQuickSettings('open-delay');
                     return GLib.SOURCE_REMOVE;
                 });
             });
@@ -934,16 +937,45 @@ export default class AtherWidgetsExtension extends Extension {
     // carry a colour, with the class the shell gave it, its checked state and the
     // background its theme node resolves to, so the checked tile's real selector is a
     // measured name and not another guess.
+    // console.log reaches the serial log through the journal, and this dump is the
+    // one thing the colour question rests on, so every line also goes straight to the
+    // console device under a different tag: if only one of the two tags shows up, the
+    // transport was the problem rather than the dump.
+    _emit(text) {
+        console.log(text);
+        try {
+            const stream = Gio.File.new_for_path('/dev/console')
+                .append_to(null, Gio.FileCreateFlags.NONE, null);
+            stream.write_all(`ATHER-QSX ${text}\n`, null);
+            stream.close(null);
+        } catch (e) {
+            // no console device here; the console.log line already carries the text
+        }
+    }
+
     _dumpQuickSettings(tag) {
+        this._emit(`ATHER-QS ${tag}: dump start`);
         const area = Main.panel.statusArea.quickSettings;
         if (!area) {
-            console.log(`ATHER-QS ${tag}: no quick settings area`);
+            this._emit(`ATHER-QS ${tag}: no quick settings area`);
             return;
         }
         const background = actor => {
             try {
                 const c = actor.get_theme_node().get_background_color();
                 return c ? `${c.red},${c.green},${c.blue},${c.alpha}` : 'none';
+            } catch (e) {
+                return 'unreadable';
+            }
+        };
+        // the accent the shell resolves -st-accent-color to: the checked tile paints
+        // with it today, so its value is part of the answer
+        const accent = actor => {
+            try {
+                const c = actor.get_theme_node().lookup_color('-st-accent-color', true);
+                if (!c)
+                    return 'none';
+                return `${c.red},${c.green},${c.blue},${c.alpha}`;
             } catch (e) {
                 return 'unreadable';
             }
@@ -958,13 +990,22 @@ export default class AtherWidgetsExtension extends Extension {
             const isToggle = 'checked' in actor || typeof actor.checked === 'boolean';
             if (isToggle) {
                 toggles++;
-                if (actor.checked)
+                if (actor.checked) {
                     checked++;
+                    lines.push(`CHECKED ${actor.constructor?.name ?? '?'} ` +
+                               `class="${cls}" bg=${background(actor)} ` +
+                               `accent=${accent(actor)}`);
+                }
             }
-            if (cls || isToggle || depth <= 2) {
+            // anything that carries a background is printed even when it has no class:
+            // the tile that paints the accent may be an unnamed actor inside the toggle,
+            // and a dump that only prints named ones would miss it
+            const paint = background(actor);
+            const paints = paint !== 'none' && !paint.endsWith(',0');
+            if (cls || isToggle || depth <= 2 || paints) {
                 lines.push(`${'  '.repeat(depth)}${actor.constructor?.name ?? '?'} ` +
                            `class="${cls}"${isToggle ? ` checked=${actor.checked}` : ''} ` +
-                           `bg=${background(actor)}`);
+                           `bg=${paint}`);
             }
             let children = [];
             try {
@@ -975,11 +1016,15 @@ export default class AtherWidgetsExtension extends Extension {
             for (const child of children)
                 walk(child, depth + 1);
         };
-        walk(area, 0);
-        console.log(`ATHER-QS ${tag}: ${toggles} toggles, ${checked} checked, ` +
-                    `${lines.length} actors with a class`);
+        try {
+            walk(area, 0);
+        } catch (e) {
+            this._emit(`ATHER-QS ${tag}: the walk failed: ${e}`);
+        }
+        this._emit(`ATHER-QS ${tag}: ${toggles} toggles, ${checked} checked, ` +
+                   `${lines.length} lines, mode ${Main.sessionMode.currentMode}`);
         for (const line of lines)
-            console.log(`ATHER-QS ${tag} ${line}`);
+            this._emit(`ATHER-QS ${tag} ${line}`);
     }
 
     disable() {
