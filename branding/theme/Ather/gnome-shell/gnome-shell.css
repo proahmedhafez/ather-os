@@ -134,6 +134,20 @@ stage {
 }
 
 .quick-toggle:hover { background-color: rgba(255, 255, 255, 0.10); }
+
+/* The checked tile, and it wins outright. The stock rule paints a checked quick
+   toggle with -st-accent-color, which this image sets to slate (#6f8396), and a rule
+   of ours that merely ties on specificity loses to it however late it is loaded. So
+   this one is important, and it sits above the block below rather than after it: if
+   the parser ever stops at that block, this rule has already been read. */
+.quick-toggle:checked,
+.quick-settings .quick-toggle:checked,
+.quick-settings .quick-menu-toggle .quick-toggle:checked {
+  background-color: #45474a !important;
+  background-image: none !important;
+  box-shadow: none !important;
+  color: #ffffff !important;
+}
 .quick-toggle:checked,
 .quick-menu-toggle .quick-toggle:checked {
   /* the owner's word for a chosen control: charcoal, a shade lighter than the
@@ -415,10 +429,10 @@ stage {
    whatever order the shell loads sheets in. */
 .quick-settings .quick-toggle:checked,
 .quick-settings .quick-menu-toggle .quick-toggle:checked {
-  background-color: #45474a;
-  background-image: none;
+  background-color: #45474a !important;
+  background-image: none !important;
   /* the checked state in this shell also carries the accent as an inner shadow, so
      the colour is not the only thing painted on the tile */
-  box-shadow: none;
-  color: #ffffff;
+  box-shadow: none !important;
+  color: #ffffff !important;
 }
