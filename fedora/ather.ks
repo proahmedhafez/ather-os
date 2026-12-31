@@ -632,6 +632,22 @@ QS_CSS
     echo "ATHER: accent declared at the top of $sheet"
   done
   chmod -R a+rX /usr/share/themes/Ather
+  # The theme also arrives as a package, and that package is a file in the tree that is
+  # only rebuilt by hand - so the installed sheet can be older than the tree it was
+  # built from, and every edit to branding/theme since the last package build was going
+  # nowhere. The tree's copy is put over it, always, and the log says what landed: the
+  # size and hash of the installed sheet are the only way to see which one is in there.
+  if [ -d /work/branding/theme/Ather ]; then
+    TSHEET=/work/branding/theme/Ather/gnome-shell/gnome-shell.css
+    ISHEET=/usr/share/themes/Ather/gnome-shell/gnome-shell.css
+    echo "ATHER: theme sheet in the tree:      $(stat -c %s "$TSHEET") bytes sha $(sha256sum "$TSHEET" | cut -c1-16) quick-toggle:checked=$(grep -c 'quick-toggle:checked' "$TSHEET")"
+    echo "ATHER: theme sheet installed before: $(stat -c %s "$ISHEET" 2>/dev/null) bytes sha $(sha256sum "$ISHEET" 2>/dev/null | cut -c1-16) quick-toggle:checked=$(grep -c 'quick-toggle:checked' "$ISHEET" 2>/dev/null)"
+    cp -a /work/branding/theme/Ather/. /usr/share/themes/Ather/
+    echo "ATHER: theme refreshed from the tree: $(stat -c %s "$ISHEET") bytes sha $(sha256sum "$ISHEET" | cut -c1-16) quick-toggle:checked=$(grep -c 'quick-toggle:checked' "$ISHEET")"
+  else
+    echo "ATHER: no theme in the tree, the installed one stays" >&2
+  fi
+
   # ---- the shell's own stylesheet -----------------------------------------
   # The shell reads /usr/share/gnome-shell/gnome-shell-theme.gresource in every mode:
   # the desktop, the lock screen and the greeter. user-theme was meant to put our sheet
