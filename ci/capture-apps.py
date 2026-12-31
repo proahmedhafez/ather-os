@@ -316,40 +316,14 @@ def main():
     time.sleep(3)
     q.shot("00-desktop.png")
 
-    # The run dialog never appeared: frames 19-dialog-before-* of run 52997677411 are
-    # the desktop, 1647 colours, and Alt+F2 changed nothing. So the apps are opened the
-    # way a person opens them: the app grid, and the icon's place in it, measured on
-    # frame 04-app-grid.png of run 52985908491 (الإعدادات at 322,290 and الملفات at
-    # 579,562). The settings pages are reached by clicking down the sidebar, because
-    # the app opens on its own first section and --section needs a shell to type into.
+    # The run dialog never appeared (frames 19-dialog-before-* of run 52997677411 are the
+    # desktop), and neither alt+F4 nor the close button removed a window (20-files.png of
+    # runs 52998929048, 52999554046 and 53000220395 all carry the settings window behind
+    # the file manager). So the file manager is opened FIRST, while the screen is empty,
+    # and the settings app after it: no window ever sits behind another one.
     q.chord("meta_l", "a")
     time.sleep(4)
     q.shot("01-grid.png")
-    q.pointer(322, 290)
-    time.sleep(1)
-    q.click()
-    time.sleep(9)
-    q.shot("10-settings.png")
-
-    # the sidebar rows sit at 222, 266, 310, 354, 398, 463, 509, 555, 601 on frame
-    # 10-settings.png of run 52998929048; المظهر is the one at 463, measured there
-    for y in (455, 463, 471):
-        q.pointer(1100, y)
-        time.sleep(0.8)
-        q.click()
-        time.sleep(3)
-        q.shot(f"11-page-{y:03d}.png")
-
-    # alt+F4 left the settings window open behind the file manager (frames 20-files.png
-    # of runs 52998929048 and 52999554046 both show it), so the window is closed by its
-    # own close button, at 919,122 on frame 10-settings.png
-    q.pointer(919, 122)
-    time.sleep(1)
-    q.click()
-    time.sleep(4)
-    q.shot("12-settings-closed.png")
-    q.chord("meta_l", "a")
-    time.sleep(4)
     q.pointer(579, 562)
     time.sleep(1)
     q.click()
@@ -357,6 +331,23 @@ def main():
     q.shot("20-files.png")
     time.sleep(2)
     q.shot("21-files-later.png")
+
+    q.chord("meta_l", "a")
+    time.sleep(4)
+    q.pointer(322, 290)
+    time.sleep(1)
+    q.click()
+    time.sleep(9)
+    q.shot("10-settings.png")
+
+    # the sidebar rows sit at 222, 266, 310, 354, 398, 463, 509, 555, 601 on frame
+    # 10-settings.png of run 52998929048; المظهر is the one at 463
+    for y in (455, 463, 471):
+        q.pointer(1100, y)
+        time.sleep(0.8)
+        q.click()
+        time.sleep(3)
+        q.shot(f"11-page-{y:03d}.png")
 
     proc.terminate()
     try:
