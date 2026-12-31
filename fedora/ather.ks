@@ -1,4 +1,4 @@
-# Ather OS 0.5.0 — Fedora live kickstart (step one: a minimal GNOME that boots)
+# Ather OS 0.5.1 — Fedora live kickstart (step one: a minimal GNOME that boots)
 #
 # Everything here is the base only. The branding, the Arabic setup, the store and
 # the installer come in later steps; this file exists to answer one question:
@@ -252,6 +252,48 @@ NMCON
 chmod 600 /etc/NetworkManager/system-connections/ather-wired.nmconnection
 echo "ATHER: network profile: $(grep '^id=' /etc/NetworkManager/system-connections/ather-wired.nmconnection)"
 
+# The shipped profile was not the connection in use: capture run 52883461758 still read
+# "Wired" on the network toggle after the profile's UUID was fixed, because
+# NetworkManager had already invented its own connection for the device and the shell
+# draws the name of the ACTIVE one. So the active connection is renamed instead of
+# relying on a second profile being picked, which works whatever the interface is
+# called. One shot at boot, after NetworkManager is up.
+cat > /usr/libexec/ather-network-name <<'ANAMESH'
+#!/bin/sh
+# name the wired connection that is actually active, whatever NetworkManager called it
+i=0
+while [ "$i" -lt 20 ]; do
+  name=$(nmcli -t -f NAME,TYPE connection show --active 2>/dev/null |
+         grep ':802-3-ethernet$' | cut -d: -f1 | head -1)
+  if [ -n "$name" ]; then
+    if [ "$name" != "سلكي" ]; then
+      nmcli connection modify "$name" connection.id "سلكي"
+    fi
+    echo "ATHER: wired connection: $name -> $(nmcli -t -f NAME connection show --active 2>/dev/null | head -1)"
+    exit 0
+  fi
+  i=$((i + 1))
+  sleep 2
+done
+echo "ATHER: no active wired connection to name"
+ANAMESH
+chmod 755 /usr/libexec/ather-network-name
+cat > /etc/systemd/system/ather-network-name.service <<'ANAME'
+[Unit]
+Description=Ather: name the wired connection in Arabic
+After=NetworkManager.service
+Wants=NetworkManager.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/ather-network-name
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target
+ANAME
+systemctl enable ather-network-name.service >/dev/null 2>&1 || true
+
 # ---- the installer -------------------------------------------------------
 # Ahmed asked for the install screen, and there is none in a live build until
 # anaconda is in it. anaconda-live carries liveinst; anaconda-install-img-deps
@@ -269,7 +311,7 @@ if [ -d /usr/share/anaconda ]; then
 [Product]
 product_name = أثر
 short_product_name = Ather
-product_version = 0.5.0
+product_version = 0.5.1
 base_product = fedora
 distributor = Ather OS
 APROD
@@ -299,7 +341,7 @@ APROD
   cat > /.buildstamp <<'BSTAMP'
 [Main]
 Product=أثر
-Version=0.5.0
+Version=0.5.1
 BugURL=https://github.com/proahmedhafez/ather-os/issues
 IsFinal=True
 BSTAMP
@@ -956,13 +998,13 @@ echo "ATHER: hostname: $(cat /etc/hostname)"
 if [ -f /usr/lib/os-release ]; then
   cat > /usr/lib/os-release <<'OSREL'
 NAME="أثر"
-VERSION="0.5.0"
+VERSION="0.5.1"
 ID=fedora
 ID_LIKE="fedora"
 VERSION_ID=45
 VERSION_CODENAME=""
 PLATFORM_ID="platform:f45"
-PRETTY_NAME="أثر 0.5.0"
+PRETTY_NAME="أثر 0.5.1"
 ANSI_COLOR="0;38;2;20;20;26"
 LOGO=ather-logo
 CPE_NAME="cpe:/o:ather:ather_os:0.5"
@@ -975,7 +1017,7 @@ VARIANT_ID=ather
 OSREL
   cp -f /usr/lib/os-release /etc/os-release
   cat > /etc/issue <<'ISSUE'
-أثر 0.5.0 \n \l
+أثر 0.5.1 \n \l
 ISSUE
   echo "ATHER: os-release: $(grep PRETTY_NAME /etc/os-release)"
 fi
@@ -1775,8 +1817,8 @@ for h in /home/*; do
 Type=Application
 Name=عن هذا النظام
 Name[ar]=عن هذا النظام
-Comment=أثر 0.5.0
-Comment[ar]=أثر 0.5.0
+Comment=أثر 0.5.1
+Comment[ar]=أثر 0.5.1
 Exec=gnome-control-center info-overview
 Icon=ather-logo
 Terminal=false

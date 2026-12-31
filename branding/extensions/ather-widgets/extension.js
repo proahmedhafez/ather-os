@@ -534,17 +534,6 @@ class Chrome {
 export default class AtherWidgetsExtension extends Extension {
     enable() {
         console.log('ather-widgets: enable');
-        // The login screen is the same shell in a different session mode. The only
-        // thing of ours that belongs there is the clock's digits: run 83's greeter
-        // frame carries "13:32" in Latin digits on the first screen of an Arabic
-        // system, while the desktop clock reads Arabic-Indic. The cards, the dock
-        // and the hairline are the desktop's and stay out of the greeter.
-        if (Main.sessionMode.isGreeter) {
-            this._greeter = true;
-            this._arabizeClock();
-            console.log('ather-widgets: greeter mode, the clock digits only');
-            return;
-        }
 
         // A system extension's stylesheet is not loaded by itself in this shell, and
         // without it the cards draw with no surface at all: build 61's frame has the
@@ -564,6 +553,20 @@ export default class AtherWidgetsExtension extends Extension {
             this._theme = null;
             this._css = null;
             logError(e, 'ather-widgets: the stylesheet');
+        }
+
+        // The login screen is the same shell in a different session mode, and the
+        // stylesheet has to be loaded there too. It used to return before this point,
+        // so the greeter wore the stock sheet: the flat #222226 that gnome-shell-dark.css
+        // gives #lockDialogGroup, a stock user tile, and our #lockDialogGroup wallpaper
+        // rule never applied (capture runs 52878188881 and 52888271797 measured exactly
+        // that). What stays out of the greeter is the desktop's furniture - the cards,
+        // the dock, the hairline, the bar - not the sheet they are drawn with.
+        if (Main.sessionMode.isGreeter) {
+            this._greeter = true;
+            this._arabizeClock();
+            console.log('ather-widgets: greeter mode, the stylesheet and the clock digits');
+            return;
         }
         // the bar: the Activities button is the only thing in it that is not the
         // clock or the system status, and the approved desktop has neither; the
