@@ -246,6 +246,21 @@ def main():
     q.key("esc")
     time.sleep(3)
 
+    # the login screen is hidden by the automatic login, so the pass asks the session
+    # to log out and photographs what comes up. The power button sits at the LEFT end
+    # of the quick settings panel in an RTL session, which is where frame 02 shows it.
+    q.pointer(50, 15)
+    time.sleep(1)
+    q.click()
+    time.sleep(3)
+    q.pointer(30, 62)
+    time.sleep(1)
+    q.click()
+    time.sleep(3)
+    q.shot("06-power-menu.png")
+    q.key("esc")
+    time.sleep(2)
+
     # the lock screen
     q.chord("meta_l", "l")
     time.sleep(6)
