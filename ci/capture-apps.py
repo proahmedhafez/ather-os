@@ -335,7 +335,7 @@ def main():
     q.shot("20-files-open.png")
 
     # 1) alt+F4, keyboard only, on a window nothing has clicked
-    q.chord("alt_l", "f4")
+    q.chord("alt", "f4")
     time.sleep(4)
     q.shot("21-alt-f4.png")
 
@@ -393,7 +393,7 @@ def main():
     q.click()
     time.sleep(10)
     q.shot("28-files-again.png")
-    q.chord("ctrl_l", "shift_l", "n")
+    q.chord("ctrl", "shift", "n")
     time.sleep(3)
     q.shot("29-newfolder-shortcut.png")
     qtype(q, "Ather")

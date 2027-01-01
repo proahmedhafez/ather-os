@@ -66,6 +66,12 @@ class Qmp:
             if not line:
                 return None
             msg = json.loads(line)
+            if "error" in msg:
+                # QMP rejects a bad key name with an error and sends nothing. Swallowing
+                # that turned every ctrl_l/alt_l/shift_l chord into a frame that looked
+                # like "the shortcut does nothing" - which is how five runs were read as
+                # evidence about the image instead of about this file.
+                print(f"  QMP ERROR for {obj.get('execute')}: {msg['error']}", flush=True)
             if "return" in msg or "error" in msg:
                 return msg
 
@@ -323,63 +329,63 @@ def main():
     # arrive, or the window never takes keyboard focus. Ctrl+L tells them apart - it is
     # two keys and it opens a visible location bar if the window has the keyboard.
 
-    # Run 53140743427 answered the first question and burned the second: Super alone
-    # changed 914422 pixels, so the keyboard does reach the guest - but the quick
-    # settings menu was open at that moment (the extension's own diagnostic opens it),
-    # and Super with a menu open closes the menu instead of showing the overview. So
-    # Super is pressed twice here, and every class of shortcut gets its own frame:
-    # a shell chord from the desktop, an application chord inside a window, a window
-    # manager chord on a focused window, and alt+F4 last.
-    q.shot("30-before-super.png")
-    q.key("meta_l")
-    time.sleep(3)
-    q.shot("31-super-once.png")
+    # On this image the extension no longer opens the quick settings menu, so the
+    # desktop is clean and Super is measured on nothing but Super.
+    #
+    # The two questions, in order. First: does the keyboard reach the shell at all -
+    # Super alone, on an empty desktop, no menu anywhere. Second: do the modifiers reach
+    # it, or only the letters - because a chord whose modifier is dropped arrives as a
+    # bare letter, and a bare "a" in the file manager starts type-ahead while Ctrl+A
+    # selects every item. Those two frames cannot be confused with each other.
+    q.shot("30-desktop.png")
     q.key("meta_l")
     time.sleep(4)
-    q.shot("32-super-twice.png")
+    q.shot("31-super.png")
     q.key("esc")
     time.sleep(3)
-    q.shot("33-after-esc.png")
+    q.shot("32-after-esc.png")
 
-    # the shell's own chord from an empty desktop: Super+A opens the app grid
     q.chord("meta_l", "a")
     time.sleep(4)
-    q.shot("34-super-a.png")
-
-    # the file manager, opened from that grid
+    q.shot("33-super-a.png")
     q.pointer(579, 562)
     time.sleep(1)
     q.click()
     time.sleep(10)
     q.shot("40-files.png")
 
-    # an application chord: Ctrl+A selects every item in the view
-    q.chord("ctrl_l", "a")
+    # the chord, then the bare letter, on the same view
+    q.chord("ctrl", "a")
     time.sleep(3)
     q.shot("41-ctrl-a.png")
     q.key("esc")
     time.sleep(2)
     q.shot("42-after-esc.png")
-
-    # a window manager chord: Super+Up maximises the focused window
-    q.chord("meta_l", "up")
+    q.key("a")
     time.sleep(3)
-    q.shot("43-super-up.png")
+    q.shot("43-a-alone.png")
+    q.key("esc")
+    time.sleep(2)
 
-    # alt+F4 on a window that has just been clicked and is certainly focused
+    # a window manager chord, on a window that has just been clicked, so focus cannot
+    # be the reason it does nothing
     q.pointer(640, 400)
     time.sleep(1)
     q.click()
     time.sleep(2)
     q.shot("44-clicked.png")
-    q.chord("alt_l", "f4")
+    q.chord("meta_l", "up")
+    time.sleep(3)
+    q.shot("45-super-up.png")
+    q.chord("meta_l", "down")
+    time.sleep(3)
+    q.shot("46-super-down.png")
+    q.chord("alt", "f4")
     time.sleep(4)
-    q.shot("45-alt-f4.png")
-
-    # and the window manager's other chord, in case alt is the modifier that fails
+    q.shot("47-alt-f4.png")
     q.chord("meta_l", "h")
     time.sleep(3)
-    q.shot("46-super-h.png")
+    q.shot("48-super-h.png")
 
     proc.terminate()
     try:
