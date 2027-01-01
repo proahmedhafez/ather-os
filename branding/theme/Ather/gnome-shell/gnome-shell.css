@@ -168,21 +168,14 @@ stage {
 .quick-toggle:checked .quick-toggle-title,
 .quick-toggle:checked .quick-toggle-subtitle { color: #ffffff; }
 
-/* The tile's icon. Measured on the 0.5.3 frame at 3x: the label beside it is
-   (242,242,242) while the icon's darkest pixel is (53,58,60) on a (69,71,74) tile - the
-   icon is darker than the surface it sits on, 0.92:1, where the interface needs 3:1. The
-   label takes the toggle's colour and the icon does not, so the icon is given one by
-   name, at full weight, together with the size this sheet has always asked for. */
-.quick-settings .quick-toggle .quick-toggle-icon,
-.quick-settings .quick-toggle StIcon {
-  color: #e9e9ee !important;
-  icon-size: 16px !important;
-}
-
-.quick-settings .quick-toggle:checked .quick-toggle-icon,
-.quick-settings .quick-toggle:checked StIcon {
-  color: #ffffff !important;
-}
+/* PROBE, one build only, never published. Four selectors carry four colours that cannot
+   be confused with each other or with the tile, so the frame itself says which selector
+   reaches the icon. Three attempts to name it by reasoning moved nothing, so this asks
+   the running shell instead of guessing again. */
+.quick-toggle StIcon                             { color: #ff00ff !important; -st-icon-style: symbolic !important; }
+.quick-toggle .quick-toggle-icon                 { color: #00ffff !important; }
+.quick-settings .quick-toggle StIcon             { color: #ff8800 !important; }
+.quick-settings .quick-toggle .quick-toggle-icon { color: #8800ff !important; }
 
 .quick-settings .icon-button,
 .quick-settings .button {
@@ -191,19 +184,14 @@ stage {
   color: #e9e9ee;
 }
 
-/* The ordinary quick toggle carries both classes, so the rule above - two classes, 0.06
-   white - outranks the plain .quick-toggle rule and is what the tile actually paints.
-   Measured (33,33,34) on runs 52985908491 and 52979370883 while the .quick-toggle
-   declaration was raised from 0.06 to 0.10 and nothing moved. 0.09 white over this
-   panel's (19,19,19) is (40,40,41), the value the owner's brief names. */
-.quick-settings .quick-toggle {
-  /* the colour alone moved nothing on runs 52985908491, 52979370883 and 53119265383, and
-     the one rule that did win the checked tile carried background-image: none - so the
-     shell is painting a gradient over the colour. Both spellings are cleared here. */
-  background: none;
-  background-image: none;
-  background-color: rgba(255, 255, 255, 0.09);
-}
+/* PROBE, one build only, never published. Four selectors, four colours: whichever one
+   the ordinary tile shows is the selector that actually reaches it, and the next build
+   writes the real value on that name. Red means only the plain class matches; green or
+   yellow means the button element matters; blue means the panel prefix does. */
+.quick-toggle                          { background-color: #ff0000 !important; }
+StButton.quick-toggle                  { background-color: #00ff00 !important; }
+.quick-settings .quick-toggle          { background-color: #0000ff !important; }
+.quick-settings StButton.quick-toggle  { background-color: #ffff00 !important; }
 
 .slider {
   color: #e8e8ee;
