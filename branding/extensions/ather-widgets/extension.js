@@ -1068,28 +1068,38 @@ export default class AtherWidgetsExtension extends Extension {
                 if (!node || depth > 6)
                     return;
                 if (node.constructor?.name === 'St_Icon') {
-                    try {
-                        if (node.gicon) {
-                            const names = typeof node.gicon.get_names === 'function'
-                                ? node.gicon.get_names() : [];
-                            if (names.length && !this._wiredIconName)
-                                this._wiredIconName = names[0];
-                            node.gicon = null;
-                            cleared++;
+                    // Only the device icon, named by the tree: quick-toggle-icon. The menu
+                    // button's arrow lives in the same tile and is an St_Icon too - run
+                    // 53154869712 shows what happens when it is treated the same way: the
+                    // back chevron in the network column came out as an empty square.
+                    const cls = node.get_style_class_name?.() ?? '';
+                    const parentCls = node.get_parent?.()?.get_style_class_name?.() ?? '';
+                    const isDeviceIcon = cls.includes('quick-toggle-icon') &&
+                        !parentCls.includes('icon-button') &&
+                        !parentCls.includes('menu-button');
+                    if (isDeviceIcon) {
+                        try {
+                            if (node.gicon) {
+                                const names = typeof node.gicon.get_names === 'function'
+                                    ? node.gicon.get_names() : [];
+                                if (names.length && !this._wiredIconName)
+                                    this._wiredIconName = names[0];
+                                node.gicon = null;
+                                cleared++;
+                            }
+                            // An icon with neither a GIcon nor a name draws nothing, which
+                            // is what run 53154869712 photographed: the tile came back with
+                            // its text and no icon. Clearing the GIcon takes the name with
+                            // it through the toggle's binding, so it is put back by hand.
+                            if (!node.icon_name && this._wiredIconName) {
+                                node.icon_name = this._wiredIconName;
+                                cleared++;
+                            }
+                            if (cleared)
+                                console.log(`ATHER: wired icon gicon=${node.gicon ? 'set' : 'null'} name=${node.icon_name ?? ''}`);
+                        } catch (e) {
+                            console.log(`ATHER: wired icon would not be fixed: ${e}`);
                         }
-                        // An icon with neither a GIcon nor a name draws nothing - which is
-                        // exactly what run 53154869712 photographed: the wired tile came
-                        // back with its text and no icon at all. Clearing the GIcon takes
-                        // the name with it through the toggle's own binding, so the name
-                        // is put back by hand, every time this runs.
-                        if (!node.icon_name && this._wiredIconName) {
-                            node.icon_name = this._wiredIconName;
-                            cleared++;
-                        }
-                        if (cleared)
-                            console.log(`ATHER: wired icon gicon=${node.gicon ? 'set' : 'null'} name=${node.icon_name ?? ''}`);
-                    } catch (e) {
-                        console.log(`ATHER: wired icon would not be fixed: ${e}`);
                     }
                 }
                 for (const kid of node.get_children?.() ?? [])
