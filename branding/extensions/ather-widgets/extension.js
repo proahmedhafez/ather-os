@@ -1105,7 +1105,11 @@ export default class AtherWidgetsExtension extends Extension {
             const walk = (node, depth) => {
                 if (!node || depth > 6 || icon)
                     return;
-                if (node.constructor?.name === 'St_Icon') {
+                // our own icon is in this box too, and it carries the same class: without
+                // this test the second pass finds it, calls it the original and hides it -
+                // which is exactly what build 53196188567 logged at 45 and 60 seconds:
+                // 'ours 0x0 visible=false mapped=false'
+                if (node.constructor?.name === 'St_Icon' && node !== this._wiredIcon) {
                     const cls = node.get_style_class_name?.() ?? '';
                     const parentCls = node.get_parent?.()?.get_style_class_name?.() ?? '';
                     if (cls.includes('quick-toggle-icon') &&
@@ -1136,7 +1140,8 @@ export default class AtherWidgetsExtension extends Extension {
                 holder.insert_child_at_index(this._wiredIcon, index < 0 ? 0 : index);
             }
             this._wiredIcon.show();
-            icon.hide();
+            if (icon !== this._wiredIcon)
+                icon.hide();
             return true;
         } catch (e) {
             logError(e, 'ather-widgets: the wired icon');
