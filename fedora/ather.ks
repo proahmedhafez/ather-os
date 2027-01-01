@@ -273,8 +273,18 @@ cat > /etc/NetworkManager/dispatcher.d/50-ather-name <<'ANAMESH'
 # the journal forwards to the console from info up, so an ordinary echo can never reach
 # the serial log the lab reads. Root can write the console device directly, and this
 # line is what proves the script ran at all.
-exec >/dev/console 2>&1
+# Three witnesses, because any one of them can be silent for a reason that has nothing
+# to do with whether this script ran: the serial port, the journal, and a file on disk.
+# /dev/console is the *active* console, which may be tty0 (the virtual screen) and not
+# ttyS0 (the port the lab reads), so the port is asked for by name first.
+date >/var/log/ather-dispatcher.ran 2>/dev/null || true
+if [ -w /dev/ttyS0 ]; then
+  exec >/dev/ttyS0 2>&1
+else
+  exec >/dev/console 2>&1
+fi
 echo "ATHER: network-name start $2 $1"
+logger -t ather "network-name start $2 $1" 2>/dev/null || true
 [ "$2" = "up" ] || exit 0
 name=$(nmcli -t -f NAME,TYPE connection show --active 2>/dev/null |
        grep ':802-3-ethernet$' | cut -d: -f1 | head -1)
@@ -285,6 +295,13 @@ fi
 exit 0
 ANAMESH
 chmod 755 /etc/NetworkManager/dispatcher.d/50-ather-name
+# the dispatcher itself: without this binary NetworkManager never runs a script in that
+# directory, whatever the script's mode or label, and the serial console stays silent
+for d in /usr/libexec/nm-dispatcher /usr/lib/NetworkManager/nm-dispatcher; do
+  if [ -x "$d" ]; then echo "ATHER: dispatcher binary $d"; fi
+done
+[ -x /usr/libexec/nm-dispatcher ] || [ -x /usr/lib/NetworkManager/nm-dispatcher ] ||
+  echo "ATHER: NO dispatcher binary in this image, no script in dispatcher.d can run" >&2
 
 # ---- the installer -------------------------------------------------------
 # Ahmed asked for the install screen, and there is none in a live build until

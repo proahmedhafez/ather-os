@@ -181,6 +181,11 @@ stage {
    declaration was raised from 0.06 to 0.10 and nothing moved. 0.09 white over this
    panel's (19,19,19) is (40,40,41), the value the owner's brief names. */
 .quick-settings .quick-toggle {
+  /* the colour alone moved nothing on runs 52985908491, 52979370883 and 53119265383, and
+     the one rule that did win the checked tile carried background-image: none - so the
+     shell is painting a gradient over the colour. Both spellings are cleared here. */
+  background: none;
+  background-image: none;
   background-color: rgba(255, 255, 255, 0.09);
 }
 

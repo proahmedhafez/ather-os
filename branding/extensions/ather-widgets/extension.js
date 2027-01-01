@@ -608,6 +608,17 @@ export default class AtherWidgetsExtension extends Extension {
             console.log('ather-widgets: greeter mode, the theme sheet and the clock digits');
             return;
         }
+        // One line, no screen: did the NetworkManager dispatcher leave its marker?
+        // The session's log reaches the lab's serial console; /var/log does not, and the
+        // dispatcher's own console line can be silent for reasons that have nothing to do
+        // with whether it ran.
+        try {
+            const marker = Gio.File.new_for_path('/var/log/ather-dispatcher.ran');
+            console.log(`ATHER: dispatcher marker ${marker.query_exists(null) ? 'present' : 'absent'}`);
+        } catch (e) {
+            console.log(`ATHER: dispatcher marker unreadable: ${e}`);
+        }
+
         // the bar: the Activities button is the only thing in it that is not the
         // clock or the system status, and the approved desktop has neither; the
         // clock itself moves to the side the owner asked for
