@@ -1134,6 +1134,16 @@ export default class AtherWidgetsExtension extends Extension {
                     x_expand: false,
                     y_align: Clutter.ActorAlign.CENTER,
                 });
+                // st-texture-cache.c decides between ST_ICON_LOOKUP_FORCE_REGULAR and
+                // FORCE_SYMBOLIC from st_theme_node_get_icon_style(), and a forced-regular
+                // lookup paints network-wired-symbolic.svg with its own colours - which is
+                // the dark glyph. The sheet's declaration changed nothing, so the style is
+                // set on the widget itself, where the node that is read belongs.
+                try {
+                    this._wiredIcon.set_style('-st-icon-style: symbolic;');
+                } catch (e) {
+                    console.log(`ATHER: wired icon style refused: ${e}`);
+                }
             }
             if (this._wiredIcon.get_parent() !== holder) {
                 const index = holder.get_children().indexOf(icon);
@@ -1154,10 +1164,20 @@ export default class AtherWidgetsExtension extends Extension {
     _logWiredIconGeometry(tag) {
         try {
             const mine = this._wiredIcon;
-            const line = mine
+            let line = mine
                 ? `ATHER: wired icon ${tag} ours ${mine.get_width()}x${mine.get_height()} ` +
-                  `visible=${mine.visible} mapped=${mine.mapped} parent=${mine.get_parent()?.constructor?.name ?? 'none'}`
+                  `visible=${mine.visible} mapped=${mine.mapped} ` +
+                  `parent=${mine.get_parent()?.constructor?.name ?? 'none'}`
                 : `ATHER: wired icon ${tag} ours absent`;
+            // and every other icon in the same box: an original that the shell re-shows
+            // would sit on top of ours and the frame would show its glyph, not ours
+            const holder = mine?.get_parent();
+            if (holder) {
+                const others = (holder.get_children?.() ?? [])
+                    .filter(k => k.constructor?.name === 'St_Icon' && k !== mine)
+                    .map(k => `${k.get_width()}x${k.get_height()} visible=${k.visible} mapped=${k.mapped}`);
+                line += ` others=[${others.join(' | ')}]`;
+            }
             console.log(line);
         } catch (e) {
             console.log(`ATHER: wired icon geometry failed: ${e}`);
