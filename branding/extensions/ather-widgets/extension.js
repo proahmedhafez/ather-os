@@ -663,12 +663,10 @@ export default class AtherWidgetsExtension extends Extension {
                 collect(tile, 0);
                 console.log(`ATHER: icon probe tile cls=[${tile.get_style_class_name()}] icons=${icons.length}`);
                 try {
-                    const seat = global.backend.get_default_seat();
-                    console.log(`ATHER: seat caps=${seat.get_capabilities()} ` +
-                                `keyboard=${seat.get_keyboard() ? 'yes' : 'no'} ` +
-                                `pointer=${seat.get_pointer() ? 'yes' : 'no'}`);
+                    const w = global.display.focus_window;
+                    console.log(`ATHER: focus window ${w ? `${w.get_wm_class() ?? '?'} "${w.get_title() ?? ''}"` : 'none'}`);
                 } catch (e) {
-                    console.log(`ATHER: seat unreadable: ${e}`);
+                    console.log(`ATHER: focus window unreadable: ${e}`);
                 }
                 for (const icon of icons) {
                     let line = `ATHER: icon probe cls=[${icon.get_style_class_name?.() ?? ''}]`;
@@ -735,8 +733,8 @@ export default class AtherWidgetsExtension extends Extension {
             // across the window in which the lab takes its frames
             for (const delay of [0, 8, 16, 26, 40, 60]) {
                 GLib.timeout_add(GLib.PRIORITY_DEFAULT, delay * 1000, () => {
-                    const cleared = this._clearWiredGicon();
-                    console.log(`ATHER: wired gicon cleared=${cleared}`);
+                    const swapped = this._swapWiredIcon();
+                    console.log(`ATHER: wired icon swapped=${swapped}`);
                     return GLib.SOURCE_REMOVE;
                 });
             }
@@ -1045,7 +1043,16 @@ export default class AtherWidgetsExtension extends Extension {
     // the theme's colour does reach. Wired tile only - the wireless and bluetooth tiles
     // use their GIcon to show connection state, and taking it away there would break more
     // than a colour.
-    _clearWiredGicon() {
+    // The wired tile's device icon is drawn from a GIcon, and a GIcon is painted with its
+    // own colours: the node resolves (255,255,255) and the glyph paints (46,52,54) on a
+    // (69,71,74) tile. Clearing the GIcon does not hold - build 53158508322 logs
+    // 'gicon=set name=network-wired-symbolic' on every pass, because the toggle binds the
+    // GIcon back from NetworkManager's item the moment it is cleared, and
+    // -st-icon-style is not a property St honours in this shell (two builds, no change).
+    // So the tile gets an icon of ours that is drawn from the symbolic name alone, and the
+    // original is hidden. Wired tile only: the wireless and bluetooth tiles use their
+    // GIcon to show connection state.
+    _swapWiredIcon() {
         try {
             const box = Main.panel.statusArea.quickSettings?.menu?.box;
             const find = (node, depth) => {
@@ -1063,52 +1070,44 @@ export default class AtherWidgetsExtension extends Extension {
             const tile = box ? find(box, 0) : null;
             if (!tile)
                 return false;
-            let cleared = 0;
+            let icon = null;
             const walk = (node, depth) => {
-                if (!node || depth > 6)
+                if (!node || depth > 6 || icon)
                     return;
                 if (node.constructor?.name === 'St_Icon') {
-                    // Only the device icon, named by the tree: quick-toggle-icon. The menu
-                    // button's arrow lives in the same tile and is an St_Icon too - run
-                    // 53154869712 shows what happens when it is treated the same way: the
-                    // back chevron in the network column came out as an empty square.
                     const cls = node.get_style_class_name?.() ?? '';
                     const parentCls = node.get_parent?.()?.get_style_class_name?.() ?? '';
-                    const isDeviceIcon = cls.includes('quick-toggle-icon') &&
+                    if (cls.includes('quick-toggle-icon') &&
                         !parentCls.includes('icon-button') &&
-                        !parentCls.includes('menu-button');
-                    if (isDeviceIcon) {
-                        try {
-                            if (node.gicon) {
-                                const names = typeof node.gicon.get_names === 'function'
-                                    ? node.gicon.get_names() : [];
-                                if (names.length && !this._wiredIconName)
-                                    this._wiredIconName = names[0];
-                                node.gicon = null;
-                                cleared++;
-                            }
-                            // An icon with neither a GIcon nor a name draws nothing, which
-                            // is what run 53154869712 photographed: the tile came back with
-                            // its text and no icon. Clearing the GIcon takes the name with
-                            // it through the toggle's binding, so it is put back by hand.
-                            if (!node.icon_name && this._wiredIconName) {
-                                node.icon_name = this._wiredIconName;
-                                cleared++;
-                            }
-                            if (cleared)
-                                console.log(`ATHER: wired icon gicon=${node.gicon ? 'set' : 'null'} name=${node.icon_name ?? ''}`);
-                        } catch (e) {
-                            console.log(`ATHER: wired icon would not be fixed: ${e}`);
-                        }
-                    }
+                        !parentCls.includes('menu-button'))
+                        icon = node;
                 }
                 for (const kid of node.get_children?.() ?? [])
                     walk(kid, depth + 1);
             };
             walk(tile, 0);
-            return cleared > 0;
+            if (!icon)
+                return false;
+            const holder = icon.get_parent();
+            if (!holder)
+                return false;
+            if (!this._wiredIcon) {
+                this._wiredIcon = new St.Icon({
+                    icon_name: 'network-wired-symbolic',
+                    style_class: 'quick-toggle-icon',
+                    x_expand: false,
+                    y_align: Clutter.ActorAlign.CENTER,
+                });
+            }
+            if (this._wiredIcon.get_parent() !== holder) {
+                const index = holder.get_children().indexOf(icon);
+                holder.insert_child_at_index(this._wiredIcon, index < 0 ? 0 : index);
+            }
+            this._wiredIcon.show();
+            icon.hide();
+            return true;
         } catch (e) {
-            logError(e, 'ather-widgets: the wired gicon');
+            logError(e, 'ather-widgets: the wired icon');
             return false;
         }
     }
