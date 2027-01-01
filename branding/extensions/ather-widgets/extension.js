@@ -728,6 +728,12 @@ export default class AtherWidgetsExtension extends Extension {
                 });
             }
 
+            for (const t of [0, 10, 20, 35, 50, 70, 100])
+                GLib.timeout_add(GLib.PRIORITY_DEFAULT, (12 + t) * 1000, () => {
+                    this._accentProbe(`t+${12 + t}s`);
+                    return GLib.SOURCE_REMOVE;
+                });
+
             // and then keep it clear: the toggle's own binding can put the GIcon back
             // when NetworkManager reports a change, so it is cleared again a few times
             // across the window in which the lab takes its frames
@@ -1109,6 +1115,53 @@ export default class AtherWidgetsExtension extends Extension {
         } catch (e) {
             logError(e, 'ather-widgets: the wired icon');
             return false;
+        }
+    }
+
+    // The same sheet produced (69,71,74) on a checked tile in one run and the slate accent
+    // (111,131,150) in the next, with nothing in the sheet different. A colour that
+    // changes between runs is a question about who painted last, so this prints, at the
+    // moment the lab takes its frames, both the tile's resolved background and the accent
+    // the theme resolves - if the accent itself moved, the sheet is not the source.
+    _accentProbe(tag) {
+        try {
+            const box = Main.panel.statusArea.quickSettings?.menu?.box;
+            const rgba = c => c ? `${c.red},${c.green},${c.blue},${c.alpha}` : 'null';
+            const findChecked = (node, depth) => {
+                if (!node || depth > 8)
+                    return null;
+                const cls = node.get_style_class_name?.() ?? '';
+                if (cls.includes('quick-toggle') && !cls.includes('has-menu') && node.checked)
+                    return node;
+                for (const kid of node.get_children?.() ?? []) {
+                    const hit = findChecked(kid, depth + 1);
+                    if (hit)
+                        return hit;
+                }
+                return null;
+            };
+            const tile = box ? findChecked(box, 0) : null;
+            let line = `ATHER: accent ${tag}`;
+            if (tile) {
+                const n = tile.get_theme_node();
+                line += ` tile-bg=(${rgba(n.get_background_color())})`;
+                try {
+                    line += ` accent=(${rgba(n.get_color('-st-accent-color'))})`;
+                } catch (e) {
+                    line += ' accent=unreadable';
+                }
+            } else {
+                line += ' no-checked-tile';
+            }
+            try {
+                const root = global.stage.get_theme_node();
+                line += ` stage-accent=(${rgba(root.get_color('-st-accent-color'))})`;
+            } catch (e) {
+                line += ' stage-accent=unreadable';
+            }
+            console.log(line);
+        } catch (e) {
+            console.log(`ATHER: accent probe failed: ${e}`);
         }
     }
 
