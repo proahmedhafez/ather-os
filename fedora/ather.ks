@@ -269,6 +269,11 @@ echo "ATHER: network profile: $(grep '^id=' /etc/NetworkManager/system-connectio
 cat > /etc/NetworkManager/dispatcher.d/50-ather-name <<'ANAMESH'
 #!/bin/sh
 # $1 interface, $2 action - rename the wired connection that just came up
+# NetworkManager captures a dispatcher's output into the journal at debug level, and
+# the journal forwards to the console from info up, so an ordinary echo can never reach
+# the serial log the lab reads. Root can write the console device directly, and this
+# line is what proves the script ran at all.
+exec >/dev/console 2>&1
 echo "ATHER: network-name start $2 $1"
 [ "$2" = "up" ] || exit 0
 name=$(nmcli -t -f NAME,TYPE connection show --active 2>/dev/null |
@@ -1512,6 +1517,32 @@ if [ -f "$LOCPO" ]; then
         echo "ATHER: could not merge into $dom.mo" >&2
       fi
     done
+    # libnm and NetworkManager ship no Arabic in this image at all, and the quick
+    # settings network tile asks libnm for the device's type description, so it reads
+    # "Wired" while Settings already says «سلكي». The lang package is tried first
+    # because it carries the whole catalogue; when it is not there, both domains are
+    # built from our own file, and merged into them when a catalogue does exist.
+    dnf -y install NetworkManager-lang >/dev/null 2>&1 &&
+      echo "ATHER: NetworkManager-lang installed" ||
+      echo "ATHER: no package NetworkManager-lang, building the two catalogues ourselves"
+    NPO=/usr/share/ather/branding/locale/ather-network-ar.po
+    if [ -f "$NPO" ]; then
+      mkdir -p /usr/share/locale/ar/LC_MESSAGES
+      for dom in libnm NetworkManager; do
+        MO=/usr/share/locale/ar/LC_MESSAGES/$dom.mo
+        if [ -f "$MO" ]; then
+          msgunfmt "$MO" > /tmp/$dom.po 2>/dev/null || continue
+          msgcat --use-first "$NPO" /tmp/$dom.po -o /tmp/$dom-merged.po 2>/dev/null || continue
+          msgfmt -o "$MO" /tmp/$dom-merged.po 2>/dev/null &&
+            echo "ATHER: merged our words into $dom.mo" ||
+            echo "ATHER: could not merge into $dom.mo" >&2
+        else
+          msgfmt -o "$MO" "$NPO" 2>/dev/null &&
+            echo "ATHER: $dom.mo built from our file: $(stat -c %s "$MO") bytes" ||
+            echo "ATHER: $dom.mo would not compile" >&2
+        fi
+      done
+    fi
     # ptyxis ships no Arabic at all, so its catalogue is ours from nothing
     PPO=/usr/share/ather/branding/locale/ather-ptyxis-ar.po
     if [ -f "$PPO" ]; then

@@ -175,6 +175,15 @@ stage {
   color: #e9e9ee;
 }
 
+/* The ordinary quick toggle carries both classes, so the rule above - two classes, 0.06
+   white - outranks the plain .quick-toggle rule and is what the tile actually paints.
+   Measured (33,33,34) on runs 52985908491 and 52979370883 while the .quick-toggle
+   declaration was raised from 0.06 to 0.10 and nothing moved. 0.09 white over this
+   panel's (19,19,19) is (40,40,41), the value the owner's brief names. */
+.quick-settings .quick-toggle {
+  background-color: rgba(255, 255, 255, 0.09);
+}
+
 .slider {
   color: #e8e8ee;
   /* the filled part of every slider in the shell - the volume in quick settings, the
