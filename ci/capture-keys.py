@@ -59,6 +59,7 @@ class Qmp:
         self.cmd({"execute": "qmp_capabilities"})
 
     def cmd(self, obj):
+        self.last_ok = True
         self.f.write(json.dumps(obj) + "\n")
         self.f.flush()
         while True:
@@ -71,6 +72,7 @@ class Qmp:
                 # that turned every ctrl_l/alt_l/shift_l chord into a frame that looked
                 # like "the shortcut does nothing" - which is how five runs were read as
                 # evidence about the image instead of about this file.
+                self.last_ok = False
                 print(f"  QMP ERROR for {obj.get('execute')}: {msg['error']}", flush=True)
             if "return" in msg or "error" in msg:
                 return msg
@@ -98,6 +100,14 @@ class Qmp:
         ok = os.path.exists(path)
         print(f"  frame {name}: {'written' if ok else 'MISSING'}", flush=True)
         return ok
+
+    def shot_ok(self, name):
+        """A frame whose name carries whether the input before it was accepted.
+
+        A rejected chord sends nothing, and a screen that did not change then proves
+        nothing about the image. -INVALID in the name makes that impossible to read as
+        a measurement later."""
+        return self.shot(f"{name}-{'OK' if getattr(self, 'last_ok', True) else 'INVALID'}.png")
 
     def shot_now(self, name):
         """A frame with no pointer move and no key press.
@@ -340,30 +350,43 @@ def main():
     q.shot("30-desktop.png")
     q.key("meta_l")
     time.sleep(4)
-    q.shot("31-super.png")
+    q.shot_ok("31-super")
     q.key("esc")
     time.sleep(3)
-    q.shot("32-after-esc.png")
+    q.shot_ok("32-after-esc")
 
     q.chord("meta_l", "a")
     time.sleep(4)
-    q.shot("33-super-a.png")
+    q.shot_ok("33-super-a")
     q.pointer(579, 562)
     time.sleep(1)
     q.click()
     time.sleep(10)
     q.shot("40-files.png")
 
-    # the chord, then the bare letter, on the same view
+    # The chord, then the bare letter, with the focus put on the grid first: a click on
+    # a folder, then Ctrl+A, then Esc, then the same click again, then "a". Without that
+    # click the focus may sit on the sidebar, which has no select-all, and Ctrl+A would
+    # read as "nothing" for a reason that has nothing to do with the key.
+    q.pointer(400, 300)
+    time.sleep(1)
+    q.click()
+    time.sleep(2)
+    q.shot("40b-clicked-folder.png")
     q.chord("ctrl", "a")
     time.sleep(3)
-    q.shot("41-ctrl-a.png")
+    q.shot_ok("41-ctrl-a")
     q.key("esc")
     time.sleep(2)
-    q.shot("42-after-esc.png")
+    q.shot_ok("42-after-esc")
+    q.pointer(400, 300)
+    time.sleep(1)
+    q.click()
+    time.sleep(2)
+    q.shot("42b-clicked-again.png")
     q.key("a")
     time.sleep(3)
-    q.shot("43-a-alone.png")
+    q.shot_ok("43-a-alone")
     q.key("esc")
     time.sleep(2)
 
@@ -376,16 +399,16 @@ def main():
     q.shot("44-clicked.png")
     q.chord("meta_l", "up")
     time.sleep(3)
-    q.shot("45-super-up.png")
+    q.shot_ok("45-super-up")
     q.chord("meta_l", "down")
     time.sleep(3)
-    q.shot("46-super-down.png")
+    q.shot_ok("46-super-down")
     q.chord("alt", "f4")
     time.sleep(4)
-    q.shot("47-alt-f4.png")
+    q.shot_ok("47-alt-f4")
     q.chord("meta_l", "h")
     time.sleep(3)
-    q.shot("48-super-h.png")
+    q.shot_ok("48-super-h")
 
     proc.terminate()
     try:
