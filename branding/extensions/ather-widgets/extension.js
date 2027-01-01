@@ -749,6 +749,12 @@ export default class AtherWidgetsExtension extends Extension {
                 });
             }
 
+            for (const t of [33, 48])
+                GLib.timeout_add(GLib.PRIORITY_DEFAULT, (12 + t) * 1000, () => {
+                    this._logWiredIconGeometry(`t+${12 + t}s`);
+                    return GLib.SOURCE_REMOVE;
+                });
+
             for (const t of [0, 10, 20, 35, 50, 70, 100])
                 GLib.timeout_add(GLib.PRIORITY_DEFAULT, (12 + t) * 1000, () => {
                     this._accentProbe(`t+${12 + t}s`);
@@ -1070,15 +1076,13 @@ export default class AtherWidgetsExtension extends Extension {
     // the theme's colour does reach. Wired tile only - the wireless and bluetooth tiles
     // use their GIcon to show connection state, and taking it away there would break more
     // than a colour.
-    // The wired tile's device icon is drawn from a GIcon, and a GIcon is painted with its
-    // own colours: the node resolves (255,255,255) and the glyph paints (46,52,54) on a
-    // (69,71,74) tile. The GIcon NetworkManager hands over carries four names -
-    // network-wired-symbolic, network-symbolic, network-wired, network - and the drawing
-    // falls through to the last one, which is the full-colour icon. So the GIcon is
-    // replaced by one name and no fallbacks: there is then nothing for it to fall through
-    // to. The widget, the box and the order are untouched, which is why this cannot break
-    // the layout the way an inserted icon can - run 53169763385 photographed the tile with
-    // its text and no icon at all after that attempt.
+    // The wired tile's device icon is drawn from a GIcon, and the GIcon path does not
+    // tint: build 53189311445 replaced the GIcon with a ThemedIcon of one name and no
+    // fallbacks, and the glyph still painted (46,52,54) on a (69,71,74) tile. St colours
+    // symbolic icons on the icon-name path, so the tile gets an icon of ours drawn from
+    // the name alone, with an explicit size, and the original is hidden - not removed,
+    // so the layout keeps its slot. Wired tile only: the wireless and bluetooth tiles use
+    // their GIcon to show connection state.
     _fixWiredIcon() {
         try {
             const box = Main.panel.statusArea.quickSettings?.menu?.box;
@@ -1115,18 +1119,43 @@ export default class AtherWidgetsExtension extends Extension {
             walk(tile, 0);
             if (!icon)
                 return false;
-            if (!this._wiredGicon)
-                this._wiredGicon = new Gio.ThemedIcon({names: ['network-wired-symbolic']});
-            const before = icon.gicon ? icon.gicon.to_string() : 'null';
-            icon.gicon = this._wiredGicon;
-            const now = icon.gicon ? icon.gicon.to_string() : 'null';
-            console.log(`ATHER: wired icon gicon ${before} -> ${now} ` +
-                        `size=${icon.get_width()}x${icon.get_height()} ` +
-                        `visible=${icon.visible} mapped=${icon.mapped}`);
-            return now !== before || true;
+            const holder = icon.get_parent();
+            if (!holder)
+                return false;
+            if (!this._wiredIcon) {
+                this._wiredIcon = new St.Icon({
+                    icon_name: 'network-wired-symbolic',
+                    style_class: 'quick-toggle-icon',
+                    icon_size: 16,
+                    x_expand: false,
+                    y_align: Clutter.ActorAlign.CENTER,
+                });
+            }
+            if (this._wiredIcon.get_parent() !== holder) {
+                const index = holder.get_children().indexOf(icon);
+                holder.insert_child_at_index(this._wiredIcon, index < 0 ? 0 : index);
+            }
+            this._wiredIcon.show();
+            icon.hide();
+            return true;
         } catch (e) {
             logError(e, 'ather-widgets: the wired icon');
             return false;
+        }
+    }
+
+    // Geometry at the moment the lab has the menu open, not at twelve seconds when it is
+    // closed: the earlier attempt reported 0x0 and mapped=false and told us nothing.
+    _logWiredIconGeometry(tag) {
+        try {
+            const mine = this._wiredIcon;
+            const line = mine
+                ? `ATHER: wired icon ${tag} ours ${mine.get_width()}x${mine.get_height()} ` +
+                  `visible=${mine.visible} mapped=${mine.mapped} parent=${mine.get_parent()?.constructor?.name ?? 'none'}`
+                : `ATHER: wired icon ${tag} ours absent`;
+            console.log(line);
+        } catch (e) {
+            console.log(`ATHER: wired icon geometry failed: ${e}`);
         }
     }
 
