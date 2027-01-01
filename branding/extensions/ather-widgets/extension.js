@@ -630,12 +630,14 @@ export default class AtherWidgetsExtension extends Extension {
         // and parent, and for every icon its name and the colour the theme resolved.
         // The network tile is read twice, checked and unchecked, so the two states can
         // be compared in the log itself.
+        console.log('ather-widgets: quick settings tree armed for 10s');
         this._qsDiag = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 10, () => {
             this._qsDiag = 0;
+            console.log('ATHER: tree fired');
             try {
                 Main.panel.statusArea.quickSettings?.menu?.open();
             } catch (e) {
-                console.log(`ATHER-TREE: menu would not open: ${e}`);
+                console.log(`ATHER: tree menu would not open: ${e}`);
             }
             this._qsDiag2 = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 2500, () => {
                 this._qsDiag2 = 0;
@@ -948,7 +950,7 @@ export default class AtherWidgetsExtension extends Extension {
             return;
         const type = node.constructor?.name ?? '?';
         const parent = node.get_parent?.();
-        let line = `ATHER-TREE: ${'.'.repeat(depth)}${type} cls=[${node.get_style_class_name?.() ?? ''}]`;
+        let line = `ATHER: tree ${'.'.repeat(depth)}${type} cls=[${node.get_style_class_name?.() ?? ''}]`;
         if (parent)
             line += ` parent=${parent.constructor?.name ?? '?'}[${parent.get_style_class_name?.() ?? ''}]`;
         if (typeof node.checked === 'boolean')
@@ -982,10 +984,10 @@ export default class AtherWidgetsExtension extends Extension {
         try {
             const box = Main.panel.statusArea.quickSettings?.menu?.box;
             if (!box) {
-                console.log('ATHER-TREE: no quick settings menu box');
+                console.log('ATHER: tree no quick settings menu box');
                 return;
             }
-            console.log('ATHER-TREE: ==== the whole quick settings tree ====');
+            console.log('ATHER: tree ==== the whole quick settings tree ====');
             this._qsLog(box, 0);
 
             // the tiles that carry a menu (the network one is the only one this image
@@ -1019,18 +1021,18 @@ export default class AtherWidgetsExtension extends Extension {
                 if (t)
                     targets.push(t);
             }
-            console.log(`ATHER-TREE: menu toggles ${menus.length}, inner toggles ${targets.length}`);
+            console.log(`ATHER: tree menu toggles ${menus.length}, inner toggles ${targets.length}`);
 
             this._qsRestore = [];
             for (const t of targets) {
                 const was = t.checked;
                 this._qsRestore.push([t, was]);
-                console.log(`ATHER-TREE: ==== ${t.get_style_class_name()} checked=${was} (state as found) ====`);
+                console.log(`ATHER: tree ==== ${t.get_style_class_name()} checked=${was} (state as found) ====`);
                 this._qsLog(t, 0);
                 try {
                     t.checked = !was;
                 } catch (e) {
-                    console.log(`ATHER-TREE: the state would not change: ${e}`);
+                    console.log(`ATHER: tree the state would not change: ${e}`);
                 }
             }
 
@@ -1038,26 +1040,26 @@ export default class AtherWidgetsExtension extends Extension {
                 this._qsDiag3 = 0;
                 try {
                     for (const t of targets) {
-                        console.log(`ATHER-TREE: ==== ${t.get_style_class_name()} checked=${t.checked} (state flipped) ====`);
+                        console.log(`ATHER: tree ==== ${t.get_style_class_name()} checked=${t.checked} (state flipped) ====`);
                         this._qsLog(t, 0);
                     }
                 } catch (e) {
-                    console.log(`ATHER-TREE: the flipped reading failed: ${e}`);
+                    console.log(`ATHER: tree the flipped reading failed: ${e}`);
                 }
                 for (const [t, was] of this._qsRestore ?? []) {
                     try {
                         t.checked = was;
                     } catch (e) {
-                        console.log(`ATHER-TREE: the state would not come back: ${e}`);
+                        console.log(`ATHER: tree the state would not come back: ${e}`);
                     }
                 }
                 this._qsRestore = [];
                 try {
                     Main.panel.statusArea.quickSettings?.menu?.close();
                 } catch (e) {
-                    console.log(`ATHER-TREE: menu would not close: ${e}`);
+                    console.log(`ATHER: tree menu would not close: ${e}`);
                 }
-                console.log('ATHER-TREE: ==== done ====');
+                console.log('ATHER: tree ==== done ====');
                 return GLib.SOURCE_REMOVE;
             });
         } catch (e) {
