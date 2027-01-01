@@ -70,7 +70,7 @@ jobs:
       - name: Open the apps and photograph them
         run: |
           set -euo pipefail
-          python3 ci/capture-apps.py /tmp/ather.iso ci-out/apps 2>&1 | tee ci-out.log
+          python3 ci/capture-menus.py /tmp/ather.iso ci-out/menus 2>&1 | tee ci-out.log
           ls -l ci-out/apps/*.png || true
 
       - name: Upload the frames
@@ -79,8 +79,9 @@ jobs:
         with:
           name: capture-frames
           path: |
-            ci-out/apps/*.png
-            ci-out/apps/serial.log
+            ci-out/menus/*.png
+            ci-out/menus/greeter/*.png
+            ci-out/menus/serial.log
             ci-out.log
           if-no-files-found: ignore
           retention-days: 14
