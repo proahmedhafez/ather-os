@@ -177,7 +177,12 @@ stage {
    brief's (40,40,41) as white 0.09 over the panel. The checked tile is untouched: it
    kept (69,71,74) in that same frame and its own rule above still wins. */
 .quick-settings StButton.quick-toggle {
-  background-color: rgba(255, 255, 255, 0.09) !important;
+  /* 0.09 was arithmetic on the wrong base. The panel is rgba(20,20,24,0.94) over a dark
+     wallpaper, so what the tile actually sits on is not (20,20,24): the gap between the
+     tile columns measures (8,8,9) in run 53147327152. White 0.09 over (8,8,9) is 30.2,
+     and the frame shows (31,31,32) - darker than the (33,33,34) this was meant to fix.
+     The brief's (40,40,41) needs (40 - 8) / (255 - 8) = 0.13, which is what this is. */
+  background-color: rgba(255, 255, 255, 0.13) !important;
 }
 
 /* The tile's icon, same frame, same method: four selectors, four colours, and the icon

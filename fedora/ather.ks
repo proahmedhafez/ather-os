@@ -67,6 +67,9 @@ gnome-shell-extension-dash-to-dock
 # does not build. The launcher is pinned in the dock instead, which needs nothing
 # from the package set.
 unzip
+# the keyboard question, asked where it is unambiguous: what the guest's own input
+# stack receives, rather than what a screenshot shows afterwards
+libinput-utils
 gettext
 # the settings app is GTK4 + WebKit 6 + Python, and its spec asks for the Noto
 # Arabic family beside our own Plex
@@ -1741,6 +1744,26 @@ WantedBy=multi-user.target
 AWATCH
 systemctl enable ather-watch.service >/dev/null 2>&1 || true
 echo "ATHER: journal watch enabled: $(systemctl is-enabled ather-watch.service 2>&1)"
+
+# Whether a key reaches the guest at all is a question about the guest's input stack,
+# not about pixels: a key that never arrives is a harness problem, and a key that
+# arrives and is consumed by nothing is a compositor problem. These two are told apart
+# here, in the guest's own words, for the first four minutes of the session.
+cat > /etc/systemd/system/ather-input-probe.service <<'AINPUT'
+[Unit]
+Description=Ather: every input event the guest receives, to the serial console
+After=graphical.target
+
+[Service]
+Type=simple
+ExecStart=/bin/sh -c 'timeout 240 /usr/bin/libinput debug-events --show-keycodes > /dev/ttyS0 2>&1'
+Restart=no
+
+[Install]
+WantedBy=graphical.target
+AINPUT
+systemctl enable ather-input-probe.service >/dev/null 2>&1 || true
+echo "ATHER: input probe enabled: $(systemctl is-enabled ather-input-probe.service 2>&1) package $(rpm -q libinput-utils 2>&1)"
 
 cat > /usr/local/bin/ather-diag <<'DIAG'
 #!/bin/bash

@@ -662,10 +662,34 @@ export default class AtherWidgetsExtension extends Extension {
                 };
                 collect(tile, 0);
                 console.log(`ATHER: icon probe tile cls=[${tile.get_style_class_name()}] icons=${icons.length}`);
+                try {
+                    const seat = Clutter.get_default_backend().get_default_seat();
+                    console.log(`ATHER: seat caps=${seat.get_capabilities()} ` +
+                                `keyboard=${seat.get_keyboard() ? 'yes' : 'no'} ` +
+                                `pointer=${seat.get_pointer() ? 'yes' : 'no'}`);
+                } catch (e) {
+                    console.log(`ATHER: seat unreadable: ${e}`);
+                }
                 for (const icon of icons) {
                     let line = `ATHER: icon probe cls=[${icon.get_style_class_name?.() ?? ''}]`;
                     try {
                         line += ` icon-name=${icon.icon_name ?? ''} gicon=${icon.gicon ? 'yes' : 'no'}`;
+                        // A GIcon decides for itself whether it can be recoloured: a
+                        // GThemedIcon carries names that -st-icon-style can pick a
+                        // symbolic variant from, a GFileIcon carries pixels and ignores
+                        // both the style and the colour. The type and its names are what
+                        // separate the two, so they are printed rather than guessed at.
+                        const g = icon.gicon;
+                        if (g) {
+                            line += ` gicon-type=${g.constructor?.name ?? typeof g}`;
+                            try {
+                                line += ` gicon-string=${g.to_string()}`;
+                            } catch (e) {
+                                line += ' gicon-string=?';
+                            }
+                            if (typeof g.get_names === 'function')
+                                line += ` gicon-names=${g.get_names().join(',')}`;
+                        }
                     } catch (e) {
                         line += ' name=?';
                     }
@@ -685,6 +709,16 @@ export default class AtherWidgetsExtension extends Extension {
                 }
             } catch (e) {
                 logError(e, 'ather-widgets: the icon probe');
+            }
+            // and then keep it clear: the toggle's own binding can put the GIcon back
+            // when NetworkManager reports a change, so it is cleared again a few times
+            // across the window in which the lab takes its frames
+            for (const delay of [0, 8, 16, 26, 40, 60]) {
+                GLib.timeout_add(GLib.PRIORITY_DEFAULT, delay * 1000, () => {
+                    const cleared = this._clearWiredGicon();
+                    console.log(`ATHER: wired gicon cleared=${cleared}`);
+                    return GLib.SOURCE_REMOVE;
+                });
             }
             return GLib.SOURCE_REMOVE;
         });
@@ -985,6 +1019,53 @@ export default class AtherWidgetsExtension extends Extension {
     // carry a colour, with the class the shell gave it, its checked state and the
     // background its theme node resolves to, so the checked tile's real selector is a
     // measured name and not another guess.
+    // The wired tile's icon is a GIcon as well as a symbolic name, and a GIcon is drawn
+    // with its own colours: the node resolves color (255,255,255) and the glyph paints
+    // (46,52,54) on a (69,71,74) tile. Clearing the GIcon leaves the symbolic name, which
+    // the theme's colour does reach. Wired tile only - the wireless and bluetooth tiles
+    // use their GIcon to show connection state, and taking it away there would break more
+    // than a colour.
+    _clearWiredGicon() {
+        try {
+            const box = Main.panel.statusArea.quickSettings?.menu?.box;
+            const find = (node, depth) => {
+                if (!node || depth > 8)
+                    return null;
+                if (node.constructor?.name === 'NMWiredToggle')
+                    return node;
+                for (const kid of node.get_children?.() ?? []) {
+                    const hit = find(kid, depth + 1);
+                    if (hit)
+                        return hit;
+                }
+                return null;
+            };
+            const tile = box ? find(box, 0) : null;
+            if (!tile)
+                return false;
+            let cleared = 0;
+            const walk = (node, depth) => {
+                if (!node || depth > 6)
+                    return;
+                if (node.constructor?.name === 'St_Icon' && node.gicon) {
+                    try {
+                        node.gicon = null;
+                        cleared++;
+                    } catch (e) {
+                        console.log(`ATHER: wired gicon would not clear: ${e}`);
+                    }
+                }
+                for (const kid of node.get_children?.() ?? [])
+                    walk(kid, depth + 1);
+            };
+            walk(tile, 0);
+            return cleared > 0;
+        } catch (e) {
+            logError(e, 'ather-widgets: the wired gicon');
+            return false;
+        }
+    }
+
     disable() {
         try {
             if (this._theme && this._themeSheet)
