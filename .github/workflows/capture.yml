@@ -74,7 +74,7 @@ jobs:
           # the same image, a second boot: the file manager and the settings app, and
           # the two things the brief calls broken - the close button, alt+F4 - measured
           # on a real window instead of assumed
-          python3 ci/capture-apps.py /tmp/ather.iso ci-out/apps 2>&1 | tee -a ci-out.log
+          python3 ci/capture-keys.py /tmp/ather.iso ci-out/apps 2>&1 | tee -a ci-out.log
           ls -l ci-out/apps/*.png || true
 
       - name: Upload the frames
