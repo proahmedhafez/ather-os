@@ -662,6 +662,27 @@ export default class AtherWidgetsExtension extends Extension {
                 };
                 collect(tile, 0);
                 console.log(`ATHER: icon probe tile cls=[${tile.get_style_class_name()}] icons=${icons.length}`);
+                // Is the sheet in this image the sheet in the repository? A build that
+                // installs an older theme and a build that installs the current one look
+                // identical from outside and behave differently, and the difference
+                // between two runs of the same commit was exactly that shape. The hash
+                // and the number of checked rules are read from the file the session
+                // actually loaded, not from the repository.
+                try {
+                    const [ok, bytes] = GLib.file_get_contents(THEME_SHEET);
+                    if (ok) {
+                        const sum = GLib.compute_checksum_for_data(GLib.ChecksumType.SHA256, bytes);
+                        const text = new TextDecoder().decode(bytes);
+                        const checked = (text.match(/quick-toggle:checked/g) || []).length;
+                        const typed = (text.match(/StButton\.quick-toggle:checked/g) || []).length;
+                        console.log(`ATHER: theme sheet sha256=${sum} bytes=${bytes.length} ` +
+                                    `checked-rules=${checked} typed=${typed}`);
+                    } else {
+                        console.log(`ATHER: theme sheet unreadable ${THEME_SHEET}`);
+                    }
+                } catch (e) {
+                    console.log(`ATHER: theme sheet error ${e}`);
+                }
                 try {
                     const w = global.display.focus_window;
                     console.log(`ATHER: focus window ${w ? `${w.get_wm_class() ?? '?'} "${w.get_title() ?? ''}"` : 'none'}`);
