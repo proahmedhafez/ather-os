@@ -168,6 +168,22 @@ stage {
 .quick-toggle:checked .quick-toggle-title,
 .quick-toggle:checked .quick-toggle-subtitle { color: #ffffff; }
 
+/* The tile's icon. Measured on the 0.5.3 frame at 3x: the label beside it is
+   (242,242,242) while the icon's darkest pixel is (53,58,60) on a (69,71,74) tile - the
+   icon is darker than the surface it sits on, 0.92:1, where the interface needs 3:1. The
+   label takes the toggle's colour and the icon does not, so the icon is given one by
+   name, at full weight, together with the size this sheet has always asked for. */
+.quick-settings .quick-toggle .quick-toggle-icon,
+.quick-settings .quick-toggle StIcon {
+  color: #e9e9ee !important;
+  icon-size: 16px !important;
+}
+
+.quick-settings .quick-toggle:checked .quick-toggle-icon,
+.quick-settings .quick-toggle:checked StIcon {
+  color: #ffffff !important;
+}
+
 .quick-settings .icon-button,
 .quick-settings .button {
   background-color: rgba(255, 255, 255, 0.06);
