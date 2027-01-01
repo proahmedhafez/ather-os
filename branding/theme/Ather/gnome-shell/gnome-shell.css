@@ -186,9 +186,33 @@ stage {
    the widget type, so StIcon is not named here at all. */
 .quick-settings .quick-toggle .quick-toggle-icon {
   color: #e9e9ee !important;
+  /* The colour arrives and the glyph still paints dark. Build 53137276262 read the
+     node out of the running shell: St_Icon[quick-toggle-icon] resolves (233,233,238),
+     and the wired tile's icon resolves (255,255,255) - and the glyph in the frames is
+     (46,52,54). A node that carries the colour and does not paint with it is drawing
+     the icon's own colours, which is what a non-symbolic icon does. The probe's
+     symbolic declaration sat on a selector whose type was StIcon, and no magenta ever
+     appeared in that frame, so that selector never matched and the declaration was
+     never applied. It is on the class now. */
+  -st-icon-style: symbolic !important;
 }
 .quick-settings .quick-toggle:checked .quick-toggle-icon {
   color: #ffffff !important;
+  -st-icon-style: symbolic !important;
+}
+
+/* The slate leak inside a checked tile. Build 53137276262 read the nodes: on the
+   checked wired tile the separator resolves (154,168,181) and the menu button
+   (132,149,165) - the image's slate accent, arriving from a stock rule that paints
+   those two children of a checked tile with -st-accent-color. On an ordinary tile the
+   same two nodes resolve (255,255,255,64) and (255,255,255,35). A checked tile is
+   charcoal with white in it, so the accent is replaced by the ordinary tile's own
+   white, a shade stronger so the separator still reads as a line. */
+.quick-settings .quick-toggle-has-menu .quick-toggle-separator {
+  background-color: rgba(255, 255, 255, 0.25) !important;
+}
+.quick-settings .quick-toggle-has-menu .quick-toggle-menu-button {
+  background-color: rgba(255, 255, 255, 0.14) !important;
 }
 
 .quick-settings .icon-button,

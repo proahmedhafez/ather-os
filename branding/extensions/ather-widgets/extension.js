@@ -619,31 +619,73 @@ export default class AtherWidgetsExtension extends Extension {
             console.log(`ATHER: dispatcher marker unreadable: ${e}`);
         }
 
-        // DIAGNOSTIC, one build only, never published. The colour probe named the
-        // ordinary tile (yellow: StButton.quick-toggle inside .quick-settings) and the
-        // icon of every plain toggle (violet: .quick-settings .quick-toggle
-        // .quick-toggle-icon), and left exactly one element unnamed: the icon inside the
-        // network tile, which the frame shows dark (46,52,54) on a (69,71,74) tile while
-        // the three plain toggles took the probe colour. That tile is a QuickMenuToggle
-        // wrapper rather than a plain toggle, so instead of guessing a fifth selector
-        // this reads the tree out of the running shell: every node's type, style classes
-        // and parent, and for every icon its name and the colour the theme resolved.
-        // The network tile is read twice, checked and unchecked, so the two states can
-        // be compared in the log itself.
-        console.log('ather-widgets: quick settings tree armed for 10s');
-        this._qsDiag = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 10, () => {
-            this._qsDiag = 0;
-            console.log('ATHER: tree fired');
+        // One line about the wired tile's icon, and nothing else. Build 53137276262 read
+        // the whole tree: the tile's colour and the icon's colour both arrive at the node
+        // (bg 255,255,255,23 unchecked and 69,71,74 checked; icon 233,233,238 and
+        // 255,255,255), and the glyph still paints dark - so the icon is drawn with its
+        // own colours instead of the colour the theme resolved. The two things this line
+        // has to say are its name and the icon style the theme resolved, because those
+        // decide whether -st-icon-style: symbolic can reach it at all. The tree dump is
+        // gone, and the quick settings menu is no longer opened: the last run's Super
+        // press hit an open menu instead of the desktop.
+        this._iconDiag = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 12, () => {
+            this._iconDiag = 0;
+            console.log('ATHER: icon probe fired');
             try {
-                Main.panel.statusArea.quickSettings?.menu?.open();
+                const box = Main.panel.statusArea.quickSettings?.menu?.box;
+                const find = (node, depth) => {
+                    if (!node || depth > 8)
+                        return null;
+                    if ((node.get_style_class_name?.() ?? '').includes('quick-toggle-has-menu') &&
+                        node.constructor?.name === 'NMWiredToggle')
+                        return node;
+                    for (const kid of node.get_children?.() ?? []) {
+                        const hit = find(kid, depth + 1);
+                        if (hit)
+                            return hit;
+                    }
+                    return null;
+                };
+                const tile = box ? find(box, 0) : null;
+                if (!tile) {
+                    console.log('ATHER: icon probe found no wired tile');
+                    return GLib.SOURCE_REMOVE;
+                }
+                const icons = [];
+                const collect = (node, depth) => {
+                    if (!node || depth > 6)
+                        return;
+                    if (node.constructor?.name === 'St_Icon')
+                        icons.push(node);
+                    for (const kid of node.get_children?.() ?? [])
+                        collect(kid, depth + 1);
+                };
+                collect(tile, 0);
+                console.log(`ATHER: icon probe tile cls=[${tile.get_style_class_name()}] icons=${icons.length}`);
+                for (const icon of icons) {
+                    let line = `ATHER: icon probe cls=[${icon.get_style_class_name?.() ?? ''}]`;
+                    try {
+                        line += ` icon-name=${icon.icon_name ?? ''} gicon=${icon.gicon ? 'yes' : 'no'}`;
+                    } catch (e) {
+                        line += ' name=?';
+                    }
+                    try {
+                        const n = icon.get_theme_node();
+                        const c = n.get_color('color');
+                        line += ` color=(${c.red},${c.green},${c.blue},${c.alpha})`;
+                        try {
+                            line += ` icon-style=${n.get_string('-st-icon-style')}`;
+                        } catch (e) {
+                            line += ' icon-style=not-a-string';
+                        }
+                    } catch (e) {
+                        line += ` theme=err(${e})`;
+                    }
+                    console.log(line);
+                }
             } catch (e) {
-                console.log(`ATHER: tree menu would not open: ${e}`);
+                logError(e, 'ather-widgets: the icon probe');
             }
-            this._qsDiag2 = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 2500, () => {
-                this._qsDiag2 = 0;
-                this._qsTree();
-                return GLib.SOURCE_REMOVE;
-            });
             return GLib.SOURCE_REMOVE;
         });
 
@@ -943,130 +985,6 @@ export default class AtherWidgetsExtension extends Extension {
     // carry a colour, with the class the shell gave it, its checked state and the
     // background its theme node resolves to, so the checked tile's real selector is a
     // measured name and not another guess.
-    // One line per node, one prefix to grep. The colour is the one the theme node
-    // resolved for that node, not the one any stylesheet asked for.
-    _qsLog(node, depth) {
-        if (!node || depth > 6)
-            return;
-        const type = node.constructor?.name ?? '?';
-        const parent = node.get_parent?.();
-        let line = `ATHER: tree ${'.'.repeat(depth)}${type} cls=[${node.get_style_class_name?.() ?? ''}]`;
-        if (parent)
-            line += ` parent=${parent.constructor?.name ?? '?'}[${parent.get_style_class_name?.() ?? ''}]`;
-        if (typeof node.checked === 'boolean')
-            line += ` checked=${node.checked}`;
-        if (type === 'Icon')
-            line += ` icon-name=${node.icon_name ?? ''} gicon=${node.gicon ? 'yes' : 'no'}`;
-        try {
-            const n = node.get_theme_node?.();
-            if (n) {
-                const c = n.get_color('color');
-                line += ` color=(${c.red},${c.green},${c.blue},${c.alpha})`;
-                const bg = n.get_background_color();
-                line += ` bg=(${bg.red},${bg.green},${bg.blue},${bg.alpha})`;
-                if (type === 'Icon') {
-                    try {
-                        line += ` icon-style=${n.get_string('-st-icon-style')}`;
-                    } catch (e) {
-                        line += ' icon-style=?';
-                    }
-                }
-            }
-        } catch (e) {
-            line += ` theme=err(${e})`;
-        }
-        console.log(line);
-        for (const kid of node.get_children?.() ?? [])
-            this._qsLog(kid, depth + 1);
-    }
-
-    _qsTree() {
-        try {
-            const box = Main.panel.statusArea.quickSettings?.menu?.box;
-            if (!box) {
-                console.log('ATHER: tree no quick settings menu box');
-                return;
-            }
-            console.log('ATHER: tree ==== the whole quick settings tree ====');
-            this._qsLog(box, 0);
-
-            // the tiles that carry a menu (the network one is the only one this image
-            // has) and, inside each, the plain toggle that actually paints the tile
-            const menus = [];
-            const collect = (node, depth) => {
-                if (!node || depth > 7)
-                    return;
-                if ((node.get_style_class_name?.() ?? '').includes('quick-toggle-has-menu'))
-                    menus.push(node);
-                for (const kid of node.get_children?.() ?? [])
-                    collect(kid, depth + 1);
-            };
-            collect(box, 0);
-
-            const innerToggle = node => {
-                for (const kid of node.get_children?.() ?? []) {
-                    const cls = kid.get_style_class_name?.() ?? '';
-                    if (cls.includes('quick-toggle') && !cls.includes('quick-toggle-has-menu'))
-                        return kid;
-                    const deeper = innerToggle(kid);
-                    if (deeper)
-                        return deeper;
-                }
-                return null;
-            };
-
-            const targets = [];
-            for (const m of menus) {
-                const t = innerToggle(m);
-                if (t)
-                    targets.push(t);
-            }
-            console.log(`ATHER: tree menu toggles ${menus.length}, inner toggles ${targets.length}`);
-
-            this._qsRestore = [];
-            for (const t of targets) {
-                const was = t.checked;
-                this._qsRestore.push([t, was]);
-                console.log(`ATHER: tree ==== ${t.get_style_class_name()} checked=${was} (state as found) ====`);
-                this._qsLog(t, 0);
-                try {
-                    t.checked = !was;
-                } catch (e) {
-                    console.log(`ATHER: tree the state would not change: ${e}`);
-                }
-            }
-
-            this._qsDiag3 = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 1500, () => {
-                this._qsDiag3 = 0;
-                try {
-                    for (const t of targets) {
-                        console.log(`ATHER: tree ==== ${t.get_style_class_name()} checked=${t.checked} (state flipped) ====`);
-                        this._qsLog(t, 0);
-                    }
-                } catch (e) {
-                    console.log(`ATHER: tree the flipped reading failed: ${e}`);
-                }
-                for (const [t, was] of this._qsRestore ?? []) {
-                    try {
-                        t.checked = was;
-                    } catch (e) {
-                        console.log(`ATHER: tree the state would not come back: ${e}`);
-                    }
-                }
-                this._qsRestore = [];
-                try {
-                    Main.panel.statusArea.quickSettings?.menu?.close();
-                } catch (e) {
-                    console.log(`ATHER: tree menu would not close: ${e}`);
-                }
-                console.log('ATHER: tree ==== done ====');
-                return GLib.SOURCE_REMOVE;
-            });
-        } catch (e) {
-            logError(e, 'ather-widgets: the quick settings tree');
-        }
-    }
-
     disable() {
         try {
             if (this._theme && this._themeSheet)
