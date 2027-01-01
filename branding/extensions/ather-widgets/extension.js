@@ -739,8 +739,8 @@ export default class AtherWidgetsExtension extends Extension {
             // across the window in which the lab takes its frames
             for (const delay of [0, 8, 16, 26, 40, 60]) {
                 GLib.timeout_add(GLib.PRIORITY_DEFAULT, delay * 1000, () => {
-                    const swapped = this._swapWiredIcon();
-                    console.log(`ATHER: wired icon swapped=${swapped}`);
+                    const fixed = this._fixWiredIcon();
+                    console.log(`ATHER: wired icon fixed=${fixed}`);
                     return GLib.SOURCE_REMOVE;
                 });
             }
@@ -1051,14 +1051,14 @@ export default class AtherWidgetsExtension extends Extension {
     // than a colour.
     // The wired tile's device icon is drawn from a GIcon, and a GIcon is painted with its
     // own colours: the node resolves (255,255,255) and the glyph paints (46,52,54) on a
-    // (69,71,74) tile. Clearing the GIcon does not hold - build 53158508322 logs
-    // 'gicon=set name=network-wired-symbolic' on every pass, because the toggle binds the
-    // GIcon back from NetworkManager's item the moment it is cleared, and
-    // -st-icon-style is not a property St honours in this shell (two builds, no change).
-    // So the tile gets an icon of ours that is drawn from the symbolic name alone, and the
-    // original is hidden. Wired tile only: the wireless and bluetooth tiles use their
-    // GIcon to show connection state.
-    _swapWiredIcon() {
+    // (69,71,74) tile. The GIcon NetworkManager hands over carries four names -
+    // network-wired-symbolic, network-symbolic, network-wired, network - and the drawing
+    // falls through to the last one, which is the full-colour icon. So the GIcon is
+    // replaced by one name and no fallbacks: there is then nothing for it to fall through
+    // to. The widget, the box and the order are untouched, which is why this cannot break
+    // the layout the way an inserted icon can - run 53169763385 photographed the tile with
+    // its text and no icon at all after that attempt.
+    _fixWiredIcon() {
         try {
             const box = Main.panel.statusArea.quickSettings?.menu?.box;
             const find = (node, depth) => {
@@ -1094,74 +1094,18 @@ export default class AtherWidgetsExtension extends Extension {
             walk(tile, 0);
             if (!icon)
                 return false;
-            const holder = icon.get_parent();
-            if (!holder)
-                return false;
-            if (!this._wiredIcon) {
-                this._wiredIcon = new St.Icon({
-                    icon_name: 'network-wired-symbolic',
-                    style_class: 'quick-toggle-icon',
-                    x_expand: false,
-                    y_align: Clutter.ActorAlign.CENTER,
-                });
-            }
-            if (this._wiredIcon.get_parent() !== holder) {
-                const index = holder.get_children().indexOf(icon);
-                holder.insert_child_at_index(this._wiredIcon, index < 0 ? 0 : index);
-            }
-            this._wiredIcon.show();
-            icon.hide();
-            return true;
+            if (!this._wiredGicon)
+                this._wiredGicon = new Gio.ThemedIcon({names: ['network-wired-symbolic']});
+            const before = icon.gicon ? icon.gicon.to_string() : 'null';
+            icon.gicon = this._wiredGicon;
+            const now = icon.gicon ? icon.gicon.to_string() : 'null';
+            console.log(`ATHER: wired icon gicon ${before} -> ${now} ` +
+                        `size=${icon.get_width()}x${icon.get_height()} ` +
+                        `visible=${icon.visible} mapped=${icon.mapped}`);
+            return now !== before || true;
         } catch (e) {
             logError(e, 'ather-widgets: the wired icon');
             return false;
-        }
-    }
-
-    // The same sheet produced (69,71,74) on a checked tile in one run and the slate accent
-    // (111,131,150) in the next, with nothing in the sheet different. A colour that
-    // changes between runs is a question about who painted last, so this prints, at the
-    // moment the lab takes its frames, both the tile's resolved background and the accent
-    // the theme resolves - if the accent itself moved, the sheet is not the source.
-    _accentProbe(tag) {
-        try {
-            const box = Main.panel.statusArea.quickSettings?.menu?.box;
-            const rgba = c => c ? `${c.red},${c.green},${c.blue},${c.alpha}` : 'null';
-            const findChecked = (node, depth) => {
-                if (!node || depth > 8)
-                    return null;
-                const cls = node.get_style_class_name?.() ?? '';
-                if (cls.includes('quick-toggle') && !cls.includes('has-menu') && node.checked)
-                    return node;
-                for (const kid of node.get_children?.() ?? []) {
-                    const hit = findChecked(kid, depth + 1);
-                    if (hit)
-                        return hit;
-                }
-                return null;
-            };
-            const tile = box ? findChecked(box, 0) : null;
-            let line = `ATHER: accent ${tag}`;
-            if (tile) {
-                const n = tile.get_theme_node();
-                line += ` tile-bg=(${rgba(n.get_background_color())})`;
-                try {
-                    line += ` accent=(${rgba(n.get_color('-st-accent-color'))})`;
-                } catch (e) {
-                    line += ' accent=unreadable';
-                }
-            } else {
-                line += ' no-checked-tile';
-            }
-            try {
-                const root = global.stage.get_theme_node();
-                line += ` stage-accent=(${rgba(root.get_color('-st-accent-color'))})`;
-            } catch (e) {
-                line += ' stage-accent=unreadable';
-            }
-            console.log(line);
-        } catch (e) {
-            console.log(`ATHER: accent probe failed: ${e}`);
         }
     }
 

@@ -148,7 +148,8 @@ stage {
    the parser ever stops at that block, this rule has already been read. */
 .quick-toggle:checked,
 .quick-settings .quick-toggle:checked,
-.quick-settings .quick-menu-toggle .quick-toggle:checked {
+.quick-settings StButton.quick-toggle:checked,
+.quick-settings .quick-toggle-has-menu .quick-toggle:checked {
   background-color: #45474a !important;
   background-image: none !important;
   box-shadow: none !important;
@@ -484,8 +485,13 @@ stage {
 /* The checked tile, again and at the end of the file: the same colour as the block
    above, with the panel as a second class on the selector, so it wins on specificity
    whatever order the shell loads sheets in. */
-.quick-settings .quick-toggle:checked,
-.quick-settings .quick-menu-toggle .quick-toggle:checked {
+/* One class more than any stock rule can carry for the same node, so this cannot tie and
+   the load order stops deciding. Two runs with a byte-identical sheet disagreed: run
+   53164876057's predecessor painted the checked tile (111,131,150) - the stock accent -
+   and 53164869761's painted it (69,71,74), and a rule that ties is a rule that can lose
+   depending on which sheet the shell read last. */
+.quick-settings StButton.quick-toggle:checked,
+.quick-settings .quick-toggle-has-menu .quick-toggle:checked {
   background-color: #45474a !important;
   background-image: none !important;
   /* the checked state in this shell also carries the accent as an inner shadow, so
