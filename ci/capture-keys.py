@@ -323,68 +323,63 @@ def main():
     # arrive, or the window never takes keyboard focus. Ctrl+L tells them apart - it is
     # two keys and it opens a visible location bar if the window has the keyboard.
 
-    # The first question, before any window exists: does the keyboard reach the guest at
-    # all? Super alone opens the overview, which is a whole-screen change and cannot be
-    # mistaken for anything else; then two letters, which land in the overview's search
-    # and draw text. If neither moves a pixel, no keyboard result from any earlier run
-    # means anything - the fault would be the harness, not the image.
+    # Run 53140743427 answered the first question and burned the second: Super alone
+    # changed 914422 pixels, so the keyboard does reach the guest - but the quick
+    # settings menu was open at that moment (the extension's own diagnostic opens it),
+    # and Super with a menu open closes the menu instead of showing the overview. So
+    # Super is pressed twice here, and every class of shortcut gets its own frame:
+    # a shell chord from the desktop, an application chord inside a window, a window
+    # manager chord on a focused window, and alt+F4 last.
     q.shot("30-before-super.png")
     q.key("meta_l")
-    time.sleep(4)
-    q.shot("31-super.png")
-    qtype(q, "at")
     time.sleep(3)
-    q.shot("32-super-search.png")
+    q.shot("31-super-once.png")
+    q.key("meta_l")
+    time.sleep(4)
+    q.shot("32-super-twice.png")
     q.key("esc")
     time.sleep(3)
     q.shot("33-after-esc.png")
 
+    # the shell's own chord from an empty desktop: Super+A opens the app grid
     q.chord("meta_l", "a")
     time.sleep(4)
-    q.shot("01-grid.png")
+    q.shot("34-super-a.png")
+
+    # the file manager, opened from that grid
     q.pointer(579, 562)
     time.sleep(1)
     q.click()
     time.sleep(10)
     q.shot("40-files.png")
 
-    # 1) the keyboard, with a shortcut that has a visible result: Ctrl+L
-    q.chord("ctrl_l", "l")
+    # an application chord: Ctrl+A selects every item in the view
+    q.chord("ctrl_l", "a")
     time.sleep(3)
-    q.shot("41-ctrl-l.png")
-
-    # 2) alt+F4 on the same window, nothing clicked on it
+    q.shot("41-ctrl-a.png")
     q.key("esc")
     time.sleep(2)
-    q.chord("alt_l", "f4")
-    time.sleep(4)
-    q.shot("42-alt-f4.png")
+    q.shot("42-after-esc.png")
 
-    # 3) a click inside the window first, then alt+F4, so focus cannot be the excuse
-    q.pointer(400, 300)
+    # a window manager chord: Super+Up maximises the focused window
+    q.chord("meta_l", "up")
+    time.sleep(3)
+    q.shot("43-super-up.png")
+
+    # alt+F4 on a window that has just been clicked and is certainly focused
+    q.pointer(640, 400)
     time.sleep(1)
     q.click()
     time.sleep(2)
-    q.shot("43-clicked-window.png")
+    q.shot("44-clicked.png")
     q.chord("alt_l", "f4")
     time.sleep(4)
-    q.shot("44-alt-f4-after-click.png")
+    q.shot("45-alt-f4.png")
 
-    # 4) the control: the keyboard again, after that click, to prove it still arrives
-    q.chord("ctrl_l", "l")
+    # and the window manager's other chord, in case alt is the modifier that fails
+    q.chord("meta_l", "h")
     time.sleep(3)
-    q.shot("45-ctrl-l-after-click.png")
-
-    # 5) Ctrl+Shift+N on a window that has just been clicked
-    q.key("esc")
-    time.sleep(1)
-    q.chord("ctrl_l", "shift_l", "n")
-    time.sleep(3)
-    q.shot("46-ctrl-shift-n.png")
-    # and the same three keys in the other order, in case the chord is what fails
-    q.chord("shift_l", "ctrl_l", "n")
-    time.sleep(3)
-    q.shot("47-ctrl-shift-n-again.png")
+    q.shot("46-super-h.png")
 
     proc.terminate()
     try:
