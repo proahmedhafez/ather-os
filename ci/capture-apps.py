@@ -316,11 +316,15 @@ def main():
     time.sleep(3)
     q.shot("00-desktop.png")
 
-    # The run dialog never appeared (frames 19-dialog-before-* of run 52997677411 are the
-    # desktop), and neither alt+F4 nor the close button removed a window (20-files.png of
-    # runs 52998929048, 52999554046 and 53000220395 all carry the settings window behind
-    # the file manager). So the file manager is opened FIRST, while the screen is empty,
-    # and the settings app after it: no window ever sits behind another one.
+    # This pass measures the three things the brief calls broken instead of photographing
+    # surfaces: the close button, alt+F4, and Ctrl+Shift+N. Every step is one gesture and
+    # one frame, so each claim has the click that made it and the frame that followed.
+    #
+    # The keyboard test goes first and it goes first for a reason: alt+F4 is independent
+    # of where any button is drawn, and the earlier attempts that "failed" were run after
+    # a click that never landed on a window. A window that has just been opened from the
+    # grid and never clicked is the cleanest case there is.
+
     q.chord("meta_l", "a")
     time.sleep(4)
     q.shot("01-grid.png")
@@ -328,37 +332,82 @@ def main():
     time.sleep(1)
     q.click()
     time.sleep(10)
-    q.shot("20-files.png")
-    time.sleep(2)
-    q.shot("21-files-later.png")
+    q.shot("20-files-open.png")
 
-    # the home is nine empty folders; Ctrl+Shift+N is the new-folder shortcut every
-    # GNOME file manager carries, and a name in ASCII needs no Arabic keyboard
-    q.chord("ctrl_l", "shift_l", "n")
-    time.sleep(3)
-    q.shot("22-newfolder.png")
-    qtype(q, "Ather")
+    # 1) alt+F4, keyboard only, on a window nothing has clicked
+    q.chord("alt_l", "f4")
+    time.sleep(4)
+    q.shot("21-alt-f4.png")
+
+    # 2) the close button at the place the frame shows it. It is not in the corner: in
+    #    this RTL shell it sits at (915,121), left of the «الملفات» title, and the corner
+    #    clicks of runs 52998929048, 52999554046 and 53000220395 never touched it.
+    q.chord("meta_l", "a")
+    time.sleep(4)
+    q.pointer(579, 562)
     time.sleep(1)
-    q.key("ret")
-    time.sleep(3)
-    q.shot("23-after-folder.png")
+    q.click()
+    time.sleep(10)
+    q.shot("22-files-for-close.png")
+    q.pointer(915, 121)
+    time.sleep(1)
+    q.click()
+    time.sleep(4)
+    q.shot("23-close-click.png")
 
+    # 3) the same button on a window that does not have the focus: settings is opened
+    #    first and the file manager in front of it, then a click on the bare desktop
+    #    takes the focus away from both. The file manager is the unfocused window that
+    #    still has its close button reachable - the settings window behind it does not.
     q.chord("meta_l", "a")
     time.sleep(4)
     q.pointer(322, 290)
     time.sleep(1)
     q.click()
     time.sleep(9)
-    q.shot("10-settings.png")
+    q.shot("24-settings-behind.png")
+    q.chord("meta_l", "a")
+    time.sleep(4)
+    q.pointer(579, 562)
+    time.sleep(1)
+    q.click()
+    time.sleep(10)
+    q.shot("25-two-windows.png")
+    q.pointer(60, 400)
+    time.sleep(1)
+    q.click()
+    time.sleep(3)
+    q.shot("26-focus-on-desktop.png")
+    q.pointer(915, 121)
+    time.sleep(1)
+    q.click()
+    time.sleep(4)
+    q.shot("27-close-unfocused.png")
 
-    # the sidebar rows sit at 222, 266, 310, 354, 398, 463, 509, 555, 601 on frame
-    # 10-settings.png of run 52998929048; المظهر is the one at 463
-    for y in (455, 463, 471):
-        q.pointer(1100, y)
-        time.sleep(0.8)
-        q.click()
-        time.sleep(3)
-        q.shot(f"11-page-{y:03d}.png")
+    # 4) the shortcut the brief says does nothing, and the menu item beside it, so the
+    #    frames separate "the shortcut" from "the feature"
+    q.chord("meta_l", "a")
+    time.sleep(4)
+    q.pointer(579, 562)
+    time.sleep(1)
+    q.click()
+    time.sleep(10)
+    q.shot("28-files-again.png")
+    q.chord("ctrl_l", "shift_l", "n")
+    time.sleep(3)
+    q.shot("29-newfolder-shortcut.png")
+    qtype(q, "Ather")
+    time.sleep(1)
+    q.key("ret")
+    time.sleep(3)
+    q.shot("30-after-shortcut.png")
+    #    the hamburger sits at (155,196) in the frames this image has produced, left of
+    #    the path bar
+    q.pointer(155, 196)
+    time.sleep(1)
+    q.click()
+    time.sleep(3)
+    q.shot("31-hamburger.png")
 
     proc.terminate()
     try:
