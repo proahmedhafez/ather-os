@@ -191,19 +191,16 @@ stage {
    the widget type, so StIcon is not named here at all. */
 .quick-settings .quick-toggle .quick-toggle-icon {
   color: #e9e9ee !important;
-  /* The colour arrives and the glyph still paints dark. Build 53137276262 read the
-     node out of the running shell: St_Icon[quick-toggle-icon] resolves (233,233,238),
-     and the wired tile's icon resolves (255,255,255) - and the glyph in the frames is
-     (46,52,54). A node that carries the colour and does not paint with it is drawing
-     the icon's own colours, which is what a non-symbolic icon does. The probe's
-     symbolic declaration sat on a selector whose type was StIcon, and no magenta ever
-     appeared in that frame, so that selector never matched and the declaration was
-     never applied. It is on the class now. */
-  -st-icon-style: symbolic !important;
+  /* No -st-icon-style here, and the reason is measured rather than assumed. Build
+     53150520485 printed the wired tile's icon: icon-name=network-wired-symbolic with
+     gicon=Gio_ThemedIcon whose names begin network-wired-symbolic - a symbolic name
+     already - and the glyph still painted (46,52,54). A GIcon is drawn with its own
+     colours, and the symbolic declaration on this class changed nothing in the frames
+     of run 53147327152, so the property is not doing anything in St here. The icon is
+     fixed in the extension instead, by taking the GIcon off that one tile. */
 }
 .quick-settings .quick-toggle:checked .quick-toggle-icon {
   color: #ffffff !important;
-  -st-icon-style: symbolic !important;
 }
 
 /* The slate leak inside a checked tile. Build 53137276262 read the nodes: on the

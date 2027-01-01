@@ -663,7 +663,7 @@ export default class AtherWidgetsExtension extends Extension {
                 collect(tile, 0);
                 console.log(`ATHER: icon probe tile cls=[${tile.get_style_class_name()}] icons=${icons.length}`);
                 try {
-                    const seat = Clutter.get_default_backend().get_default_seat();
+                    const seat = global.backend.get_default_seat();
                     console.log(`ATHER: seat caps=${seat.get_capabilities()} ` +
                                 `keyboard=${seat.get_keyboard() ? 'yes' : 'no'} ` +
                                 `pointer=${seat.get_pointer() ? 'yes' : 'no'}`);
@@ -710,6 +710,26 @@ export default class AtherWidgetsExtension extends Extension {
             } catch (e) {
                 logError(e, 'ather-widgets: the icon probe');
             }
+            // Whether anything on screen holds the keyboard at all. libinput shows the
+            // keys reaching the guest (run 53154869712: KEY_LEFTCTRL and KEY_A as one
+            // chord, KEY_A alone, KEY_LEFTMETA and KEY_UP), so a shortcut that does
+            // nothing is consumed or delivered to a surface that does not want it. This
+            // names the actor that has the key focus while the lab works.
+            for (let i = 0; i < 14; i++) {
+                GLib.timeout_add(GLib.PRIORITY_DEFAULT, 12000 + i * 9000, () => {
+                    try {
+                        const focus = global.stage.get_key_focus();
+                        const name = focus
+                            ? `${focus.constructor?.name ?? '?'}[${focus.get_style_class_name?.() ?? ''}]`
+                            : 'none';
+                        console.log(`ATHER: key focus ${name}`);
+                    } catch (e) {
+                        console.log(`ATHER: key focus unreadable: ${e}`);
+                    }
+                    return GLib.SOURCE_REMOVE;
+                });
+            }
+
             // and then keep it clear: the toggle's own binding can put the GIcon back
             // when NetworkManager reports a change, so it is cleared again a few times
             // across the window in which the lab takes its frames
@@ -1047,12 +1067,29 @@ export default class AtherWidgetsExtension extends Extension {
             const walk = (node, depth) => {
                 if (!node || depth > 6)
                     return;
-                if (node.constructor?.name === 'St_Icon' && node.gicon) {
+                if (node.constructor?.name === 'St_Icon') {
                     try {
-                        node.gicon = null;
-                        cleared++;
+                        if (node.gicon) {
+                            const names = typeof node.gicon.get_names === 'function'
+                                ? node.gicon.get_names() : [];
+                            if (names.length && !this._wiredIconName)
+                                this._wiredIconName = names[0];
+                            node.gicon = null;
+                            cleared++;
+                        }
+                        // An icon with neither a GIcon nor a name draws nothing - which is
+                        // exactly what run 53154869712 photographed: the wired tile came
+                        // back with its text and no icon at all. Clearing the GIcon takes
+                        // the name with it through the toggle's own binding, so the name
+                        // is put back by hand, every time this runs.
+                        if (!node.icon_name && this._wiredIconName) {
+                            node.icon_name = this._wiredIconName;
+                            cleared++;
+                        }
+                        if (cleared)
+                            console.log(`ATHER: wired icon gicon=${node.gicon ? 'set' : 'null'} name=${node.icon_name ?? ''}`);
                     } catch (e) {
-                        console.log(`ATHER: wired gicon would not clear: ${e}`);
+                        console.log(`ATHER: wired icon would not be fixed: ${e}`);
                     }
                 }
                 for (const kid of node.get_children?.() ?? [])
