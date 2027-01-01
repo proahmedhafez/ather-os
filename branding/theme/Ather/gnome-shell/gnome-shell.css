@@ -168,14 +168,28 @@ stage {
 .quick-toggle:checked .quick-toggle-title,
 .quick-toggle:checked .quick-toggle-subtitle { color: #ffffff; }
 
-/* PROBE, one build only, never published. Four selectors carry four colours that cannot
-   be confused with each other or with the tile, so the frame itself says which selector
-   reaches the icon. Three attempts to name it by reasoning moved nothing, so this asks
-   the running shell instead of guessing again. */
-.quick-toggle StIcon                             { color: #ff00ff !important; -st-icon-style: symbolic !important; }
-.quick-toggle .quick-toggle-icon                 { color: #00ffff !important; }
-.quick-settings .quick-toggle StIcon             { color: #ff8800 !important; }
-.quick-settings .quick-toggle .quick-toggle-icon { color: #8800ff !important; }
+/* The ordinary tile's colour, and this time the selector is not a guess. Build
+   53125800317 (36aea56) painted four candidate selectors four colours and the frame
+   answered: the two ordinary tiles came out (255,255,0) over 5535 and 7492 pixels, and
+   red, green and blue appeared nowhere in the 1280x800 frame. So all four reach the
+   tile and the fourth wins on specificity (0,2,1 against 0,2,0, 0,1,1 and 0,1,0) -
+   the panel prefix was never the problem, the specificity was. The value is the
+   brief's (40,40,41) as white 0.09 over the panel. The checked tile is untouched: it
+   kept (69,71,74) in that same frame and its own rule above still wins. */
+.quick-settings StButton.quick-toggle {
+  background-color: rgba(255, 255, 255, 0.09) !important;
+}
+
+/* The tile's icon, same frame, same method: four selectors, four colours, and the icon
+   of all three plain toggles came out (136,0,255) - 59 pixels on the airplane tile, 51
+   on the do-not-disturb tile, 94 on the dark-style tile. The winner is the class, not
+   the widget type, so StIcon is not named here at all. */
+.quick-settings .quick-toggle .quick-toggle-icon {
+  color: #e9e9ee !important;
+}
+.quick-settings .quick-toggle:checked .quick-toggle-icon {
+  color: #ffffff !important;
+}
 
 .quick-settings .icon-button,
 .quick-settings .button {
@@ -183,15 +197,6 @@ stage {
   border-radius: 12px;
   color: #e9e9ee;
 }
-
-/* PROBE, one build only, never published. Four selectors, four colours: whichever one
-   the ordinary tile shows is the selector that actually reaches it, and the next build
-   writes the real value on that name. Red means only the plain class matches; green or
-   yellow means the button element matters; blue means the panel prefix does. */
-.quick-toggle                          { background-color: #ff0000 !important; }
-StButton.quick-toggle                  { background-color: #00ff00 !important; }
-.quick-settings .quick-toggle          { background-color: #0000ff !important; }
-.quick-settings StButton.quick-toggle  { background-color: #ffff00 !important; }
 
 .slider {
   color: #e8e8ee;
