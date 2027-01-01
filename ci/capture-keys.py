@@ -323,6 +323,22 @@ def main():
     # arrive, or the window never takes keyboard focus. Ctrl+L tells them apart - it is
     # two keys and it opens a visible location bar if the window has the keyboard.
 
+    # The first question, before any window exists: does the keyboard reach the guest at
+    # all? Super alone opens the overview, which is a whole-screen change and cannot be
+    # mistaken for anything else; then two letters, which land in the overview's search
+    # and draw text. If neither moves a pixel, no keyboard result from any earlier run
+    # means anything - the fault would be the harness, not the image.
+    q.shot("30-before-super.png")
+    q.key("meta_l")
+    time.sleep(4)
+    q.shot("31-super.png")
+    qtype(q, "at")
+    time.sleep(3)
+    q.shot("32-super-search.png")
+    q.key("esc")
+    time.sleep(3)
+    q.shot("33-after-esc.png")
+
     q.chord("meta_l", "a")
     time.sleep(4)
     q.shot("01-grid.png")
