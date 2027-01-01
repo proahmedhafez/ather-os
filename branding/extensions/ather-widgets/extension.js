@@ -1130,6 +1130,47 @@ export default class AtherWidgetsExtension extends Extension {
         }
     }
 
+    // The same sheet produced (69,71,74) on a checked tile in one run and the slate accent
+    // (111,131,150) in the next, with nothing in the sheet different. A colour that
+    // changes between runs is a question about who painted last, so this prints, at the
+    // moment the lab takes its frames, the tile's resolved background and the accent the
+    // theme resolves - and, if the accent cannot be read, it says so instead of throwing.
+    _accentProbe(tag) {
+        try {
+            const box = Main.panel.statusArea.quickSettings?.menu?.box;
+            const rgba = c => c ? `${c.red},${c.green},${c.blue},${c.alpha}` : 'null';
+            const findChecked = (node, depth) => {
+                if (!node || depth > 8)
+                    return null;
+                const cls = node.get_style_class_name?.() ?? '';
+                if (cls.includes('quick-toggle') && !cls.includes('has-menu') && node.checked)
+                    return node;
+                for (const kid of node.get_children?.() ?? []) {
+                    const hit = findChecked(kid, depth + 1);
+                    if (hit)
+                        return hit;
+                }
+                return null;
+            };
+            const tile = box ? findChecked(box, 0) : null;
+            let line = `ATHER: accent ${tag}`;
+            if (tile) {
+                const n = tile.get_theme_node();
+                line += ` tile-bg=(${rgba(n.get_background_color())})`;
+                try {
+                    line += ` accent=(${rgba(n.get_color('-st-accent-color'))})`;
+                } catch (e) {
+                    line += ' accent=unreadable';
+                }
+            } else {
+                line += ' no-checked-tile';
+            }
+            console.log(line);
+        } catch (e) {
+            console.log(`ATHER: accent probe failed: ${e}`);
+        }
+    }
+
     disable() {
         try {
             if (this._theme && this._themeSheet)
