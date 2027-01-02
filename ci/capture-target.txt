@@ -1,2 +1,2 @@
-53261256935
-# 2533616: the icon theme shell icons baked light, workaround removed
+53270949305
+# 5d1a71d: both icon archives carry the light set
