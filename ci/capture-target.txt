@@ -1,2 +1,2 @@
-53251088820
-# ccf9955: fixed on panel open, and the tile read actor by actor
+53261256935
+# 2533616: the icon theme shell icons baked light, workaround removed
