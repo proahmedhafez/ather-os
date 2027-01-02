@@ -1124,12 +1124,26 @@ export default class AtherWidgetsExtension extends Extension {
             walk(tile, 0);
             if (!icon)
                 return false;
-            // set again on every pass: set_style invalidates the node, so the texture is
-            // looked up fresh instead of coming back out of the cache with the old style
             try {
                 icon.set_style('-st-icon-style: symbolic;');
             } catch (e) {
                 console.log(`ATHER: wired icon style refused: ${e}`);
+            }
+            // st-icon.c, st_icon_style_changed: the icon is only reloaded when the shadow,
+            // the icon colours or the icon size change. A change to -st-icon-style alone
+            // leaves the texture that was loaded under the old style in place - which is
+            // why 53229303513 showed the same (46,52,54) glyph with
+            // style=[-st-icon-style: symbolic;] read back off the node. Dropping the gicon
+            // and setting it again runs st_icon_update, and that is the call that asks
+            // st_theme_node_get_icon_style which way to look the icon up.
+            try {
+                const gicon = icon.get_gicon?.() ?? null;
+                if (gicon) {
+                    icon.set_gicon(null);
+                    icon.set_gicon(gicon);
+                }
+            } catch (e) {
+                console.log(`ATHER: wired icon reload refused: ${e}`);
             }
             this._wiredIcon = icon;
             return true;
