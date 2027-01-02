@@ -771,6 +771,38 @@ export default class AtherWidgetsExtension extends Extension {
                     return GLib.SOURCE_REMOVE;
                 });
             }
+
+            // Every one of those passes ran with the panel shut: at t+45s the icon's own
+            // box was still 'visible=true mapped=false', so nothing that was applied to
+            // the icon before the menu opened can be what the frame shows. The tile is
+            // also free to build a new icon when it opens. So the fix runs again the
+            // moment the panel opens, and the tree is read out at that point - every
+            // actor in the tile with its size and whether it is drawn, so the glyph in
+            // the frame can be named instead of guessed at.
+            try {
+                const qsMenu = Main.panel.statusArea.quickSettings?.menu;
+                if (qsMenu) {
+                    qsMenu.connect('open-state-changed', (menu, open) => {
+                        if (!open)
+                            return;
+                        for (const delay of [0, 150, 500, 1200, 2500]) {
+                            GLib.timeout_add(GLib.PRIORITY_DEFAULT, delay, () => {
+                                const fixed = this._fixWiredIcon();
+                                console.log(`ATHER: wired icon on-open +${delay}ms fixed=${fixed}`);
+                                return GLib.SOURCE_REMOVE;
+                            });
+                        }
+                        for (const delay of [200, 1500]) {
+                            GLib.timeout_add(GLib.PRIORITY_DEFAULT, delay, () => {
+                                this._dumpWiredTree(`on-open +${delay}ms`);
+                                return GLib.SOURCE_REMOVE;
+                            });
+                        }
+                    });
+                }
+            } catch (e) {
+                console.log(`ATHER: wired icon open hook refused: ${e}`);
+            }
             return GLib.SOURCE_REMOVE;
         });
 
@@ -1189,6 +1221,57 @@ export default class AtherWidgetsExtension extends Extension {
         }
     }
 
+
+    // Every actor in the wired tile, at the moment the panel is open: name, class, size
+    // and whether it is drawn. The glyph in the frame is a dark plug and none of the
+    // changes made to the tile's own icon moved a pixel of it, so the actor that paints
+    // it is named here rather than assumed to be the icon that was found.
+    _dumpWiredTree(tag) {
+        try {
+            const box = Main.panel.statusArea.quickSettings?.menu?.box;
+            const find = (node, depth) => {
+                if (!node || depth > 8)
+                    return null;
+                if (node.constructor?.name === 'NMWiredToggle')
+                    return node;
+                for (const kid of node.get_children?.() ?? []) {
+                    const hit = find(kid, depth + 1);
+                    if (hit)
+                        return hit;
+                }
+                return null;
+            };
+            const tile = box ? find(box, 0) : null;
+            if (!tile) {
+                console.log(`ATHER: wired tree ${tag} no tile`);
+                return;
+            }
+            const lines = [];
+            const walk = (node, depth) => {
+                if (!node || depth > 5)
+                    return;
+                let line = `${'  '.repeat(depth)}${node.constructor?.name ?? '?'}` +
+                    `[${node.get_style_class_name?.() ?? ''}] ` +
+                    `${node.get_width?.() ?? '?'}x${node.get_height?.() ?? '?'} ` +
+                    `vis=${node.visible} map=${node.mapped}`;
+                try {
+                    const g = node.get_gicon?.();
+                    if (g) {
+                        const n = g.get_names?.();
+                        line += ` gicon=${Array.isArray(n) && n.length ? n.join(',') : String(g.to_string?.() ?? '?')}`;
+                    }
+                } catch (e) { /* not an icon */ }
+                lines.push(line);
+                for (const kid of node.get_children?.() ?? [])
+                    walk(kid, depth + 1);
+            };
+            walk(tile, 0);
+            for (const line of lines)
+                console.log(`ATHER: wired tree ${tag} ${line}`);
+        } catch (e) {
+            console.log(`ATHER: wired tree failed: ${e}`);
+        }
+    }
 
     // The same sheet produced (69,71,74) on a checked tile in one run and the slate accent
     // (111,131,150) in the next, with nothing in the sheet different. A colour that
