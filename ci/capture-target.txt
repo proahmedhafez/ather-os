@@ -1,2 +1,2 @@
-53232960911
-# f0b280c: gicon dropped and set again so the icon reloads under the symbolic style
+53241601140
+# a4cdfda: theme node built before the gicon reload
