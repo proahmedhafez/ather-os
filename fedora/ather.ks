@@ -972,7 +972,7 @@ fi
 # The whole set from the approved sheet, installed as a real theme so every name
 # we do not draw falls back to Adwaita instead of disappearing.
 ICONZIP=/usr/share/ather/branding/ather-icon-theme-04.tar.gz
-ICONSHA=f145454f767fb73df6df1aba769de6fcd659c036f8af93013bc50a4802e306c1
+ICONSHA=212fbd211940411ee4e598a6b2d1927a3d5643993c63296679b4fe2ac2446577
 if [ -f "$ICONZIP" ]; then
   echo "ATHER: icon archive sha256 $(sha256sum "$ICONZIP" | awk '{print $1}')"
   [ "$(sha256sum "$ICONZIP" | awk '{print $1}')" = "$ICONSHA" ] || echo "ATHER: the icon archive is not theme 04, it is installed anyway" >&2
@@ -1505,6 +1505,12 @@ if [ -f /tmp/ather-icon-theme.tar.gz ]; then
     install -m 644 /tmp/ather-icons/dconf/00-ather-icons /etc/dconf/db/local.d/00-ather-icons
     install -m 644 /tmp/ather-icons/dconf/user-profile /etc/dconf/profile/user
     echo "ATHER: icon theme installed: $(ls /usr/share/icons/Ather | wc -l) entries, Name=$(grep -m1 '^Name=' /usr/share/icons/Ather/index.theme | cut -d= -f2)"
+    # this block runs after the earlier one and copies over the same paths, so the
+    # hashes are printed here as well: they are the only thing that says which set of
+    # files the image ended up with.
+    for n in 16x16/devices/network-wired-symbolic.png 16x16/status/audio-volume-high-symbolic.png scalable/devices/network-wired-symbolic.svg; do
+      [ -f "/usr/share/icons/Ather/$n" ] && echo "ATHER: icon final $n $(sha256sum "/usr/share/icons/Ather/$n" | cut -d' ' -f1)"
+    done
     echo "ATHER: icons in the theme: $(find /usr/share/icons/Ather -name '*.png' -o -name '*.svg' | wc -l) files"
     echo "ATHER: icon theme key: $(grep icon-theme /etc/dconf/db/local.d/00-ather-icons)"
   else
