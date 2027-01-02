@@ -1,2 +1,2 @@
-53212077395
-# e0c0769: -st-icon-style symbolic set inline on our wired icon
+53224092503
+# 616711b: the style on the tile own icon, nothing of ours inserted
