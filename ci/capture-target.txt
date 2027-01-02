@@ -1,2 +1,2 @@
-53224092503
-# 616711b: the style on the tile own icon, nothing of ours inserted
+53232960911
+# f0b280c: gicon dropped and set again so the icon reloads under the symbolic style
