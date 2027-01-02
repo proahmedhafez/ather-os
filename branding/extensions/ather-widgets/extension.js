@@ -1136,12 +1136,23 @@ export default class AtherWidgetsExtension extends Extension {
             // style=[-st-icon-style: symbolic;] read back off the node. Dropping the gicon
             // and setting it again runs st_icon_update, and that is the call that asks
             // st_theme_node_get_icon_style which way to look the icon up.
+            // ...and the node has to exist before the reload can use it. set_style takes
+            // the theme node away (st-widget.c, st_widget_style_changed_internal steals
+            // priv->theme_node and only rebuilds it when the actor is mapped), and
+            // st_icon_update returns at its first line when peek_theme_node gives NULL -
+            // so 53238081882's reload ran against no node and changed nothing. Building the
+            // node first is what lets the reload see the style.
             try {
+                const node = icon.get_theme_node?.() ?? null;
                 const gicon = icon.get_gicon?.() ?? null;
+                let names = 'none';
                 if (gicon) {
+                    const n = gicon.get_names?.();
+                    names = Array.isArray(n) && n.length ? n.join(',') : String(gicon.to_string?.() ?? '?');
                     icon.set_gicon(null);
                     icon.set_gicon(gicon);
                 }
+                console.log(`ATHER: wired icon reload node=${node ? 'built' : 'null'} names=${names}`);
             } catch (e) {
                 console.log(`ATHER: wired icon reload refused: ${e}`);
             }
