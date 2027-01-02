@@ -990,6 +990,14 @@ if [ -f "$ICONZIP" ]; then
     done
     gtk-update-icon-cache -f -t /usr/share/icons/Ather >/dev/null 2>&1 && echo "ATHER: icon cache built"
     echo "ATHER: icon theme files: $(find /usr/share/icons/Ather -type f | wc -l)"
+    # The shell recolours a symbolic icon by rewriting its fill, and st-icon-theme.c
+    # writes that rule for fill only - never for stroke - so a raster, or an outline
+    # drawn with stroke, keeps whatever colour is baked into the file. The theme's
+    # shell icons are baked light for that reason, and these three hashes are what
+    # proves the light set is the one inside the image rather than the old dark one.
+    for n in 16x16/devices/network-wired-symbolic.png 16x16/status/audio-volume-high-symbolic.png scalable/devices/network-wired-symbolic.svg; do
+      [ -f "/usr/share/icons/Ather/$n" ] && echo "ATHER: icon $n $(sha256sum "/usr/share/icons/Ather/$n" | cut -d' ' -f1)"
+    done
   fi
   [ -f /tmp/iconx/dconf/00-ather-icons ] && install -D -m644 /tmp/iconx/dconf/00-ather-icons /etc/dconf/db/local.d/00-ather-icons
   [ -f /tmp/iconx/dconf/user-profile ] && install -D -m644 /tmp/iconx/dconf/user-profile /etc/dconf/profile/user
