@@ -1077,12 +1077,17 @@ export default class AtherWidgetsExtension extends Extension {
     // use their GIcon to show connection state, and taking it away there would break more
     // than a colour.
     // The wired tile's device icon is drawn from a GIcon, and the GIcon path does not
-    // tint: build 53189311445 replaced the GIcon with a ThemedIcon of one name and no
-    // fallbacks, and the glyph still painted (46,52,54) on a (69,71,74) tile. St colours
-    // symbolic icons on the icon-name path, so the tile gets an icon of ours drawn from
-    // the name alone, with an explicit size, and the original is hidden - not removed,
-    // so the layout keeps its slot. Wired tile only: the wireless and bluetooth tiles use
-    // their GIcon to show connection state.
+    // tint: build 53218085746 (e0c0769) put -st-icon-style on an icon of our own and the
+    // glyph stayed (46,52,54) on the checked tile. The probe in that same run names the
+    // node the forced-regular lookup really happens on: the tile's own icon already holds
+    // the white colour and the symbolic name -
+    //   cls=[quick-toggle-icon] icon-name=network-wired-symbolic
+    //   gicon-names=network-wired-symbolic,network-symbolic,network-wired,network
+    //   color=(255,255,255,255)
+    // - and it is still painted with the SVG's own #2e3436, which is what a forced-regular
+    // lookup does. So the style goes on that node, and nothing of ours is inserted: one
+    // icon, one property, and the frame says whether it took. Wired tile only: the wireless
+    // and bluetooth tiles use their GIcon to show connection state.
     _fixWiredIcon() {
         try {
             const box = Main.panel.statusArea.quickSettings?.menu?.box;
@@ -1105,11 +1110,7 @@ export default class AtherWidgetsExtension extends Extension {
             const walk = (node, depth) => {
                 if (!node || depth > 6 || icon)
                     return;
-                // our own icon is in this box too, and it carries the same class: without
-                // this test the second pass finds it, calls it the original and hides it -
-                // which is exactly what build 53196188567 logged at 45 and 60 seconds:
-                // 'ours 0x0 visible=false mapped=false'
-                if (node.constructor?.name === 'St_Icon' && node !== this._wiredIcon) {
+                if (node.constructor?.name === 'St_Icon') {
                     const cls = node.get_style_class_name?.() ?? '';
                     const parentCls = node.get_parent?.()?.get_style_class_name?.() ?? '';
                     if (cls.includes('quick-toggle-icon') &&
@@ -1123,35 +1124,14 @@ export default class AtherWidgetsExtension extends Extension {
             walk(tile, 0);
             if (!icon)
                 return false;
-            const holder = icon.get_parent();
-            if (!holder)
-                return false;
-            if (!this._wiredIcon) {
-                this._wiredIcon = new St.Icon({
-                    icon_name: 'network-wired-symbolic',
-                    style_class: 'quick-toggle-icon',
-                    icon_size: 16,
-                    x_expand: false,
-                    y_align: Clutter.ActorAlign.CENTER,
-                });
-                // st-texture-cache.c decides between ST_ICON_LOOKUP_FORCE_REGULAR and
-                // FORCE_SYMBOLIC from st_theme_node_get_icon_style(), and a forced-regular
-                // lookup paints network-wired-symbolic.svg with its own colours - which is
-                // the dark glyph. The sheet's declaration changed nothing, so the style is
-                // set on the widget itself, where the node that is read belongs.
-                try {
-                    this._wiredIcon.set_style('-st-icon-style: symbolic;');
-                } catch (e) {
-                    console.log(`ATHER: wired icon style refused: ${e}`);
-                }
+            // set again on every pass: set_style invalidates the node, so the texture is
+            // looked up fresh instead of coming back out of the cache with the old style
+            try {
+                icon.set_style('-st-icon-style: symbolic;');
+            } catch (e) {
+                console.log(`ATHER: wired icon style refused: ${e}`);
             }
-            if (this._wiredIcon.get_parent() !== holder) {
-                const index = holder.get_children().indexOf(icon);
-                holder.insert_child_at_index(this._wiredIcon, index < 0 ? 0 : index);
-            }
-            this._wiredIcon.show();
-            if (icon !== this._wiredIcon)
-                icon.hide();
+            this._wiredIcon = icon;
             return true;
         } catch (e) {
             logError(e, 'ather-widgets: the wired icon');
@@ -1159,30 +1139,31 @@ export default class AtherWidgetsExtension extends Extension {
         }
     }
 
-    // Geometry at the moment the lab has the menu open, not at twelve seconds when it is
-    // closed: the earlier attempt reported 0x0 and mapped=false and told us nothing.
+    // What the tile's own icon is doing at the moment the lab has the menu open - its
+    // allocation, whether it is drawn at all, the style string that is actually on it, and
+    // every other actor in the same box, so a second icon cannot be mistaken for it.
     _logWiredIconGeometry(tag) {
         try {
-            const mine = this._wiredIcon;
-            let line = mine
-                ? `ATHER: wired icon ${tag} ours ${mine.get_width()}x${mine.get_height()} ` +
-                  `visible=${mine.visible} mapped=${mine.mapped} ` +
-                  `parent=${mine.get_parent()?.constructor?.name ?? 'none'}`
-                : `ATHER: wired icon ${tag} ours absent`;
-            // and every other icon in the same box: an original that the shell re-shows
-            // would sit on top of ours and the frame would show its glyph, not ours
-            const holder = mine?.get_parent();
+            const icon = this._wiredIcon;
+            let line = icon
+                ? `ATHER: wired icon ${tag} tile-icon ${icon.get_width()}x${icon.get_height()} ` +
+                  `visible=${icon.visible} mapped=${icon.mapped} ` +
+                  `style=[${icon.get_style?.() ?? ''}]`
+                : `ATHER: wired icon ${tag} tile-icon absent`;
+            const holder = icon?.get_parent?.();
             if (holder) {
                 const others = (holder.get_children?.() ?? [])
-                    .filter(k => k.constructor?.name === 'St_Icon' && k !== mine)
-                    .map(k => `${k.get_width()}x${k.get_height()} visible=${k.visible} mapped=${k.mapped}`);
-                line += ` others=[${others.join(' | ')}]`;
+                    .filter(k => k !== icon)
+                    .map(k => `${k.constructor?.name} ${k.get_width()}x${k.get_height()} ` +
+                              `visible=${k.visible} mapped=${k.mapped}`);
+                line += ` box=[${others.join(' | ')}]`;
             }
             console.log(line);
         } catch (e) {
             console.log(`ATHER: wired icon geometry failed: ${e}`);
         }
     }
+
 
     // The same sheet produced (69,71,74) on a checked tile in one run and the slate accent
     // (111,131,150) in the next, with nothing in the sheet different. A colour that
